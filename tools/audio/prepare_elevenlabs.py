@@ -92,6 +92,19 @@ def nature():
     loop("birds", load("birds_0"), 0.5, 0.4)
 
 
+def war():
+    """Whistle, dog and machine gun of version 0.6: python3 prepare_elevenlabs.py <folder> war"""
+    write("whistle", trim(load("whistle_0")), 0.7, 0.2)
+    write("bite", trim(load("bite_0")), 0.7, 0.1)
+    for k, c in enumerate(slices(load("bark_all_0"), 4, 0.14, 0.6)):
+        write(f"bark_{k}", c, 0.8, 0.06, 80)
+    for k, c in enumerate(slices(load("mg_all_0"), 3, 0.12, 0.45)):
+        write(f"mg_{k}", c, 0.95, 0.15)
+
+
+if len(sys.argv) > 2 and sys.argv[2] == "war":
+    war()
+    sys.exit()
 if len(sys.argv) > 2 and sys.argv[2] == "nature":
     nature()
     sys.exit()

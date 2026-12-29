@@ -17,6 +17,7 @@ var fixed := false
 var pose := ""
 var squad := ""
 var notice := 0.0
+var id := ""
 var foe: Person = null
 var last_seen := Vector3.INF
 var lost := 0.0
@@ -90,6 +91,15 @@ func hear(at: Vector3, loud: bool, by: Person) -> void:
 		_change(Mood.WONDER)
 
 
+## A flash in the bushes: he may not see the man, but he knows where to shoot.
+func flash(at: Vector3, by: Person) -> void:
+	last_seen = at
+	foe = by
+	lost = 0.0
+	if mood != Mood.FIGHT:
+		alert(at, by)
+
+
 func alert(at: Vector3, by: Person) -> void:
 	last_seen = at
 	foe = by if by and by.alive and by.side != side else foe
@@ -120,9 +130,9 @@ func _sight(p: Person) -> float:
 	var to := p.global_position - global_position
 	var d := Vector2(to.x, to.z).length()
 	var reach := 27.0 + (10.0 if fixed else 0.0) + (8.0 if mood == Mood.FIGHT else 0.0)
-	if p.low:
+	if p.ducked():
 		reach *= 0.58
-	if p.low and game.data.hidden_at(p.global_position):
+	if p.concealed():
 		reach = 2.6 if mood != Mood.FIGHT or lost > 0.6 else 9.0
 	if d > reach:
 		return 0.0
@@ -329,6 +339,12 @@ func _do_fight(delta: float) -> void:
 	var at_cover := false
 	if _cover != Vector3.INF:
 		at_cover = Vector2(_cover.x - global_position.x, _cover.z - global_position.z).length() < 0.7
+	# The hero cannot answer a man he cannot see, so that man does not shoot: he comes closer.
+	if foe is Hero and d > 9.0 and not game.on_screen(self):
+		low = false
+		aiming = false
+		walk_to(last_seen, 4.0, delta, 8.0)
+		return
 	if lost > 3.0 and _duck <= 0.0:
 		# He has gone quiet: go and look, from the side.
 		low = false
@@ -360,16 +376,25 @@ func _do_fight(delta: float) -> void:
 
 
 func _fire(d: float, _delta: float) -> void:
-	if not _saw or foe == null or cool > 0.0 or reloading > 0.0 or busy > 0.0:
+	if foe == null or cool > 0.0 or reloading > 0.0 or busy > 0.0:
 		return
-	if absf(wrapf(aim_yaw - yaw_of(foe.global_position - global_position), -PI, PI)) > 0.12 or figure.hold._aim < 0.85:
+	# Out of sight but not forgotten: he keeps the place under fire for a while.
+	var blind := not _saw
+	var at := foe.chest() + Vector3(0, 0.05, 0)
+	if blind:
+		at = last_seen + Vector3(0, 0.75, 0)
+		if lost > 3.2 or d > 26.0 or not game.ray(eye(), at, 1).is_empty():
+			return
+	if absf(wrapf(aim_yaw - yaw_of(at - global_position), -PI, PI)) > 0.12 or figure.hold._aim < 0.85:
 		return
 	if game.friend_in_way(self, foe) or not game.may_fire(self, foe):
 		return
 	# Never as good a shot as he thinks, worse at a runner, worse far off.
-	var miss := 2.2 + d * 0.12 + foe.speed_flat() * 0.85 + (1.6 if foe.low else 0.0)
+	var miss := 2.2 + d * 0.12 + foe.speed_flat() * 0.85 + (1.6 if foe.ducked() else 0.0)
 	focus = 0.75
-	if shoot_at(foe.chest() + Vector3(0, 0.05, 0), miss):
+	if blind:
+		miss += 1.6
+	if shoot_at(at, miss):
 		if gun == "smg":
 			_burst += 1
 			if _burst >= 5:

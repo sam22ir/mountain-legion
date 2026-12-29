@@ -60,10 +60,10 @@ func _physics_process(delta: float) -> void:
 			if not p.alive or p.side == b.by.side or not p.is_in_group("shootable"):
 				continue
 			var foot := p.global_position + Vector3(0, 0.15, 0)
-			var top := p.global_position + Vector3(0, 1.02 if p.low else 1.68, 0)
+			var top := p.global_position + Vector3(0, 1.02 if p.ducked() else 1.68, 0)
 			var c := Geometry3D.get_closest_points_between_segments(a, e, foot, top)
 			var gap := c[0].distance_to(c[1])
-			if gap < 0.30:
+			if gap < 0.30 and not (p is Hero and (p as Hero).slip > 0.0):
 				var d := a.distance_to(c[0])
 				if d < best:
 					best = d
@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 			game.fx.blood(at, b.d)
 			Sfx.at("flesh", at, -3.0)
 			# A round in the head ends it.
-			var head: bool = at.y > victim.global_position.y + (0.84 if victim.low else 1.46)
+			var head: bool = at.y > victim.global_position.y + (0.84 if victim.ducked() else 1.46)
 			victim.take_hit(b.dmg * (1.6 if head else 1.0), a, b.by)
 			continue
 		if hit:

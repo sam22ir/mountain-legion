@@ -17,6 +17,10 @@ func start(step: int, at: Vector3, extra := {}) -> void:
 	h = g.hero
 	g.hud.set_meta("bot", true)
 	g.hud.touch = true
+	if not extra.has("radio"):
+		# The game wakes the hero at a safe distance; a test wants him where it said.
+		h.global_position = g.data.on_ground(at) + Vector3(0, 0.1, 0)
+		g._cam_at = h.global_position
 	await ticks(5)
 
 func clear() -> void:
@@ -58,6 +62,7 @@ func _ready() -> void:
 	await ambush()
 	await flood()
 	await rolling()
+	await off_screen()
 	get_tree().quit()
 
 func accuracy() -> void:
@@ -279,10 +284,38 @@ func flood() -> void:
 			n += 1
 	print("LOG ammo: the garrison has %d men; one round each kills %d%%, each body gives 6 rounds: %d rounds to pick up" % [n, 90, n * 6])
 
+## Hits on the hero from men the screen does not show, in a fight at the outpost with eight of them.
+func off_screen() -> void:
+	var hits := 0
+	var off := 0
+	for t in 6:
+		await start(5, [Vector3(31, 0, -46), Vector3(20, 0, -60), Vector3(44, 0, -60)][t % 3])
+		var c := {"h": 0, "o": 0}
+		h.armour = 0.02
+		h.hurt.connect(func(_p, _f) -> void:
+			c.h += 1
+			var who: Person = null
+			var last := -1.0
+			for k in g._volleys:
+				if is_instance_valid(k) and g._volleys[k] > last:
+					last = g._volleys[k]
+					who = k
+			if who and not g.on_screen(who, 1.05):
+				c.o += 1)
+		for p in g.people:
+			if p is Soldier:
+				p.alert(h.global_position, h)
+		for i in 1500:
+			await get_tree().physics_frame
+			h.stick = Vector2.from_angle(i * 0.01) * 0.5 if i % 300 > 150 else Vector2.ZERO
+		hits += c.h
+		off += c.o
+	print("LOG off screen: %d hits, %d of them from men who cannot be seen" % [hits, off])
+
 func rolling() -> void:
 	for roll: bool in [false, true]:
 		var total := 0.0
-		for t in 6:
+		for t in 14:
 			await start(5, Vector3(31, 0, -58))
 			await clear()
 			for i in 4:
@@ -298,4 +331,4 @@ func rolling() -> void:
 				if roll and h.busy <= 0.0:
 					h.roll()
 			total += time
-		print("LOG four men, hero sprints%s: lives %.1f s" % [" and rolls without end" if roll else "", total / 6.0])
+		print("LOG four men, hero sprints%s: lives %.1f s" % [" and rolls without end" if roll else "", total / 14.0])

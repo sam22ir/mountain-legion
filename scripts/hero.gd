@@ -33,6 +33,15 @@ var steer := true
 var locked: Person = null
 var mark: Person = null
 var _unseen := 0.0
+## Seconds for which his own shot gives him away, bush or no bush.
+var exposed := 0.0
+## Bullets pass him while he rolls.
+var slip := 0.0
+## Crouched behind something he can shoot over by rising.
+var over := false
+var _rise := 0.0
+var _risen := 0.0
+var _roll_wait := 0.0
 
 
 func _ready() -> void:
@@ -77,13 +86,19 @@ func toggle_low() -> void:
 
 
 func roll() -> void:
-	if busy > 0.0 or stick.length() < 0.2:
+	if busy > 0.0 or stick.length() < 0.2 or _roll_wait > 0.0:
 		return
 	reloading = 0.0
+	_roll_wait = 1.5
 	figure.hold.load = -1.0
 	var pace := 1.75
 	busy = figure.play_full("roll", pace) - 0.12
 	_roll = busy
+	slip = busy
+	# Whoever had him in his sights has to find him again.
+	for p in game.people:
+		if p is Soldier and p.alive and p.foe == self:
+			p.cool = maxf(p.cool, busy + randf_range(0.15, 0.6))
 	_roll_dir = Vector3(stick.x, 0, stick.y).normalized()
 	_yaw = yaw_of(_roll_dir)
 	low = false
@@ -104,11 +119,14 @@ func bandage() -> void:
 		hp = minf(hp + 11.0, max_hp)
 
 
-func throw_grenade() -> void:
+## Without a place it goes to the man the gun would take, or straight ahead.
+func throw_grenade(at := Vector3.INF) -> void:
 	if grenades <= 0 or busy > 0.0:
 		return
 	grenades -= 1
-	var to := aim_point if aiming else global_position + forward() * 11.0
+	var to := at
+	if at == Vector3.INF:
+		to = aim_point if aiming else (mark.global_position if Quality.aim == "lock" and _good(mark) else global_position + forward() * 11.0)
 	var flat := to - global_position
 	flat.y = 0
 	to = game.data.on_ground(global_position + flat.limit_length(17.0))
@@ -154,10 +172,16 @@ func think(delta: float) -> void:
 	_dry = maxf(_dry - delta, 0.0)
 	if _calm > 9.0 and hp < 40.0:
 		hp = minf(hp + delta * 2.0, 40.0)
-	hidden = low and game.data.hidden_at(global_position)
+	exposed = maxf(exposed - delta, 0.0)
+	slip = maxf(slip - delta, 0.0)
+	_roll_wait = maxf(_roll_wait - delta, 0.0)
+	_rise = maxf(_rise - delta, 0.0)
+	up = low and _rise > 0.0
+	_risen = _risen + delta if up else 0.0
+	hidden = concealed()
 	if _roll > 0.0:
 		_roll -= delta
-		want = _roll_dir * 6.4 * clampf(_roll * 3.0, 0.25, 1.0)
+		want = _roll_dir * 6.6 * clampf(_roll * 3.5, 0.45, 1.0)
 		aiming = false
 		return
 	if game.talking:
@@ -200,10 +224,18 @@ func guess_dir() -> Vector2:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
-		if d < best and rad_to_deg(forward().angle_to(to)) < 60.0 and game.seen(eye(), p):
+		if d < best and rad_to_deg(forward().angle_to(to)) < 60.0 and game.seen(_tall(), p):
 			best = d
 			f = to
 	return Vector2(f.x, f.z).normalized()
+
+
+func concealed() -> bool:
+	return exposed <= 0.0 and super()
+
+
+func _tall() -> Vector3:
+	return global_position + Vector3(0, 1.55, 0)
 
 
 func _good(p: Variant) -> bool:
@@ -226,7 +258,7 @@ func _find_mark() -> void:
 		if d > 30.0 or not game.camera.is_position_in_frustum(p.chest()):
 			continue
 		var k := d + rad_to_deg(forward().angle_to(to)) * 0.06 - (3.0 if p == was else 0.0)
-		if k < best and game.seen(eye(), p):
+		if k < best and game.seen(_tall(), p):
 			best = k
 			mark = p
 
@@ -248,7 +280,7 @@ func _aim(mouse: bool, delta: float) -> void:
 	var lock := Quality.aim == "lock" and not mouse
 	if lock and not steer and _good(locked):
 		# Nobody is steering: stay on him, even for a moment behind a wall.
-		_unseen = 0.0 if game.seen(eye(), locked) else _unseen + delta
+		_unseen = 0.0 if game.seen(_tall(), locked) else _unseen + delta
 		if _unseen < 0.8:
 			target = locked
 	if target == null:
@@ -269,11 +301,12 @@ func _aim(mouse: bool, delta: float) -> void:
 			elif lock:
 				room = 17.0 + 45.0 / maxf(d, 3.0)
 			var k := off / room + d * 0.01 - (0.25 if lock and p == locked else 0.0)
-			if off < room and k < best and game.seen(eye(), p):
+			if off < room and k < best and game.seen(_tall(), p):
 				best = k
 				target = p
 		_unseen = 0.0
 	_lock(target if lock else null)
+	over = false
 	if target:
 		aim_point = target.chest()
 		if low and not game.ray(eye(), target.chest(), 1).is_empty():
@@ -286,6 +319,10 @@ func _aim(mouse: bool, delta: float) -> void:
 		var e := global_position + dir * far
 		aim_point = Vector3(e.x, game.data.height(e.x, e.z) + 1.0, e.z)
 	var to2 := aim_point - (global_position + Vector3(0, 1.4 if not low else 0.8, 0))
+	if low:
+		var way := to2.normalized()
+		var from := global_position + Vector3(0, 0.8, 0)
+		over = not game.ray(from, from + Vector3(way.x, 0, way.z).normalized() * 2.4, 1).is_empty() and game.ray(_tall(), aim_point if target else _tall() + way * 5.0, 1).is_empty()
 	aim_yaw = yaw_of(to2)
 	aim_pitch = clampf(atan2(to2.y, Vector2(to2.x, to2.z).length()), -0.6, 0.6)
 
@@ -313,8 +350,16 @@ func _pull() -> void:
 			Sfx.at("dry", global_position, -4.0)
 			game.hud.toast(Tr.t("empty"))
 		return
+	if over and cool <= 0.0 and reloading <= 0.0:
+		# Up, shoot, down again.
+		_rise = 0.55
+		if _risen < 0.24:
+			return
 	if shoot_at(aim_point):
 		shots += 1
+		exposed = 3.5
+		if over:
+			_rise = 0.22 if gun == "rifle" else 0.5
 		game.shake(0.16 if gun == "rifle" else 0.07)
 		if in_mag <= 0 and spare > 0:
 			await get_tree().create_timer(0.55, false).timeout

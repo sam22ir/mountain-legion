@@ -27,6 +27,8 @@ var hp := 100.0
 var max_hp := 100.0
 var alive := true
 var low := false
+## Rising for a moment from behind cover while staying crouched at heart.
+var up := false
 var aiming := false
 var aim_yaw := 0.0
 var aim_pitch := 0.0
@@ -96,12 +98,22 @@ func arm(kind: String, mag := -1, rounds := 0) -> void:
 	h.bolt_at = g.bolt_at
 
 
+## Really down behind something, not on his way over it.
+func ducked() -> bool:
+	return low and not up
+
+
+## Swallowed by a bush or tall grass.
+func concealed() -> bool:
+	return ducked() and game.data.hidden_at(global_position)
+
+
 func eye() -> Vector3:
-	return global_position + Vector3(0, 0.95 if low else 1.6, 0)
+	return global_position + Vector3(0, 0.95 if ducked() else 1.6, 0)
 
 
 func chest() -> Vector3:
-	return global_position + Vector3(0, 0.62 if low else 1.22, 0)
+	return global_position + Vector3(0, 0.62 if ducked() else 1.22, 0)
 
 
 func forward() -> Vector3:
@@ -167,7 +179,7 @@ func _turn(delta: float) -> void:
 	figure.rotation.y = _yaw
 	var local := Basis(Vector3.UP, -_yaw) * v
 	figure.velocity = Vector2(local.x, -local.z)
-	figure.crouch = 1.0 if low else 0.0
+	figure.crouch = 1.0 if ducked() else 0.0
 	var h := figure.hold
 	h.aim = 1.0 if aiming and busy <= 0.0 else 0.0
 	h.yaw = lerp_angle(h.yaw, clampf(wrapf(aim_yaw - _yaw, -PI, PI), -1.15, 1.15) if aiming else 0.0, 1.0 - exp(-16.0 * delta))

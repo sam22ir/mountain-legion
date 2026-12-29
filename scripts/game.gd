@@ -31,6 +31,12 @@ var taken := []
 var over := false
 var goal_at := Vector3.INF
 var action := {}
+## Soldiers of the outpost who are dead stay dead, also after a reload.
+var fallen := []
+## Grenades on their way: {at, left, reach}.
+var nades: Array[Dictionary] = []
+var _naming := ""
+var _named := 0
 
 var _shake := 0.0
 var _look := Vector3.ZERO
@@ -86,6 +92,8 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	step = saved.get("step", 0)
 	stats = saved.get("stats", stats).duplicate(true)
 	taken = saved.get("taken", []).duplicate()
+	fallen = saved.get("fallen", []).duplicate()
+	_waves = saved.get("waves", 0)
 	radio_done = saved.get("radio", false)
 	brother_done = saved.get("brother", false)
 	_people(saved)
@@ -107,6 +115,9 @@ func _add(p: Person, who: String, at: Vector3, yaw := 0.0) -> Person:
 func _soldier(at: Vector3, points: Array[Vector3], look: float, gun := "rifle", who := "soldier", wait := 3.0) -> Soldier:
 	var s: Soldier = _add(Soldier.new(), who, at, look)
 	s.arm(gun, -1, 60)
+	if _naming != "":
+		s.id = "%s%d" % [_naming, _named]
+		_named += 1
 	var pts: Array[Vector3] = []
 	for p in points:
 		pts.append(data.on_ground(p))
@@ -149,7 +160,15 @@ func _people(saved: Dictionary) -> void:
 			_soldier(Vector3(9.5, 0, 38.0), [], PI * 0.95),
 		]
 	if step < 7:
+		_naming = "post"
 		_garrison()
+		_naming = ""
+		for p in people.duplicate():
+			if p is Soldier and fallen.has(p.id):
+				people.erase(p)
+				p.queue_free()
+		if saved.has("at"):
+			_wake_safe()
 	yanis = _add(Comrade.new(), "yanis", CELL + Vector3(0.1, 0, 0.1), 0.0)
 	yanis.offset = Vector3(1.1, 0, 1.5)
 	yanis.face_move = true
@@ -170,6 +189,26 @@ func _people(saved: Dictionary) -> void:
 		_fell_mast(true)
 	else:
 		_radio_noise = Sfx.place("radio", self, data.on_ground(Vector3(42.0, 0, -69.4)) + Vector3(0, 0.6, 0), -6.0, 22.0)
+
+
+## Never wakes up in the middle of the enemy.
+func _wake_safe() -> void:
+	var clear := func(at: Vector3) -> float:
+		var near := INF
+		for p in people:
+			if p is Soldier and p.alive:
+				near = minf(near, Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length())
+		return near
+	if clear.call(hero.global_position) > 18.0:
+		return
+	var best := INF
+	var spot := hero.global_position
+	for c: Vector3 in [Vector3(-2, 0, -69), Vector3(-6, 0, -50), Vector3(16, 0, -30), Vector3(48, 0, -30), Vector3(64, 0, -62), Vector3(18, 0, -100)]:
+		var d := c.distance_to(hero.global_position * Vector3(1, 0, 1))
+		if d < best and data.is_free(c) and clear.call(c) > 16.0:
+			best = d
+			spot = data.on_ground(c)
+	hero.global_position = spot + Vector3(0, 0.1, 0)
 
 
 func _garrison() -> void:
@@ -251,6 +290,8 @@ func _begin(n: int, fresh := false) -> void:
 		7:
 			_goals_base()
 			_save()
+			if fresh:
+				_hunt()
 
 
 func _goals_base() -> void:
@@ -284,6 +325,8 @@ func _physics_process(delta: float) -> void:
 		_sleep_t = 0.4
 		_sleepers()
 	_story(delta)
+	for n in nades:
+		n.left -= delta
 	_find_action()
 	_pace()
 	var fight := false
@@ -673,6 +716,16 @@ func ray(a: Vector3, b: Vector3, mask: int) -> Dictionary:
 	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask))
 
 
+## What the player can see of the valley right now.
+func on_screen(p: Person, spare := 0.97) -> bool:
+	var c := camera.global_transform.affine_inverse() * p.chest()
+	if c.z > -1.0:
+		return false
+	var t := tan(deg_to_rad(camera.fov * 0.5)) * spare
+	var wide := clampf(hud.size.x / maxf(hud.size.y, 1.0), 1.3, 2.4)
+	return absf(c.y / c.z) < t and absf(c.x / c.z) < t * wide
+
+
 ## At most two men work out a way in the same moment; the rest a blink later.
 var _turn_at := -1
 var _turns := 0
@@ -720,6 +773,10 @@ func muzzle(p: Person, at: Vector3, dir: Vector3, g: Dictionary) -> void:
 	var d := at.distance_to(_cam_at)
 	Sfx.at("far" if d > 34.0 else ("rifle" if g.bolt else "smg"), at, 2.0 if g.bolt else -2.0)
 	noise(p.global_position, g.noise, p, true)
+	if p == hero:
+		for q in people:
+			if q is Soldier and q.alive and q.global_position.distance_to(at) < 30.0 and ray(q.eye(), hero.global_position + Vector3(0, 1.0, 0), 1).is_empty():
+				q.flash(hero.global_position, hero)
 
 
 func shake(k: float) -> void:
@@ -735,7 +792,11 @@ func blast(at: Vector3, radius: float, by: Person) -> void:
 			continue
 		var d: float = p.global_position.distance_to(at)
 		if d < radius and (ray(at + Vector3.UP * 0.4, p.chest(), 1).is_empty() or d < 1.5):
-			p.take_hit(lerpf(190.0, 30.0, d / radius) * (0.55 if p == hero else 1.0), at, by)
+			p.take_hit(lerpf(190.0, 30.0, d / radius) * ((0.18 if hero.slip > 0.0 else 0.55) if p == hero else 1.0), at, by)
+
+
+static func arc(from: Vector3, to: Vector3, k: float) -> Vector3:
+	return from.lerp(to, k) + Vector3(0, (2.2 + from.distance_to(to) * 0.12) * 4.0 * k * (1.0 - k) + 0.1, 0)
 
 
 func grenade(by: Person, from: Vector3, to: Vector3) -> void:
@@ -746,10 +807,11 @@ func grenade(by: Person, from: Vector3, to: Vector3) -> void:
 	var block := ray(from, from + (to - from) * 0.25 + Vector3(0, 1.4, 0), 1)
 	if block:
 		to = data.on_ground(block.position)
-	var high := 2.2 + from.distance_to(to) * 0.12
+	var note := {"at": to, "left": t + 1.7, "reach": 5.2, "foe": by.side != hero.side}
+	nades.append(note)
 	var tw := create_tween()
 	tw.tween_method(func(k: float) -> void:
-		g.global_position = from.lerp(to, k) + Vector3(0, high * 4.0 * k * (1.0 - k) + 0.1, 0)
+		g.global_position = arc(from, to, k)
 		g.rotation = Vector3(k * 14.0, 1.0, 0), 0.0, 1.0, t)
 	await tw.finished
 	Sfx.at("dirt", to, -4.0)
@@ -759,6 +821,7 @@ func grenade(by: Person, from: Vector3, to: Vector3) -> void:
 	await _wait(1.1)
 	var at := g.global_position
 	g.queue_free()
+	nades.erase(note)
 	blast(at + Vector3(0, 0.3, 0), 5.2, by)
 	noise(at, 60.0, by, true)
 
@@ -810,6 +873,8 @@ var _volleys := {}
 func may_fire(s: Soldier, foe: Person) -> bool:
 	if foe != hero:
 		return true
+	if not on_screen(s):
+		return false
 	var now: float = stats.time
 	var others := 0
 	for k: Soldier in _volleys.keys():
@@ -850,6 +915,8 @@ func _on_died(p: Person) -> void:
 		finished.emit(false, stats)
 		return
 	stats.kills += 1
+	if p is Soldier and p.id != "":
+		fallen.append(p.id)
 	var b := {"at": p.global_position, "gun": p.gun, "rounds": 6 if p.gun == "rifle" else 20, "who": p}
 	bodies.append(b)
 	people.erase(p)
@@ -937,13 +1004,29 @@ func _camera(delta: float) -> void:
 		d.y = 0
 		lead = d.limit_length(26.0) * 0.30
 		lead.z = clampf(lead.z, -3.4, 3.2)
-		far = 22.5
+		far = 23.5
+	elif _heat > 0.3:
+		far = 21.0
 	elif hero.speed_flat() > 5.0:
 		far = 19.0
 	elif step == 3 and _patrol.size():
 		# Lying in wait: the eye goes to the road.
 		lead = Vector3(1.0, 0, -3.2)
 		far = 22.0
+	if _heat > 0.3:
+		# In a fight the eye leans towards those who shoot.
+		var sum := Vector3.ZERO
+		var n := 0.0
+		for p in people:
+			if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
+				var o := p.global_position - at
+				if o.length() < 28.0:
+					sum += o * Vector3(1, 0, 1)
+					n += 1.0
+		if n > 0.0:
+			var lean := (sum / n).limit_length(18.0) * 0.26
+			lead = lead * 0.65 + lean if _aim_hold > 0.0 else lean
+			lead.z = clampf(lead.z, -3.8, 3.4)
 	if talking:
 		far = 10.5
 	# Smoothed twice: it sets off as gently as it arrives.
@@ -969,7 +1052,7 @@ func _save() -> void:
 	var s := stats.duplicate(true)
 	s["shots"] = hero.shots + int(stats.get("shots", 0))
 	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
-		"radio": radio_done, "brother": brother_done, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
 	var f := FileAccess.open("user://save.dat", FileAccess.WRITE)
 	f.store_var(d)
 	hud.toast(Tr.t("checkpoint"))

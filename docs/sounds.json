@@ -3,9 +3,17 @@
   "id": "diLuzD5QBBoUWON4B17z",
   "prompt": "Tearing and winding a cloth bandage around an arm, fabric rip then two wraps, close, dry"
  },
+ "bark_all_0": {
+  "id": "LqkJ2kwQGykqhVW80yPF",
+  "prompt": "Large guard dog outdoors: three separate single deep barks with silence between them, then a short yelp at the end, dry"
+ },
  "birds_0": {
   "id": "T69mvECwwsyzxa2Rvc42",
   "prompt": "Mediterranean mountain hillside in late afternoon, a few small songbirds calling near and far, faint cicadas, sparse natural field recording, no music"
+ },
+ "bite_0": {
+  "id": "aUnnXVtZwmoRdUcjfeAr",
+  "prompt": "Vicious dog snarling and biting cloth, close, short"
  },
  "blast_0": {
   "id": "Q9QV8pR1bZ4X1BFNtVlu",
@@ -142,6 +150,10 @@
  "mast_0": {
   "id": "fB0u5DnMWfCF8qSOwEzW",
   "prompt": "Tall steel radio mast tearing loose and crashing to the ground, groaning metal, snapping cables, heavy metallic impact"
+ },
+ "mg_all_0": {
+  "id": "aHuYpRFQ8AYQqfUiSWKI",
+  "prompt": "1940s light machine gun, three separate single heavy shots with silence between them, outdoors, punchy, short tail"
  },
  "pain_0": {
   "id": "apcZEUNujZ3DNwM5wsqX",
@@ -358,6 +370,10 @@
  "tick_0": {
   "id": "hvdgSpsiwpMyYwzWGWYQ",
   "prompt": "One loud tick of an old mechanical alarm clock timer, close, dry, single tick-tock"
+ },
+ "whistle_0": {
+  "id": "Fb2Tu5yAdlHNM8k640wU",
+  "prompt": "Army officer blowing a metal pea whistle outdoors, one long shrill alarm blast, close"
  },
  "whiz_0": {
   "id": "TeEOt0a1hS1G7By6T9Gc",

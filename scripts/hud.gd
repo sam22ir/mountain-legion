@@ -35,6 +35,10 @@ var _fire_at := Vector2.ZERO
 var _fire_now := Vector2.ZERO
 ## A tap is one shot, even if the gun is still on its way up.
 var _due := 0.0
+var _gren := -1
+var _gren_at := Vector2.ZERO
+var _gren_now := Vector2.ZERO
+var _gren_out := false
 var _due_shots := 0
 var _aim_dir := Vector2.ZERO
 var _aim_keep := 0.0
@@ -183,6 +187,13 @@ func _input(event: InputEvent) -> void:
 				_fire_now = event.position
 				_pull()
 				return
+			if b == "grenade" and game.hero.alive and not game.talking:
+				_gren = event.index
+				_gren_at = event.position
+				_gren_now = event.position
+				_gren_out = false
+				_press[b] = 1.0
+				return
 			if b != "" and not b.begins_with("fire"):
 				_do(b)
 				return
@@ -205,9 +216,19 @@ func _input(event: InputEvent) -> void:
 				_right = -1
 			if event.index == _fire:
 				_fire = -1
+			if event.index == _gren:
+				_gren = -1
+				# Let go: it flies. Dragged out and back again: he thinks better of it.
+				if not _gren_out:
+					game.hero.throw_grenade()
+				elif _gren_to() != Vector3.INF:
+					game.hero.throw_grenade(_gren_to())
 	elif event is InputEventScreenDrag:
 		if event.index == _fire:
 			_fire_now = event.position
+		if event.index == _gren:
+			_gren_now = event.position
+			_gren_out = _gren_out or _gren_now.distance_to(_gren_at) > 26.0
 		if event.index == _left:
 			_left_now = event.position
 			# The ring follows a thumb that wanders off.
@@ -256,6 +277,16 @@ func _notification(what: int) -> void:
 		_left = -1
 		_right = -1
 		_fire = -1
+		_gren = -1
+
+
+## Where the grenade in the hand would land; INF when it would stay there.
+func _gren_to() -> Vector3:
+	var d := _gren_now - _gren_at
+	if d.length() < 26.0:
+		return Vector3.INF
+	var far := remap(clampf(d.length(), 26.0, 170.0), 26.0, 170.0, 3.0, 17.0)
+	return game.data.on_ground(game.hero.global_position + Vector3(d.x, 0, d.y).normalized() * far)
 
 
 ## A finger lands on a fire button. If nothing is aimed at, the gun goes to whoever is in front.
@@ -480,6 +511,7 @@ func _draw() -> void:
 		return
 	_vignette()
 	if not game.talking and game.hero.alive:
+		_grenades()
 		_aim_marks()
 		_marks()
 		_warnings()
@@ -534,6 +566,34 @@ func _to_screen(p: Vector3) -> Vector2:
 	return game.camera.unproject_position(p)
 
 
+func _circle(at: Vector3, r: float, c: Color, thick: float, part := 1.0) -> void:
+	var line := PackedVector2Array()
+	for i in 33:
+		var a := -PI * 0.5 + TAU * part * i / 32.0
+		line.append(_to_screen(game.data.on_ground(at + Vector3(cos(a), 0, sin(a)) * r) + Vector3(0, 0.1, 0)))
+	_on.draw_polyline(line, c, thick, true)
+
+
+## The throw in the hand, and those that are already in the air.
+func _grenades() -> void:
+	if _gren >= 0 and _gren_out and _gren_to() != Vector3.INF:
+		var h := game.hero
+		var from := h.global_position + Vector3(0, 1.5, 0)
+		var to := _gren_to()
+		var line := PackedVector2Array()
+		for i in 19:
+			line.append(_to_screen(Game.arc(from, to, i / 18.0)))
+		_on.draw_polyline(line, Color(INK, 0.45), 6.0, true)
+		_on.draw_polyline(line, GOLD, 3.0, true)
+		_circle(to, 5.2, Color(GOLD, 0.8), 2.5)
+		_on.draw_circle(_to_screen(to), 5.0, GOLD)
+	for n in game.nades:
+		if n.foe:
+			var pulse := 0.65 + 0.35 * sin(_time * 14.0)
+			_circle(n.at, n.reach, Color(BLOOD.lightened(0.15), pulse), 3.5)
+			_text(_to_screen(n.at) + Vector2(0, 11), "!", 32, BLOOD.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+
+
 func _cycle() -> float:
 	var h := game.hero
 	return maxf(Person.GUNS[h.gun].cycle, 0.3) if h.gun != "" else 1.0
@@ -549,7 +609,7 @@ func locked_on() -> void:
 ## Four corners around a man, wide or tight.
 func _corners(p: Person, wide: float, c: Color, thick: float) -> Rect2:
 	var foot := _to_screen(p.global_position)
-	var head := _to_screen(p.global_position + Vector3(0, 1.15 if p.low else 1.8, 0))
+	var head := _to_screen(p.global_position + Vector3(0, 1.15 if p.ducked() else 1.8, 0))
 	var mid := (foot + head) * 0.5
 	var hh := maxf(foot.distance_to(head) * 0.5 + 9.0, 24.0) * wide
 	var hw := maxf(hh * 0.78, 22.0 * wide)
@@ -579,6 +639,10 @@ func _aim_marks() -> void:
 	var shut: bool = not wall.is_empty() and (man == null or wall.position.distance_to(to) > 0.7)
 	if not wall.is_empty() and shut:
 		to = wall.position
+	if h.over:
+		# He will rise over it to shoot.
+		shut = false
+		to = h.aim_point
 	var ready := h.cool <= 0.0 and h.reloading <= 0.0 and h.in_mag > 0
 	var steady := h.focus > 0.9 and ready
 	var c := PAPER
