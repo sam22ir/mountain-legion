@@ -46,6 +46,8 @@ func _build(body: Node3D) -> void:
 	skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	mesh = skeleton.find_children("*", "MeshInstance3D", true, false)[0]
 	mesh.extra_cull_margin = 1.0
+	dress(mesh)
+	_blob()
 	# The rig looks down +Z; the game looks down -Z.
 	body.rotation.y = PI
 	var player := AnimationPlayer.new()
@@ -64,6 +66,40 @@ func _build(body: Node3D) -> void:
 	hold = WeaponHold.new()
 	hold.name = "Hold"
 	skeleton.add_child(hold)
+
+
+## The model comes with a plain material; people get their own, one for each picture of clothes.
+static var _suits := {}
+static func dress(m: MeshInstance3D) -> void:
+	for i in m.mesh.get_surface_count():
+		var old := m.mesh.surface_get_material(i) as BaseMaterial3D
+		if old == null or old.albedo_texture == null:
+			continue
+		var tex := old.albedo_texture
+		if not _suits.has(tex):
+			var s := ShaderMaterial.new()
+			s.shader = load("res://shaders/person.gdshader")
+			s.set_shader_parameter("albedo_tex", tex)
+			s.set_shader_parameter("weave", load("res://art/surfaces/folds_n.jpg"))
+			_suits[tex] = s
+		m.set_surface_override_material(i, _suits[tex])
+
+
+static var _patch: PlaneMesh
+func _blob() -> void:
+	if _patch == null:
+		_patch = PlaneMesh.new()
+		_patch.size = Vector2(1.5, 1.5)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/blob.gdshader")
+		m.render_priority = -3
+		_patch.material = m
+	var b := MeshInstance3D.new()
+	b.name = "Blob"
+	b.mesh = _patch
+	b.position.y = 0.03
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(b)
 
 
 func _clip(n: String) -> AnimationNodeAnimation:

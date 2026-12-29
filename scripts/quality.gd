@@ -3,12 +3,16 @@ extends Node
 ## a second, and goes a step lower when this one does not keep up. Words and buttons stay sharp.
 
 ## Lines the 3D picture is drawn with, edge smoothing, shadow size, soft shadow edges, how coarse far shapes may be.
+## glow: light beyond the edge of fire. fine: the small touches (edge light on people, the darkened frame).
 const STEPS := [
-	{"lines": 1080, "msaa": Viewport.MSAA_2X, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 1.0},
-	{"lines": 760, "msaa": Viewport.MSAA_2X, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 2.0},
-	{"lines": 620, "msaa": Viewport.MSAA_2X, "shadow": 1536, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 2.5},
-	{"lines": 520, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 3.0},
+	{"lines": 1080, "msaa": Viewport.MSAA_4X, "shadow": 3072, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "lod": 1.0, "grass": 1.0, "glow": true, "fine": true},
+	{"lines": 800, "msaa": Viewport.MSAA_2X, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 2.0, "grass": 0.8, "glow": true, "fine": true},
+	{"lines": 680, "msaa": Viewport.MSAA_2X, "shadow": 1536, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 2.5, "grass": 0.5, "glow": false, "fine": true},
+	{"lines": 520, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 4.0, "grass": 0.25, "glow": false, "fine": false},
 ]
+## "new" draws with Vulkan, "old" with OpenGL. Read by the engine before the game starts, so a change needs a restart.
+const ENGINES := ["new", "old"]
+const ENGINE_FILE := "user://picture.cfg"
 const MODES := ["auto", "sharp", "fast"]
 ## "lock": the gun finds its man. "free": it points where the thumb points.
 const AIMS := ["lock", "free"]
@@ -21,6 +25,8 @@ var hard := 1
 var step := 1
 ## Set by the game while someone is really playing: only then the speed counts.
 var watching := false
+## How much of its strength fog and dust keep.
+var veil := 1.0
 var fps := 60.0
 var _last := 0
 var _spent := 0.0
@@ -28,6 +34,13 @@ var _frames := 0
 var _slow := 0
 var _before := 0.0
 var _settled := false
+## What the player asked for, and how many starts in a row never got as far as the title.
+var engine := "new"
+var _tries := 0
+## He changed the engine just now: it needs a new start.
+var asked := false
+## The valley, once there is one.
+var stage: Stage
 
 
 func _ready() -> void:
@@ -42,9 +55,20 @@ func _ready() -> void:
 		aim = c.get_value("game", "aim", "lock")
 		hard = clampi(c.get_value("game", "hard", 1), 0, 2)
 		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
-		step = clampi(c.get_value("game", "picture_step_3", 1), 0, STEPS.size() - 1)
+		step = clampi(c.get_value("game", "picture_step_4", 1), 0, STEPS.size() - 1)
+		engine = c.get_value("game", "engine", "new")
+		_tries = c.get_value("game", "tries", 0)
+	if OS.has_feature("mobile") and engine == "new":
+		# Should the new way of drawing not work on some phone, the third start uses the old one by itself.
+		_tries += 1
+		if _tries > 2:
+			set_engine("old")
+		_save()
 	get_viewport().size_changed.connect(_apply)
 	set_mode(mode, false)
+	# Vulkan mixes see-through things with real light, where a pale veil weighs about twice as much.
+	veil = 0.42 if engine_now() == "new" else 1.0
+	RenderingServer.global_shader_parameter_set("veil", veil)
 	_measure()
 
 
@@ -61,6 +85,31 @@ func set_mode(m: String, keep := true) -> void:
 	_apply()
 	if keep:
 		_save()
+
+
+## The title is on the screen: this phone can do it.
+func started() -> void:
+	if _tries > 0:
+		_tries = 0
+		_save()
+
+
+func set_engine(e: String) -> void:
+	engine = e
+	asked = true
+	_tries = 0
+	if e == "old":
+		var c := ConfigFile.new()
+		c.set_value("rendering", "renderer/rendering_method", "gl_compatibility")
+		c.set_value("rendering", "renderer/rendering_method.mobile", "gl_compatibility")
+		c.save(ENGINE_FILE)
+	elif FileAccess.file_exists(ENGINE_FILE):
+		DirAccess.remove_absolute(ENGINE_FILE)
+	_save()
+
+
+func engine_now() -> String:
+	return "old" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "new"
 
 
 func set_fps(on: bool) -> void:
@@ -95,7 +144,9 @@ func _save() -> void:
 	var c := ConfigFile.new()
 	c.load("user://settings.cfg")
 	c.set_value("game", "picture", mode)
-	c.set_value("game", "picture_step_3", step)
+	c.set_value("game", "picture_step_4", step)
+	c.set_value("game", "engine", engine)
+	c.set_value("game", "tries", _tries)
 	c.set_value("game", "aim", aim)
 	c.set_value("game", "hard", hard)
 	c.set_value("game", "fps", show_fps)
@@ -115,6 +166,10 @@ func _apply() -> void:
 	v.mesh_lod_threshold = s.lod
 	RenderingServer.directional_shadow_atlas_set_size(s.shadow, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(s.soft)
+	if stage:
+		stage.env.glow_enabled = s.glow
+		stage.thin(s.grass)
+	RenderingServer.global_shader_parameter_set("fine", 1.0 if s.fine else 0.0)
 
 
 func _process(_delta: float) -> void:

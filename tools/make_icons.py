@@ -1,0 +1,29 @@
+"""The pictures on the buttons. Most are Phosphor Icons (MIT, npm @iconify-json/ph); what a rebel needs and nobody drew is drawn here.
+    python3 tools/make_icons.py <folder with icons.json>"""
+import json
+import os
+import sys
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "icons")
+os.makedirs(OUT, exist_ok=True)
+PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "first-aid-fill", "stay": "hand-palm-fill", "go": "person-simple-walk-bold", "knife": "knife-fill",
+      "talk": "chat-circle-text-fill", "read": "envelope-open-fill", "free": "lock-key-open-fill", "hit": "crosshair-bold", "swap": "arrows-left-right-bold", "take": "hand-grabbing-fill",
+      "sound_on": "speaker-high-fill", "sound_off": "speaker-slash-fill", "words": "translate-bold", "aim": "crosshair-simple-bold", "picture": "sun-horizon-fill", "speed": "gauge-fill",
+      "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill"}
+ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
+OWN = {
+    # A round, leaning forward.
+    "fire": '<g transform="rotate(38 128 128)" fill="currentColor"><path d="M128 14c20 22 32 48 32 78v4H96v-4c0-30 12-56 32-78z"/><rect x="96" y="108" width="64" height="96" rx="5"/><rect x="88" y="214" width="80" height="20" rx="7"/></g>',
+    # Three rounds and the arrow of the bolt going round.
+    "load": '<g fill="currentColor"><path d="M70 92c8 9 13 20 13 33v3H57v-3c0-13 5-24 13-33zM128 72c8 9 13 20 13 33v3h-26v-3c0-13 5-24 13-33zM186 92c8 9 13 20 13 33v3h-26v-3c0-13 5-24 13-33z"/><rect x="57" y="136" width="26" height="52" rx="4"/><rect x="115" y="116" width="26" height="72" rx="4"/><rect x="173" y="136" width="26" height="52" rx="4"/><rect x="44" y="198" width="168" height="16" rx="8"/></g>',
+    "grenade": '<g fill="currentColor"><path d="M118 92c42 0 70 30 70 68s-30 70-70 70-70-32-70-70 28-68 70-68z"/><rect x="92" y="52" width="52" height="34" rx="8"/></g><path d="M146 58h30c18 0 30 12 30 30v44" ' + ROUND + ' stroke-width="16"/><circle cx="70" cy="50" r="18" ' + ROUND + ' stroke-width="12"/><path d="M118 104v112M64 160h108" stroke="#000" stroke-opacity=".28" stroke-width="10" fill="none"/>',
+    "low": '<circle cx="146" cy="52" r="26" fill="currentColor"/><g ' + ROUND + ' stroke-width="30"><path d="M138 100l-26 62h58v56"/><path d="M112 162l-6 54H60"/></g><path d="M140 104l22 34h40" ' + ROUND + ' stroke-width="22"/>',
+    "roll": '<circle cx="112" cy="108" r="24" fill="currentColor"/><path d="M96 152c22 24 60 20 74-10 10-22 4-46-14-60" ' + ROUND + ' stroke-width="30"/><path d="M50 176c26 44 84 58 128 32 20-12 34-30 41-50" ' + ROUND + ' stroke-width="14"/><path d="M196 164l24-8 10 25" ' + ROUND + ' stroke-width="14"/>',
+    "charge": '<g fill="currentColor"><rect x="40" y="96" width="50" height="124" rx="10"/><rect x="100" y="96" width="50" height="124" rx="10"/><rect x="160" y="96" width="50" height="124" rx="10"/></g><path d="M34 150h182" stroke="#000" stroke-opacity=".35" stroke-width="16"/><path d="M125 92c0-34 18-48 48-48" ' + ROUND + ' stroke-width="12"/><path d="M190 22v14M210 30l-9 11M216 50h-14" ' + ROUND + ' stroke-width="10"/>',
+}
+i = json.load(open(os.path.join(sys.argv[1], "icons.json")))["icons"]
+for n, k in PH.items():
+    OWN[n] = i[k]["body"]
+for n, b in OWN.items():
+    open(f"{OUT}/{n}.svg", "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 256 256">{b.replace("currentColor", "#fff")}</svg>\n')
+print("ICONS", len(OWN))

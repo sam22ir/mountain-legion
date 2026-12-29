@@ -3,10 +3,11 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disable
 // Fog that lies on the land like a cloth and creeps with the wind. How thick it is comes with the corners (alpha).
 #include "fade.gdshaderinc"
 
+global uniform float veil;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 tint : source_color = vec3(0.82, 0.78, 0.70);
+uniform vec3 tint : source_color = vec3(0.80, 0.81, 0.80);
 uniform float lift = 0.45;
-uniform float thick = 0.62;
+uniform float thick = 0.40;
 uniform vec2 shift = vec2(0.0);
 varying vec3 world;
 varying float amount;
@@ -22,5 +23,5 @@ void fragment() {
 	float a = texture(noise, world.xz * 0.034 + shift - TIME * vec2(0.010, 0.0035)).r;
 	float b = texture(noise, world.xz * 0.013 - shift + TIME * vec2(-0.0045, 0.0020)).r;
 	ALBEDO = tint;
-	ALPHA = amount * smoothstep(0.36, 0.74, a * 0.55 + b * 0.55);
+	ALPHA = veil * amount * smoothstep(0.36, 0.74, a * 0.55 + b * 0.55);
 }

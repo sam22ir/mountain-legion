@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_dv0qe"]
+[ext_resource type="Texture2D" path="res://art/surfaces/rock.jpg" id="2_i34ak"]
+[ext_resource type="Texture2D" path="res://art/surfaces/rock_n.jpg" id="3_g22et"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_dv0qe")
+shader_parameter/albedo_tex = ExtResource("2_i34ak")
+shader_parameter/normal_tex = ExtResource("3_g22et")
+shader_parameter/tint = Color(1.18, 1.13, 1.05, 1)
+shader_parameter/tile = 0.55
+shader_parameter/roughness = 0.9
+shader_parameter/metallic = null
+shader_parameter/bump = 1.6
+shader_parameter/dust = 0.08
+shader_parameter/fades = null
+shader_parameter/grey = null

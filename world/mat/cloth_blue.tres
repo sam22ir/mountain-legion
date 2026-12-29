@@ -1,14 +1,19 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_rpqg3"]
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_t2eou"]
+[ext_resource type="Texture2D" path="res://art/surfaces/cloth.jpg" id="2_k1uhg"]
+[ext_resource type="Texture2D" path="res://art/surfaces/cloth_n.jpg" id="3_77flk"]
 
 [resource]
 render_priority = 0
-shader = ExtResource("1_rpqg3")
-shader_parameter/tint = Color(0.15, 0.25, 0.4, 1)
-shader_parameter/tile = 1.0
-shader_parameter/roughness = 0.95
+shader = ExtResource("1_t2eou")
+shader_parameter/albedo_tex = ExtResource("2_k1uhg")
+shader_parameter/normal_tex = ExtResource("3_77flk")
+shader_parameter/tint = Color(0.24, 0.42, 0.66, 1)
+shader_parameter/tile = 2.0
+shader_parameter/roughness = 0.92
 shader_parameter/metallic = null
 shader_parameter/bump = 1.0
-shader_parameter/dust = 0.05
+shader_parameter/dust = 0.03
 shader_parameter/fades = null
+shader_parameter/grey = null

@@ -6,9 +6,11 @@ PLAIN = {"ui/icon.png": False, "world/splat.png": False, "world/blotch.png": Tru
 bad = 0
 for f in subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard", "*.import"], text=True).split():
     name = f[:-7]
-    if not re.search(r"\.(png|jpg)$", name):
+    if not re.search(r"\.(png|jpg|webp|svg)$", name):
         continue
     s = old = open(f).read()
+    if name.endswith(".svg"):
+        PLAIN[name] = True
     normal = bool(re.search(r"_n\.jpg$|_nor_", name))
     want = {"compress/mode": "0" if name in PLAIN else "2", "mipmaps/generate": "true" if PLAIN.get(name, True) else "false",
             "compress/normal_map": "1" if normal else ("0" if name in PLAIN else "2"), "detect_3d/compress_to": "0"}

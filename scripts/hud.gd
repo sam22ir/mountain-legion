@@ -7,10 +7,11 @@ extends Control
 signal pause_pressed
 signal map_pressed
 
-const INK := Color(0.06, 0.05, 0.04)
-const PAPER := Color(0.94, 0.89, 0.78)
-const SAND := Color(0.86, 0.66, 0.36)
-const BLOOD := Color(0.80, 0.20, 0.13)
+const INK := Color(0.045, 0.05, 0.055)
+const PAPER := Color(0.97, 0.955, 0.92)
+const SAND := Color(0.97, 0.73, 0.36)
+const BLOOD := Color(0.90, 0.22, 0.14)
+const GLASS := Color(0.035, 0.045, 0.055)
 const GOLD := Color(1.0, 0.80, 0.36)
 const RING := 78.0
 ## The gun stays up this long after the aiming thumb lifts, so the same thumb can go and fire.
@@ -63,6 +64,10 @@ var _time := 0.0
 var _label: Label
 var _letter_label: Label
 var _safe := Rect2()
+var _icons := {}
+var _pill := StyleBoxFlat.new()
+var _fade: GradientTexture2D
+var _shade: GradientTexture2D
 
 
 func _ready() -> void:
@@ -72,6 +77,35 @@ func _ready() -> void:
 	_label = _text_box(24)
 	_letter_label = _text_box(26)
 	_letter_label.add_theme_color_override("font_color", Color(0.20, 0.15, 0.10))
+	for f in ResourceLoader.list_directory("res://ui/icons/"):
+		if f.ends_with(".svg"):
+			_icons[f.get_basename()] = load("res://ui/icons/" + f)
+	_pill.anti_aliasing_size = 0.7
+	_fade = GradientTexture2D.new()
+	_fade.gradient = Gradient.new()
+	_fade.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	_fade.gradient.colors = PackedColorArray([Color(GLASS, 0.62), Color(GLASS, 0.38), Color(GLASS, 0.0)])
+	_fade.width = 64
+	_fade.height = 4
+	_shade = GradientTexture2D.new()
+	_shade.fill = GradientTexture2D.FILL_RADIAL
+	_shade.fill_from = Vector2(0.5, 0.5)
+	_shade.fill_to = Vector2(1.06, 1.06)
+	_shade.width = 128
+	_shade.height = 128
+	_shade.gradient = Gradient.new()
+	_shade.gradient.offsets = PackedFloat32Array([0.0, 0.52, 1.0])
+	_shade.gradient.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.62)])
+	# The corners of the picture are a little darker, as through a lens.
+	var lens := TextureRect.new()
+	lens.texture = _shade
+	lens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lens.stretch_mode = TextureRect.STRETCH_SCALE
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lens.show_behind_parent = true
+	lens.visible = Quality.STEPS[Quality.step].fine
+	add_child(lens)
+	move_child(lens, 0)
 	for n: String in ["state", "pad", "stick_r", "stick_l", "arc", "ring"]:
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,31 +149,24 @@ func _fit() -> void:
 
 func _buttons() -> Dictionary:
 	var e := _safe.end
-	var b := {"pause": [Vector2(e.x - 28, _safe.position.y + 28), 27.0], "map": [Vector2(e.x - 94, _safe.position.y + 28), 27.0]}
+	var b := {"pause": [Vector2(e.x - 28, _safe.position.y + 26), 24.0], "map": [Vector2(e.x - 86, _safe.position.y + 26), 24.0]}
 	if touch:
-		b["fire"] = [Vector2(e.x - 292, e.y - 150), 54.0]
-		b["fire_l"] = [Vector2(_safe.position.x + 168, e.y - 318), 42.0]
-		b["low"] = [Vector2(e.x - 374, e.y - 50), 40.0]
-		b["roll"] = [Vector2(e.x - 408, e.y - 158), 36.0]
-		b["load"] = [Vector2(e.x - 48, e.y - 300), 38.0]
-		b["grenade"] = [Vector2(e.x - 146, e.y - 322), 36.0]
-		b["bandage"] = [Vector2(_safe.position.x + 52, e.y - 330), 38.0]
+		b["fire"] = [Vector2(e.x - 292, e.y - 146), 50.0]
+		b["fire_l"] = [Vector2(_safe.position.x + 162, e.y - 306), 36.0]
+		b["low"] = [Vector2(e.x - 366, e.y - 48), 33.0]
+		b["roll"] = [Vector2(e.x - 400, e.y - 140), 33.0]
+		b["load"] = [Vector2(e.x - 44, e.y - 284), 33.0]
+		b["grenade"] = [Vector2(e.x - 134, e.y - 304), 33.0]
+		b["bandage"] = [Vector2(_safe.position.x + 50, e.y - 306), 33.0]
 	if game and game.hero and touch and game.followers().size():
-		b["ord_go"] = [Vector2(_safe.position.x + 34, _safe.position.y + 128), 32.0]
+		b["ord_go"] = [Vector2(_safe.position.x + 30, _safe.position.y + 128), 28.0]
 		if game.companion:
-			b["ord_hit"] = [Vector2(_safe.position.x + 112, _safe.position.y + 128), 32.0]
+			b["ord_hit"] = [Vector2(_safe.position.x + 104, _safe.position.y + 128), 28.0]
 	if game and game.hero and game.hero.guns.size() > 1:
-		b["swap"] = [Vector2(e.x - 48, e.y - 392), 36.0] if touch else [Vector2(e.x - 60, e.y - 40), 34.0]
+		b["swap"] = [Vector2(e.x - 44, e.y - 366), 30.0] if touch else [Vector2(e.x - 60, e.y - 40), 34.0]
 	if game and not game.action.is_empty():
-		b["act"] = [Vector2(e.x - 290, e.y - 278), 50.0] if touch else [Vector2(size.x * 0.5, e.y - 170), 44.0]
+		b["act"] = [Vector2(e.x - 290, e.y - 270), 44.0] if touch else [Vector2(size.x * 0.5, e.y - 170), 44.0]
 	return b
-
-
-func _icon_walk(at: Vector2, c: Color) -> void:
-	for i in 2:
-		var o := at + Vector2(-7 + i * 13, 6 - i * 12)
-		_on.draw_circle(o, 5.5, c)
-		_on.draw_circle(o + Vector2(0, -8), 4.2, c)
 
 
 func _shown_button(n: String) -> bool:
@@ -159,7 +186,7 @@ func _shown_button(n: String) -> bool:
 func _hit(at: Vector2) -> String:
 	var b := _buttons()
 	for n: String in b:
-		if at.distance_to(b[n][0]) < b[n][1] + 12.0 and _shown_button(n):
+		if at.distance_to(b[n][0]) < b[n][1] + 16.0 and _shown_button(n):
 			return n
 	return ""
 
@@ -455,8 +482,7 @@ func _text(at: Vector2, text: String, px: int, colour: Color, align := HORIZONTA
 		x -= w * 0.5
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 		x -= w
-	var shade := Color(0, 0, 0, colour.a * 0.55)
-	_on.draw_string(f, Vector2(x + 1.5, at.y + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, wide, px, shade)
+	_on.draw_string_outline(f, Vector2(x, at.y + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, wide, px, 5, Color(0, 0, 0, colour.a * 0.30))
 	_on.draw_string(f, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, wide, px, colour)
 
 
@@ -518,8 +544,8 @@ func _draw_part(n: String, node: Control) -> void:
 				_ring(p.key[2] if p.key[2] != Vector2.INF else _rest_r(), p.key[4], false)
 		"arc":
 			var ac := BLOOD.lightened(0.15) if p.key[1] else PAPER
-			_on.draw_arc(Vector2.ZERO, RING, -0.42, 0.42, 16, Color(ac, 0.95), 6.0, true)
-			_on.draw_colored_polygon([Vector2(RING + 16, 0), Vector2(RING + 5, -8), Vector2(RING + 5, 8)], Color(ac, 0.95))
+			_on.draw_arc(Vector2.ZERO, RING, -0.36, 0.36, 20, Color(ac, 0.95), 4.0, true)
+			_on.draw_colored_polygon([Vector2(RING + 14, 0), Vector2(RING + 6, -6), Vector2(RING + 6, 6)], Color(ac, 0.95))
 		"stick_l": _knob(p.key[1], false)
 		"stick_r": _knob(p.key[1], true)
 	_on = self
@@ -563,9 +589,9 @@ func _vignette() -> void:
 	for q in _hurts:
 		pulse = maxf(pulse, q.t * 0.6)
 	if game.hero.hidden:
-		_edge(Color(0.02, 0.05, 0.02, 0.34), 90.0)
+		_edge(Color(0.02, 0.05, 0.02, 0.30), 130.0)
 	if pulse > 0.01:
-		_edge(Color(0.45, 0.03, 0.0, 0.50 * pulse), 110.0)
+		_edge(Color(0.50, 0.03, 0.0, 0.40 * pulse), 150.0)
 	var mid := size * 0.5
 	for q in _hurts:
 		var d: Vector3 = q.from - game.hero.global_position
@@ -751,8 +777,8 @@ func _goal_arrow() -> void:
 		var c := view.get_center()
 		var e := c + dir * minf(view.size.x * 0.5 / maxf(absf(dir.x), 0.01), view.size.y * 0.5 / maxf(absf(dir.y), 0.01))
 		var n := dir.orthogonal()
-		_on.draw_circle(e, 21.0, Color(INK, 0.45))
-		_on.draw_colored_polygon([e + dir * 13.0, e - dir * 7.0 + n * 9.0, e - dir * 3.0, e - dir * 7.0 - n * 9.0], SAND)
+		_on.draw_circle(e, 19.0, Color(GLASS, 0.42), true, -1.0, true)
+		_on.draw_colored_polygon([e + dir * 11.0, e - dir * 6.5 + n * 8.0, e - dir * 2.5, e - dir * 6.5 - n * 8.0], SAND)
 		_text(e - dir * 40.0 + Vector2(0, 6), "%d m" % int(d), 17, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if mid.x < 0:
 		return
@@ -762,48 +788,65 @@ func _goal_text() -> void:
 	if _goal == "":
 		return
 	var k := clampf(_goal_t * 2.0, 0.0, 1.0)
-	var px := 23
+	var px := 21
 	var t := Tr.t(_goal)
-	var w := _medium.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var p := _safe.position + Vector2(0, 4)
-	var x := p.x + 16.0
-	_on.draw_rect(Rect2(p.x, p.y, w + 38.0, px + 22.0), Color(INK, 0.50 * k))
-	_on.draw_rect(Rect2(p.x, p.y, 4.0, px + 22.0), Color(SAND, k))
-	_text(Vector2(x, p.y + px + 5.0), t, px, Color(PAPER, k))
+	var w := _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var p := _safe.position + Vector2(-26, 2)
+	var x := _safe.position.x + 24.0
+	_on.draw_texture_rect(_fade, Rect2(0, p.y, x + w + 110.0, 44.0), false, Color(1, 1, 1, k))
+	_gem(Vector2(_safe.position.x + 8.0, p.y + 22.0), 6.0, Color(SAND, k))
+	_text(Vector2(x, p.y + 29.0), t, px, Color(PAPER, k), HORIZONTAL_ALIGNMENT_LEFT, -1, true)
 	var more := game.side.line() if game.side else ""
 	if more != "":
-		var w2 := _medium.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		_on.draw_rect(Rect2(p.x, p.y + px + 26.0, w2 + 32.0, 30.0), Color(INK, 0.42))
-		_on.draw_rect(Rect2(p.x, p.y + px + 26.0, 4.0, 30.0), BLOOD)
-		_text(Vector2(x, p.y + px + 47.0), more, 18, PAPER)
+		_gem(Vector2(_safe.position.x + 8.0, p.y + 61.0), 4.5, BLOOD.lightened(0.1))
+		_text(Vector2(x, p.y + 67.0), more, 18, Color(PAPER, 0.88))
+
+
+func _gem(at: Vector2, r: float, c: Color) -> void:
+	_on.draw_colored_polygon([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)], c)
+
+
+## A bar with round ends.
+func _bar(r: Rect2, c: Color, round_ := -1.0) -> void:
+	_pill.bg_color = c
+	_pill.set_corner_radius_all(int(r.size.y * 0.5 if round_ < 0.0 else round_))
+	_on.draw_style_box(_pill, r)
+
+
+func _icon(n: String, at: Vector2, size_px: float, c := Color(1, 1, 1, 0.95)) -> void:
+	if _icons.has(n):
+		_on.draw_texture_rect(_icons[n], Rect2(at - Vector2.ONE * size_px * 0.5, Vector2.ONE * size_px), false, c)
 
 
 func _status() -> void:
 	var h := game.hero
 	var mid := Vector2(size.x * 0.5, _safe.end.y)
-	# Health: a plain strip that empties, only loud when it matters.
+	# Health: a thin line that empties, only loud when it matters.
 	var w := 230.0
-	var r := Rect2(mid.x - w * 0.5, mid.y - 12.0, w, 7.0)
-	_on.draw_rect(r.grow(2.5), Color(INK, 0.6))
-	_on.draw_rect(Rect2(r.position, Vector2(w * _hp_shown, r.size.y)), PAPER.lerp(BLOOD, clampf(1.5 - _hp_shown * 2.4, 0.0, 1.0)))
+	var r := Rect2(mid.x - w * 0.5, mid.y - 9.0, w, 5.0)
+	_bar(r.grow(2.0), Color(GLASS, 0.50))
+	_bar(r, Color(1, 1, 1, 0.16))
+	if _hp_shown > 0.02:
+		_bar(Rect2(r.position, Vector2(maxf(w * _hp_shown, 5.0), r.size.y)), PAPER.lerp(BLOOD.lightened(0.1), clampf(1.5 - _hp_shown * 2.4, 0.0, 1.0)))
 	if h.gun != "":
 		var mag: int = Person.GUNS[h.gun].mag
-		var y := mid.y - 34.0
+		var y := mid.y - 22.0
+		var low := h.in_mag <= mag / 5
+		_text(Vector2(mid.x - 7.0, y), str(h.in_mag), 34, BLOOD.lightened(0.25) if low else PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, true)
+		_text(Vector2(mid.x + 7.0, y - 1.0), str(h.spare), 19, Color(PAPER, 0.85))
+		_on.draw_line(Vector2(mid.x + 1.0, y - 22.0), Vector2(mid.x - 3.0, y + 1.0), Color(PAPER, 0.35), 1.5, true)
 		if h.gun == "rifle":
+			# The rounds in the clip, one by one.
 			for i in mag:
-				var x := mid.x - 58.0 + i * 13.0
-				var c := Color(0.90, 0.72, 0.38) if i < h.in_mag else Color(PAPER, 0.20)
-				_on.draw_rect(Rect2(x - 1.5, y - 11.5, 8.0, 17.0), Color(INK, 0.45))
-				_on.draw_rect(Rect2(x, y - 4.0, 5.0, 8.0), c)
-				_on.draw_colored_polygon([Vector2(x, y - 4.5), Vector2(x + 2.5, y - 10.5), Vector2(x + 5.0, y - 4.5)], c.darkened(0.12))
-		else:
-			_text(Vector2(mid.x - 4.0, y + 5.0), str(h.in_mag), 28, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, true)
-		_text(Vector2(mid.x + 16.0, y + 4.0), "/ %d" % h.spare, 21, Color(PAPER, 0.8))
+				_bar(Rect2(mid.x - 52.0 - (mag - i) * 9.0, y - 17.0, 5.0, 15.0), Color(SAND, 0.95) if i < h.in_mag else Color(1, 1, 1, 0.16), 2.0)
 		if h.reloading > 0.0:
 			var k: float = 1.0 - h.reloading / (Person.GUNS[h.gun].reload * h.pace_of("load"))
-			_on.draw_rect(Rect2(mid.x - 60, y + 10.0, 120.0 * k, 3.0), SAND)
+			_bar(Rect2(mid.x - w * 0.5, mid.y - 16.0, maxf(w * k, 3.0), 3.0), SAND)
 	if h.hidden:
-		_text(Vector2(mid.x, mid.y - 62.0), Tr.t("quiet"), 19, Color(0.70, 0.86, 0.58), HORIZONTAL_ALIGNMENT_CENTER)
+		var t := Tr.t("quiet")
+		var tw := _medium.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		_bar(Rect2(mid.x - tw * 0.5 - 14.0, mid.y - 88.0, tw + 28.0, 28.0), Color(0.06, 0.12, 0.05, 0.62))
+		_text(Vector2(mid.x, mid.y - 68.0), t, 18, Color(0.74, 0.93, 0.60), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _toast_lines() -> void:
@@ -818,10 +861,10 @@ func _draw_hint() -> void:
 	if _hint_t <= 0.0 or game.talking:
 		return
 	var a := clampf(_hint_t, 0.0, 1.0) * clampf((7.5 - _hint_t) * 3.0, 0.0, 1.0)
-	var w := _medium.get_string_size(_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var w := _medium.get_string_size(_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	var y := _safe.position.y + 76.0
-	_on.draw_rect(Rect2(size.x * 0.5 - w * 0.5 - 18, y - 27, w + 36, 40), Color(INK, 0.62 * a))
-	_text(Vector2(size.x * 0.5, y), _hint, 21, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER)
+	_bar(Rect2(size.x * 0.5 - w * 0.5 - 22, y - 27, w + 44, 40), Color(GLASS, 0.60 * a), 12.0)
+	_text(Vector2(size.x * 0.5, y), _hint, 20, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _rest_l() -> Vector2:
@@ -833,19 +876,19 @@ func _rest_r() -> Vector2:
 
 
 func _ring(at: Vector2, held: bool, run: bool) -> void:
-	var a := 0.75 if held else 0.34
-	_on.draw_circle(at, RING, Color(INK, 0.20 * a + 0.08))
-	_on.draw_arc(at, RING, 0, TAU, 48, Color(SAND if run else PAPER, a), 3.0 if run else 2.0, true)
+	_on.draw_circle(at, RING, Color(GLASS, 0.24 if held else 0.13), true, -1.0, true)
+	_on.draw_arc(at, RING, 0, TAU, 64, Color(SAND, 0.9) if run else Color(1, 1, 1, 0.42 if held else 0.16), 2.0 if run else 1.4, true)
 
 
 func _knob(held: bool, aim: bool) -> void:
-	var a := 0.75 if held else 0.34
-	_on.draw_circle(Vector2.ZERO, 31.0, Color(PAPER, 0.20 + 0.30 * a))
-	_on.draw_arc(Vector2.ZERO, 31.0, 0, TAU, 32, Color(PAPER, a), 2.0, true)
+	_on.draw_circle(Vector2.ZERO, 27.0, Color(1, 1, 1, 0.34 if held else 0.14), true, -1.0, true)
 	if aim:
-		for i in 4:
-			var v := Vector2.from_angle(PI * 0.5 * i)
-			_on.draw_line(v * 7.0, v * 15.0, Color(PAPER, a), 2.5, true)
+		_icon("aim", Vector2.ZERO, 26.0, Color(1, 1, 1, 0.95 if held else 0.55))
+
+
+## The picture on each button, and how much of the button it fills.
+const PICTURE := {"fire": ["fire", 1.05], "fire_l": ["fire", 1.0], "map": ["map", 1.0], "pause": ["pause", 0.86], "low": ["low", 1.24], "roll": ["roll", 1.30], "load": ["load", 1.30],
+	"grenade": ["grenade", 1.16], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12]}
 
 
 func _draw_buttons() -> void:
@@ -855,105 +898,43 @@ func _draw_buttons() -> void:
 		if not _shown_button(n):
 			continue
 		var at: Vector2 = b[n][0]
-		var r: float = b[n][1] * (1.0 - 0.10 * float(_press.get(n, 0.0)))
+		var push := float(_press.get(n, 0.0))
+		var r: float = b[n][1] * (1.0 - 0.09 * push)
 		var lit: bool = n == "act" or (n == "low" and h.low)
 		var shot := n.begins_with("fire")
 		var hot := shot and h.trigger and (n == _fire_name or _fire < 0 and n == "fire")
-		_on.draw_circle(at, r, Color(BLOOD, 0.75 if hot else 0.42) if shot else (Color(SAND.darkened(0.35), 0.80) if lit else Color(INK, 0.46)))
-		_on.draw_arc(at, r, 0, TAU, 40, Color(PAPER, 0.85 if lit or hot else 0.45), 2.0, true)
+		var back := Color(GLASS, 0.40 + 0.25 * push)
+		if shot:
+			back = Color(BLOOD, 0.88 if hot else 0.52)
+		elif lit:
+			back = Color(SAND, 0.92)
+		_on.draw_circle(at, r, back, true, -1.0, true)
+		if not lit and not shot:
+			_on.draw_arc(at, r - 0.7, 0, TAU, 48, Color(1, 1, 1, 0.14), 1.4, true)
 		if shot and h.gun != "":
 			# The rim fills again while the bolt is worked, and is gold when the gun is steady on a man.
 			var wait := clampf(h.cool / _cycle(), 0.0, 1.0)
 			if wait > 0.02:
-				_on.draw_arc(at, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - wait), 40, Color(PAPER, 0.9), 4.0, true)
+				_on.draw_arc(at, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - wait), 48, Color(1, 1, 1, 0.85), 2.6, true)
 			elif h.locked and h.focus > 0.9:
-				_on.draw_arc(at, r + 5.0, 0, TAU, 40, GOLD, 4.0, true)
-		var c := Color(PAPER, 0.95)
+				_on.draw_arc(at, r + 5.0, 0, TAU, 48, GOLD, 3.0, true)
+		var c := Color(INK, 0.95) if lit else Color(1, 1, 1, 0.94)
+		if PICTURE.has(n):
+			_icon(PICTURE[n][0], at, r * PICTURE[n][1], c)
 		match n:
-			"fire", "fire_l":
-				# One round, standing on its base.
-				var k: float = b[n][1] / 54.0
-				_on.draw_colored_polygon([at + Vector2(-8, -6) * k, at + Vector2(-6, -18) * k, at + Vector2(0, -28) * k, at + Vector2(6, -18) * k, at + Vector2(8, -6) * k], c)
-				_on.draw_rect(Rect2(at + Vector2(-9, -2) * k, Vector2(18, 24) * k), c)
-				_on.draw_rect(Rect2(at + Vector2(-11, 24) * k, Vector2(22, 4) * k), c)
-			"map":
-				_on.draw_polyline([at + Vector2(-13, -8), at + Vector2(-4, -12), at + Vector2(5, -8), at + Vector2(14, -12), at + Vector2(14, 8), at + Vector2(5, 12), at + Vector2(-4, 8), at + Vector2(-13, 12), at + Vector2(-13, -8)], c, 2.5, true)
-				_on.draw_line(at + Vector2(-4, -12), at + Vector2(-4, 8), c, 2.0, true)
-				_on.draw_line(at + Vector2(5, -8), at + Vector2(5, 12), c, 2.0, true)
 			"ord_go":
-				if game.holding():
-					_icon_walk(at, c)
-				else:
-					# Stay: an open hand.
-					_act_icon(at + Vector2(1, 3), c, true)
-			"ord_hit":
-				_on.draw_arc(at, 12.0, 0, TAU, 28, BLOOD.lightened(0.2), 3.0, true)
-				for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-					_on.draw_line(at + v * 6.0, at + v * 19.0, c, 3.0, true)
-			"pause":
-				_on.draw_rect(Rect2(at + Vector2(-8, -9), Vector2(5, 18)), c)
-				_on.draw_rect(Rect2(at + Vector2(3, -9), Vector2(5, 18)), c)
-			"low":
-				# A man on one knee.
-				_on.draw_circle(at + Vector2(4, -17), 5.5, c)
-				_on.draw_polyline([at + Vector2(3, -10), at + Vector2(-4, 4), at + Vector2(9, 5), at + Vector2(9, 18)], c, 5.0, true)
-				_on.draw_polyline([at + Vector2(-4, 4), at + Vector2(-4, 17), at + Vector2(-15, 17)], c, 5.0, true)
-				_on.draw_line(at + Vector2(2, -7), at + Vector2(15, -3), c, 4.0, true)
-			"roll":
-				_on.draw_arc(at, 13.0, -0.4, 4.4, 24, c, 4.0, true)
-				var tip := at + Vector2.from_angle(-0.4) * 13.0
-				_on.draw_colored_polygon([tip + Vector2(-8, 1), tip + Vector2(8, 1), tip + Vector2(1, 11)], c)
-			"load":
-				for i in 3:
-					var x := at + Vector2(-11 + i * 9, 0)
-					_on.draw_rect(Rect2(x + Vector2(-2.5, -4), Vector2(6, 15)), c)
-					_on.draw_colored_polygon([x + Vector2(-2.5, -5), x + Vector2(0.5, -14), x + Vector2(3.5, -5)], c)
+				_icon("go" if game.holding() else "stay", at, r * 1.05, c)
 			"grenade":
-				_on.draw_circle(at + Vector2(-3, 5), 10.0, c)
-				_on.draw_rect(Rect2(at + Vector2(-6, -10), Vector2(7, 7)), c)
-				_on.draw_polyline([at + Vector2(1, -9), at + Vector2(10, -6), at + Vector2(11, 4)], c, 2.5, true)
 				_count(at, r, h.grenades)
 			"bandage":
-				_on.draw_rect(Rect2(at + Vector2(-4.5, -14), Vector2(9, 28)), BLOOD.lightened(0.1))
-				_on.draw_rect(Rect2(at + Vector2(-14, -4.5), Vector2(28, 9)), BLOOD.lightened(0.1))
 				_count(at, r, h.bandages)
-			"swap":
-				for s: float in [-1.0, 1.0]:
-					_on.draw_line(at + Vector2(-13, 6 * s), at + Vector2(13, 6 * s), c, 3.5, true)
-					var e := at + Vector2(14 * s, 6 * s)
-					_on.draw_colored_polygon([e + Vector2(4 * s, 0), e + Vector2(-6 * s, -7), e + Vector2(-6 * s, 7)], c)
 			"act":
-				_act_icon(at, c)
-				_text(at + Vector2(0, r + 24.0), Tr.t(game.action.key) + ("" if touch else "  [E]"), 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
-
-
-func _act_icon(at: Vector2, c: Color, hand := false) -> void:
-	match "" if hand else game.action.key:
-		"do_knife":
-			_on.draw_colored_polygon([at + Vector2(-4, 4), at + Vector2(16, -20), at + Vector2(4, 11)], c)
-			_on.draw_line(at + Vector2(-3, 7), at + Vector2(-15, 19), c, 7.0, true)
-			_on.draw_line(at + Vector2(-8, 0), at + Vector2(6, 13), c, 4.0, true)
-		"do_talk", "do_read":
-			_on.draw_rect(Rect2(at + Vector2(-17, -15), Vector2(34, 23)), c)
-			_on.draw_colored_polygon([at + Vector2(-9, 7), at + Vector2(3, 7), at + Vector2(-9, 18)], c)
-			for i in 2:
-				_on.draw_line(at + Vector2(-11, -8 + i * 8), at + Vector2(11, -8 + i * 8), INK, 2.5)
-		"do_charge":
-			for i in 3:
-				_on.draw_rect(Rect2(at + Vector2(-16 + i * 11, -6), Vector2(9, 22)), c)
-			_on.draw_polyline([at + Vector2(0, -6), at + Vector2(3, -15), at + Vector2(12, -18)], c, 2.5, true)
-		"do_free":
-			_on.draw_rect(Rect2(at + Vector2(-13, -3), Vector2(26, 19)), c)
-			_on.draw_arc(at + Vector2(0, -4), 9.0, PI, TAU, 16, c, 4.5, true)
-		_:
-			# An open hand.
-			_on.draw_rect(Rect2(at + Vector2(-10, -1), Vector2(20, 16)), c)
-			for i in 4:
-				_on.draw_line(at + Vector2(-8 + i * 5.4, 0), at + Vector2(-8 + i * 5.4, -14 + absf(i - 1.5) * 2.5), c, 4.2, true)
-			_on.draw_line(at + Vector2(-9, 9), at + Vector2(-17, 0), c, 4.6, true)
+				_icon({"do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
+				_text(at + Vector2(0, r + 23.0), Tr.t(game.action.key) + ("" if touch else "  [E]"), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 
 
 func _count(at: Vector2, r: float, n: int) -> void:
-	var p := at + Vector2(r * 0.72, -r * 0.72)
-	_on.draw_circle(p, 11.0, SAND)
-	_on.draw_string(_bold, p + Vector2(-5, 6), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
+	var p := at + Vector2(r * 0.74, -r * 0.74)
+	_on.draw_circle(p, 10.5, PAPER, true, -1.0, true)
+	var w := _bold.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	_on.draw_string(_bold, p + Vector2(-w * 0.5, 5.5), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)

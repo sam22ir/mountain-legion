@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_ktmrm"]
+[ext_resource type="Texture2D" path="res://art/surfaces/plaster.jpg" id="2_26qlk"]
+[ext_resource type="Texture2D" path="res://art/surfaces/plaster_n.jpg" id="3_0koe7"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ktmrm")
+shader_parameter/albedo_tex = ExtResource("2_26qlk")
+shader_parameter/normal_tex = ExtResource("3_0koe7")
+shader_parameter/tint = Color(1.1, 1.08, 1.04, 1)
+shader_parameter/tile = 0.45
+shader_parameter/roughness = 0.93
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.0
+shader_parameter/fades = null
+shader_parameter/grey = null

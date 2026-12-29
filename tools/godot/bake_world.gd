@@ -85,9 +85,11 @@ func _initialize() -> void:
 	_cave()
 	_nature()
 	_fill()
+	_lawn()
 	_stream()
 	_mist()
 	_marks()
+	_layout()
 	_own(root_node)
 	var scene := PackedScene.new()
 	scene.pack(root_node)
@@ -97,6 +99,28 @@ func _initialize() -> void:
 	print("LOG valley saved: ", FileAccess.get_file_as_bytes("res://world/valley.scn").size() / 1024, " KB, free cells ", free, ", hides ", data.hides.size(), ", cover ", data.cover.size())
 	root_node.free()
 	quit()
+
+
+## Where everything stands, for tools/blender/bake_ground.py, which works out how much sky each spot of ground sees.
+func _layout() -> void:
+	var out := {"origin": [X0, Z0], "size": [W, D], "heights": Array(data.heights), "things": [], "plants": {}, "road": [], "track": [], "trails": []}
+	for m in root_node.get_children():
+		if m is MeshInstance3D and m.mesh and m.mesh.resource_path.begins_with("res://world/mesh/"):
+			var name: String = m.mesh.resource_path.get_file().get_basename()
+			var t: Transform3D = m.transform
+			out.things.append([name.replace("places_", "places/").replace("props_", "props/"), [t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z]])
+	for k: String in data.plants:
+		var key := k.get_slice("|", 0).get_file()
+		if not out.plants.has(key):
+			out.plants[key] = []
+		var b: PackedFloat32Array = data.plants[k]
+		for i in range(0, b.size(), 12):
+			out.plants[key].append([snappedf(b[i + 3], 0.01), snappedf(b[i + 11], 0.01), snappedf(Vector3(b[i], b[i + 4], b[i + 8]).length(), 0.01)])
+	for l: Array in [["road", ROAD], ["track", TRACK], ["trails", TRAIL]]:
+		for p: Vector2 in l[1]:
+			out[l[0]].append([p.x, p.y])
+	var f := FileAccess.open("res://build/layout.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
 
 
 func _own(n: Node) -> void:
@@ -219,16 +243,18 @@ func _materials() -> void:
 		m.set_shader_parameter("dust", dust)
 		m.set_shader_parameter("bump", bump)
 		_keep(name, m)
-	add.call("stone", "surfaces/stone_wall.jpg", "surfaces/stone_wall_n.jpg", Color(0.84, 0.82, 0.80), 0.42, 0.95, 0.16, 1.8)
-	add.call("clay", "surfaces/clay.jpg", "surfaces/clay_n.jpg", Color(1.5, 1.3, 1.1), 0.5)
-	add.call("wood", "surfaces/planks.jpg", "surfaces/planks_n.jpg", Color(1.05, 0.95, 0.82), 0.7)
-	add.call("charred", "surfaces/planks.jpg", "surfaces/planks_n.jpg", Color(0.16, 0.14, 0.13), 0.7, 0.9, 0.05)
-	add.call("bark", "surfaces/bark.jpg", "surfaces/bark_n.jpg", Color(1.5, 1.15, 0.9), 1.0)
-	add.call("canvas", "surfaces/clay.jpg", "", Color(0.62, 0.78, 0.74), 1.0, 0.95, 0.12)
-	add.call("sack", "surfaces/clay.jpg", "", Color(1.22, 1.18, 1.02), 1.0, 0.95, 0.12)
-	add.call("army_paint", "surfaces/clay.jpg", "", Color(0.50, 0.68, 0.52), 0.4, 0.6, 0.20)
-	add.call("steel", "", "", Color(0.16, 0.16, 0.16), 1.0, 0.5, 0.0)
-	add.call("tin", "surfaces/clay.jpg", "", Color(0.62, 0.74, 0.90), 0.5, 0.55, 0.12)
+	add.call("stone", "surfaces/stone_wall.jpg", "surfaces/stone_wall_n.jpg", Color(1.08, 1.05, 1.0), 0.42, 0.93, 0.08, 1.6)
+	add.call("rock", "surfaces/rock.jpg", "surfaces/rock_n.jpg", Color(1.18, 1.13, 1.05), 0.55, 0.90, 0.08, 1.6)
+	add.call("plaster", "surfaces/plaster.jpg", "surfaces/plaster_n.jpg", Color(1.10, 1.08, 1.04), 0.45, 0.93, 0.0, 1.2)
+	add.call("clay", "surfaces/clay.jpg", "surfaces/clay_n.jpg", Color(1.7, 1.5, 1.3), 0.5)
+	add.call("wood", "surfaces/planks.jpg", "surfaces/planks_n.jpg", Color(1.30, 1.18, 1.02), 0.7, 0.82, 0.10, 1.4)
+	add.call("charred", "surfaces/planks.jpg", "surfaces/planks_n.jpg", Color(0.20, 0.18, 0.17), 0.7, 0.62, 0.02, 2.0)
+	add.call("bark", "surfaces/bark.jpg", "surfaces/bark_n.jpg", Color(1.7, 1.4, 1.15), 1.0, 0.92, 0.05, 1.6)
+	add.call("canvas", "surfaces/canvas.jpg", "surfaces/canvas_n.jpg", Color(0.76, 0.79, 0.74), 1.6, 0.88, 0.06, 1.2)
+	add.call("sack", "surfaces/sack.jpg", "surfaces/sack_n.jpg", Color(0.90, 0.90, 0.88), 1.0, 0.92, 0.08, 1.2)
+	add.call("army_paint", "surfaces/paint.jpg", "surfaces/paint_n.jpg", Color(0.92, 0.95, 0.88), 0.5, 0.46, 0.16, 1.0)
+	add.call("steel", "", "", Color(0.34, 0.35, 0.36), 1.0, 0.36, 0.0)
+	add.call("tin", "surfaces/tin.jpg", "surfaces/tin_n.jpg", Color(1.25, 1.42, 1.50), 0.5, 0.42, 0.10, 1.6)
 	add.call("dark", "", "", Color(0.03, 0.03, 0.03), 1.0, 0.8, 0.05)
 	add.call("rope", "", "", Color(0.45, 0.36, 0.24), 1.0)
 	add.call("tyre", "", "", Color(0.05, 0.05, 0.05), 1.0, 0.95, 0.15)
@@ -238,9 +264,17 @@ func _materials() -> void:
 	add.call("fruit", "", "", Color(0.62, 0.13, 0.10), 1.0, 0.6, 0.0)
 	add.call("straw", "surfaces/straw.jpg", "surfaces/straw_n.jpg", Color(1.22, 1.14, 0.92), 0.8, 0.95, 0.05, 1.3)
 	add.call("earth", "surfaces/dirt.jpg", "surfaces/dirt_n.jpg", Color(0.95, 0.82, 0.70), 0.5, 0.95, 0.0, 1.4)
-	add.call("cloth_white", "", "", Color(0.80, 0.77, 0.69), 1.0, 0.95, 0.05)
-	add.call("cloth_red", "", "", Color(0.50, 0.36, 0.13), 1.0, 0.95, 0.05)
-	add.call("cloth_blue", "", "", Color(0.15, 0.25, 0.40), 1.0, 0.95, 0.05)
+	add.call("cloth_white", "surfaces/cloth.jpg", "surfaces/cloth_n.jpg", Color(1.30, 1.26, 1.14), 2.0, 0.92, 0.03)
+	add.call("cloth_red", "surfaces/cloth.jpg", "surfaces/cloth_n.jpg", Color(0.92, 0.60, 0.20), 2.0, 0.92, 0.03)
+	add.call("cloth_blue", "surfaces/cloth.jpg", "surfaces/cloth_n.jpg", Color(0.24, 0.42, 0.66), 2.0, 0.92, 0.03)
+	for n: String in ["steel", "tin"]:
+		mats[n].set_shader_parameter("metallic", 0.6)
+		_keep(n, mats[n])
+	mats["glass"].set_shader_parameter("metallic", 0.4)
+	_keep("glass", mats["glass"])
+	var blade := ShaderMaterial.new()
+	blade.shader = load("res://shaders/blade.gdshader")
+	_keep("blade", blade)
 	var leaf_add := func(name: String, tex: String, tint: Color, dry: Color, sway: float, grass := false) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = leaf
@@ -248,8 +282,7 @@ func _materials() -> void:
 		m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 		m.set_shader_parameter("dry", Vector3(dry.r, dry.g, dry.b))
 		m.set_shader_parameter("sway", sway)
-		m.set_shader_parameter("grass", grass)
-		m.set_shader_parameter("fades", not grass)
+		m.set_shader_parameter("fades", true)
 		if grass:
 			m.set_shader_parameter("cut", 0.3)
 		_keep(name, m)
@@ -257,12 +290,6 @@ func _materials() -> void:
 	leaf_add.call("leaf_pine_b", "pine_b", Color(0.95, 0.98, 0.76), Color(1.2, 1.05, 0.74), 0.010)
 	leaf_add.call("leaf_bush_a", "bush_a", Color(0.95, 0.98, 0.88), Color(1.12, 1.04, 0.84), 0.018)
 	leaf_add.call("leaf_bush_b", "bush_b", Color(0.95, 0.98, 0.88), Color(1.12, 1.04, 0.84), 0.018)
-	leaf_add.call("leaf_tuft_a", "tuft_a", Color(2.3, 1.85, 1.05), Color(3.2, 2.5, 1.45), 0.16, true)
-	leaf_add.call("leaf_tuft_b", "tuft_b", Color(1.35, 1.4, 0.72), Color(2.5, 2.05, 1.2), 0.12, true)
-	leaf_add.call("leaf_flower", "flower", Color(1.0, 1.0, 1.0), Color(0.9, 0.88, 0.84), 0.12)
-	mats["leaf_flower"].set_shader_parameter("fades", false)
-	mats["leaf_flower"].set_shader_parameter("cut", 0.35)
-	_keep("leaf_flower", mats["leaf_flower"])
 	noise = null
 
 
@@ -296,8 +323,6 @@ func _ground() -> void:
 			for pl: Array in PLACES:
 				if String(pl[0]).begins_with("house_ruin") and pl[2] > 70.0:
 					burnt = maxf(burnt, smoothstep(8.0, 3.0, p.distance_to(Vector2(pl[1], pl[2])) + n * 3.0))
-			# Wheels have cut two dark lines along the road.
-			burnt = maxf(burnt, smoothstep(0.55, 0.1, absf(_along(ROAD, p) - 0.95)) * (0.42 + n * 0.25))
 			var bed := smoothstep(5.5, 3.2, absf(p.y - _river(p.x)) + n * 1.2)
 			if bed > 0.3:
 				road = 0.0 if absf(p.x - 8.0) > 2.2 else road * (1.0 - bed)
@@ -309,9 +334,10 @@ func _ground() -> void:
 	blotch.get_seamless_image(256, 256, false, false, 0.2).save_png("res://world/blotch.png")
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
-	for t in ["grass", "dirt", "path", "cliff", "burnt"]:
-		m.set_shader_parameter(t + "_tex", _tex("surfaces/%s.jpg" % t))
-	m.set_shader_parameter("dirt_n", _tex("surfaces/dirt_n.jpg"))
+	for t in ["grass", "soil", "stones", "path", "bed", "burnt"]:
+		m.set_shader_parameter(t + "_tex", _tex("surfaces/g_%s.webp" % t))
+	m.set_shader_parameter("cliff_tex", _tex("surfaces/cliff.jpg"))
+	m.set_shader_parameter("detail", load("res://world/detail.png"))
 	m.set_shader_parameter("splat", load("res://world/splat.png"))
 	m.set_shader_parameter("blotch", load("res://world/blotch.png"))
 	m.set_shader_parameter("origin", Vector2(X0, Z0) - Vector2(0.25, 0.25))
@@ -390,6 +416,34 @@ func _block(x: float, z: float, hx: float, hz: float, turn: float, grow := 0.35)
 				data.blocked[pz * W + px] = 1
 
 
+## A bought model gets the valley's own material: quieter colours, the shadows of clouds, and it opens before the hero.
+func _calm(old: BaseMaterial3D, what: String, i: int) -> Material:
+	if old == null or old.albedo_texture == null or old.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return old
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/solid.gdshader")
+	var rock := what.begins_with("boulder") or what.begins_with("rock") or what.begins_with("cliff") or what == "fire_pit"
+	m.set_shader_parameter("albedo_tex", old.albedo_texture)
+	if old.normal_texture:
+		m.set_shader_parameter("normal_tex", old.normal_texture)
+	m.set_shader_parameter("grey", 0.62 if rock else {"crate_ammo": 0.50, "crate_wood": 0.42, "table": 0.35, "medical_box": 0.0, "barrel": 0.30, "bucket": 0.4, "basket": 0.3, "stump": 0.4, "dead_trunk": 0.45}.get(what, 0.25))
+	m.set_shader_parameter("tint", Color(1.05, 1.03, 0.98) if rock else (Color(0.92, 0.95, 0.90) if what.begins_with("crate") or what == "table" else Color(1, 1, 1)))
+	m.set_shader_parameter("roughness", 0.92 if rock else (0.5 if what in ["barrel", "jerrycan", "compressor", "radio", "lantern", "spade"] else 0.85))
+	m.set_shader_parameter("dust", 0.10)
+	m.set_shader_parameter("bump", 1.2)
+	_keep("prop_%s_%d" % [what, i], m)
+	return m
+
+
+## Without the coarser copies the importer makes: grass with half its blades melted together looks like nothing.
+func _plain(from: ArrayMesh) -> ArrayMesh:
+	var to := ArrayMesh.new()
+	for i in from.get_surface_count():
+		to.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, from.surface_get_arrays(i))
+		to.surface_set_material(i, from.surface_get_material(i))
+	return to
+
+
 ## A model with the shared materials on it, one mesh.
 var _meshes := {}
 func _mesh(path: String) -> Mesh:
@@ -401,7 +455,11 @@ func _mesh(path: String) -> Mesh:
 		var name := mesh.surface_get_material(i).resource_name if mesh.surface_get_material(i) else ""
 		if mats.has(name):
 			mesh.surface_set_material(i, mats[name])
+		elif path.contains("/props/"):
+			mesh.surface_set_material(i, _calm(mesh.surface_get_material(i), path.get_file().get_basename(), i))
 	n.free()
+	if mesh.surface_get_material(0) == mats["blade"]:
+		mesh = _plain(mesh)
 	_meshes[path] = mesh
 	# Saved once and shared by every copy in the valley.
 	var out := "res://world/mesh/%s_%s.res" % [path.get_base_dir().get_file(), path.get_file().get_basename()]
@@ -533,6 +591,9 @@ func _nature() -> void:
 	var put := func(key: String, p: Vector2, scale: float, tilt := 0.0, sink := 0.0) -> void:
 		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
 		var k := "%s|%d|%d" % [key, floori((p.x - X0) / 40.0), floori((p.y - Z0) / 40.0)]
+		if key.contains("tuft"):
+			# Grass is many corners: in smaller squares, so little is worked out that is not on the screen.
+			k = "%s|%d|%d" % [key, 500 + floori((p.x - X0) / 20.0), floori((p.y - Z0) / 20.0)]
 		if not sets.has(k):
 			sets[k] = []
 		sets[k].append(Transform3D(b.scaled(Vector3.ONE * scale), Vector3(p.x, data.height(p.x, p.y) - sink, p.y)))
@@ -616,7 +677,7 @@ func _nature() -> void:
 			continue
 		if _normal(roundi(p.x - X0), roundi(p.y - Z0)).y < 0.8:
 			continue
-		put.call("places/tuft_b" if rng.randf() < 0.75 else "places/tuft_a", p, rng.randf_range(0.7, 1.35), 0.1)
+		put.call("places/tuft_b" if rng.randf() < 0.75 else "places/tuft_c", p, rng.randf_range(0.7, 1.35), 0.1)
 	# Loose stones, mostly along the river.
 	for i in 2600:
 		var x := rng.randf_range(X0 + 4, X0 + W - 5)
@@ -627,6 +688,73 @@ func _nature() -> void:
 	_batches(sets)
 	print("LOG trees ", trunks.size(), " boulders ", big, " groups ", sets.size())
 	_shafts(trunks)
+
+
+## Grass where the ground is green, weeds at the foot of every wall and stone and along the paths. Its own dice.
+func _lawn() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1956
+	var sets := {}
+	var put := func(key: String, p: Vector2, scale: float) -> void:
+		var i := roundi(p.y - Z0) * W + roundi(p.x - X0)
+		if p.x < X0 + 4 or p.y < Z0 + 4 or p.x > X0 + W - 5 or p.y > Z0 + D - 5 or _normal(roundi(p.x - X0), roundi(p.y - Z0)).y < 0.8 or i < 0:
+			return
+		var k := "%s|%d|%d" % [key, 500 + floori((p.x - X0) / 20.0), floori((p.y - Z0) / 20.0)]
+		if not sets.has(k):
+			sets[k] = []
+		sets[k].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(scale, scale * r.randf_range(0.8, 1.2), scale)), Vector3(p.x, data.height(p.x, p.y), p.y)))
+	var img := (load("res://world/splat.png") as Texture2D).get_image()
+	img.decompress()
+	var n := 0
+	for i in 60000:
+		var p := Vector2(r.randf_range(X0 + 5, X0 + W - 6), r.randf_range(Z0 + 5, Z0 + D - 6))
+		var s := img.get_pixel(clampi(int((p.x - X0) * 2.0), 0, W * 2 - 1), clampi(int((p.y - Z0) * 2.0), 0, D * 2 - 1))
+		var clump := fine.get_noise_2d(p.x * 5.0, p.y * 5.0)
+		if s.g < 0.45 or s.r > 0.35 or s.b > 0.4 or clump < 0.12 - s.g * 0.35 or _inside(p):
+			continue
+		put.call("places/tuft_b", p, r.randf_range(0.8, 1.5))
+		n += 1
+	for m: Node in root_node.get_children():
+		if not m is MeshInstance3D:
+			continue
+		var w := String(m.name)
+		var foot: Array = []
+		for k: String in FOOT:
+			if w.begins_with(k):
+				foot = FOOT[k]
+		if w.begins_with("boulder"):
+			foot = [0.9 * m.scale.x, 0.8 * m.scale.x]
+		if foot.is_empty() or w.begins_with("wire") or w.begins_with("washing") or w.begins_with("bags") or w.begins_with("truck"):
+			continue
+		for i in int((foot[0] + foot[1]) * 5.5):
+			var a := r.randf() * TAU
+			var e := Vector2(cos(a), sin(a))
+			e /= maxf(absf(e.x), absf(e.y))
+			var q := Vector3(e.x * (foot[0] + r.randf_range(0.02, 0.35)), 0, e.y * (foot[1] + r.randf_range(0.02, 0.35)))
+			q = m.transform.basis.orthonormalized() * q + m.position
+			put.call("places/tuft_c" if r.randf() < 0.55 else "places/tuft_b", Vector2(q.x, q.z), r.randf_range(0.6, 1.15))
+	for line: Array in [[ROAD, 3.6], [TRACK, 1.9], [TRAIL, 1.5], [TRAIL_CAVE, 1.5]]:
+		for i in 1500:
+			var j := r.randi_range(0, line[0].size() - 2)
+			var a: Vector2 = line[0][j]
+			var b: Vector2 = line[0][j + 1]
+			var p := a.lerp(b, r.randf()) + (b - a).orthogonal().normalized() * (float(line[1]) + absf(r.randfn(0, 0.8))) * (1.0 if r.randf() < 0.5 else -1.0)
+			if fine.get_noise_2d(p.x * 3.0, p.y * 3.0) > -0.05 and _along(line[0], p) > line[1] - 0.2 and not BASE.grow(1.0).has_point(p) and not _inside(p) and absf(p.y - _river(p.x)) > 4.5:
+				put.call("places/tuft_c" if r.randf() < 0.4 else "places/tuft_b", p, r.randf_range(0.6, 1.2))
+	_batches(sets)
+	print("LOG lawn ", n)
+
+
+func _inside(p: Vector2) -> bool:
+	if BASE.grow(1.0).has_point(p) or absf(p.y - _river(p.x)) < 4.2 or _along(ROAD, p) < 3.0 or _along(TRACK, p) < 1.5:
+		return true
+	for pl: Array in PLACES + FILL:
+		if FOOT.has(pl[0]):
+			var f: Array = FOOT[pl[0]]
+			var q := (p - Vector2(pl[1], pl[2])).rotated(deg_to_rad(pl[3]))
+			if absf(q.x) < f[0] + 0.1 and absf(q.y) < f[1] + 0.1:
+				return true
+	return false
 
 
 func _batches(sets: Dictionary) -> void:
@@ -743,7 +871,7 @@ func _fill() -> void:
 		var c := Vector2(r.randf_range(-85, 85), r.randf_range(-70, 112))
 		for j in r.randi_range(14, 34):
 			var p := c + Vector2(r.randfn(0, 2.0), r.randfn(0, 1.5))
-			if free.call(p, -1.2) and absf(p.y - _river(p.x)) > 4.0:
+			if free.call(p, 0.0) and absf(p.y - _river(p.x)) > 4.0:
 				put.call("places/flower", p, r.randf_range(0.5, 0.95), 0.12)
 	_batches(sets)
 	print("LOG filled: terraces ", made, " prickly pears ", pears, " logs ", logs, " scrub ", small)

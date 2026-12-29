@@ -18,7 +18,7 @@ func _init() -> void:
 	for k in mesh.mesh.get_surface_count():
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/goat.gdshader")
-		m.set_shader_parameter("tint", Color(0.36, 0.22, 0.11) if k == 0 else Color(0.05, 0.04, 0.035))
+		m.set_shader_parameter("tint", Color(0.27, 0.19, 0.115) if k == 0 else Color(0.055, 0.047, 0.042))
 		mesh.set_surface_override_material(k, m)
 		_mats.append(m)
 	skeleton = Skeleton3D.new()

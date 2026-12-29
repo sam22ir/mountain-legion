@@ -5,10 +5,11 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_mstkn")
-shader_parameter/tint = Color(0.16, 0.16, 0.16, 1)
+shader_parameter/tint = Color(0.34, 0.35, 0.36, 1)
 shader_parameter/tile = 1.0
-shader_parameter/roughness = 0.5
-shader_parameter/metallic = null
+shader_parameter/roughness = 0.36
+shader_parameter/metallic = 0.6
 shader_parameter/bump = 1.0
 shader_parameter/dust = 0.0
 shader_parameter/fades = null
+shader_parameter/grey = null

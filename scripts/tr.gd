@@ -12,6 +12,8 @@ const TEXT := {
 	"play": ["Begin", "ابدأ", "Commencer"], "continue": ["Continue", "متابعة", "Continuer"], "again": ["Try again", "أعد المحاولة", "Réessayer"],
 	"restart": ["Start over", "من البداية", "Recommencer"], "resume": ["Resume", "العودة للعبة", "Reprendre"], "pause": ["Paused", "توقف", "Pause"],
 	"sound": ["Sound", "الصوت", "Son"], "picture": ["Graphics", "الرسوم", "Image"], "auto": ["Auto", "تلقائي", "Auto"], "sharp": ["Sharp", "دقيقة", "Nette"], "fast": ["Fast", "سريعة", "Rapide"],
+	"words": ["Language", "اللغة", "Langue"], "engine": ["Engine", "المحرّك", "Moteur"], "engine_new": ["New", "جديد", "Nouveau"], "engine_old": ["Classic", "قديم", "Classique"],
+	"engine_note": ["Close the game and open it again to change the engine", "أغلق اللعبة وافتحها من جديد لتغيير المحرّك", "Fermez puis rouvrez le jeu pour changer de moteur"],
 	"aim": ["Aim", "التصويب", "Visée"], "aim_lock": ["Lock-on", "تلقائي", "Verrouillée"], "aim_free": ["Manual", "يدوي", "Manuelle"],
 	"hard": ["Level", "المستوى", "Niveau"], "hard_0": ["Story", "قصة", "Histoire"], "hard_1": ["Fighter", "مقاتل", "Combattant"], "hard_2": ["Legend", "أسطورة", "Légende"],
 	"map": ["The valley", "الوادي", "La vallée"], "back": ["Back", "رجوع", "Retour"],

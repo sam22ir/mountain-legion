@@ -11,6 +11,7 @@ import sys
 import bpy
 import bmesh
 from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "art", "places")
@@ -24,7 +25,8 @@ class Kit:
     def __init__(self, seed=1):
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
-        self.col = self.bm.loops.layers.color.new("Color")
+        self.col = self.bm.loops.layers.float_color.new("Color")
+        self.nrm = self.bm.loops.layers.float_vector.new("round")
         self.names = []
         self.r = random.Random(seed)
 
@@ -50,8 +52,150 @@ class Kit:
                     l[self.uv].uv = (p.y, p.z)
                 else:
                     l[self.uv].uv = (p.x, p.z)
-            l[self.col] = (shade, shade, shade, 1)
+            l[self.col] = (*(shade if isinstance(shade, tuple) else (shade, shade, shade)), 1)
         return f
+
+    def stone(self, size, at, turn=0.0, skip=(), m="rock", tilt=0.0):
+        """One rough stone, laid by hand: its faces bulge, and its light runs round the corners."""
+        r = self.r
+        M = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Rotation(tilt, 4, "X")
+        x, y, z = (s / 2 for s in size)
+        j = min(size) * 0.16
+        c = []
+        for a in (-1, 1):
+            for b in (-1, 1):
+                for d in (-1, 1):
+                    c.append(self.bm.verts.new(M @ Vector((d * x * r.uniform(0.86, 1.02) + r.uniform(-j, j) * 0.5, b * y * r.uniform(0.88, 1.02), a * z * r.uniform(0.86, 1.02)))))
+        mid = Vector(at)
+        g = r.uniform(0.56, 0.95)
+        warm = r.choice((0, 0, 0, 1, 1, -1)) * r.uniform(0.02, 0.07)
+        shade = (g * (1 + warm), g, g * (1 - warm))
+        o = Vector((r.random() * 3, r.random() * 3))
+        for name, idx, (u, v) in (("front", (0, 1, 5, 4), (0, 2)), ("back", (3, 2, 6, 7), (0, 2)), ("left", (2, 0, 4, 6), (1, 2)), ("right", (1, 3, 7, 5), (1, 2)), ("top", (4, 5, 7, 6), (0, 1)), ("bottom", (2, 3, 1, 0), (0, 1))):
+            if name in skip:
+                continue
+            vs = [c[i] for i in idx]
+            out = (vs[1].co - vs[0].co).cross(vs[3].co - vs[0].co).normalized()
+            face = sum((q.co for q in vs), Vector()) / 4
+            hub = self.bm.verts.new(face + out * min(size) * r.uniform(0.05, 0.16) + Vector([r.uniform(-j, j) for _ in range(3)]))
+            uvs = [tuple(Vector((q.co[u], q.co[v])) + o) for q in vs]
+            hu = tuple(Vector((hub.co[u], hub.co[v])) + o)
+            for i in range(4):
+                a, b = vs[i], vs[(i + 1) % 4]
+                f = self.face((a, b, hub), m, [uvs[i], uvs[(i + 1) % 4], hu], shade=shade)
+                for l in f.loops:
+                    away = (l.vert.co - mid).normalized()
+                    l[self.nrm] = (out * 0.85 + away * (0.55 if l.vert is not hub else 0.1)).normalized()
+
+    def drystone(self, length, height, thick, broken, seed, gap=0.0):
+        """A wall of single stones without mortar, from -length/2 to length/2: both faces laid in courses, flat stones on top."""
+        r = self.r
+        L = length / 2
+        def top(x):
+            end = min((x + L) / 0.55, (L - x) / 0.40, 1.0)
+            fall = noise.noise(Vector((x * 0.7, seed * 3.7, 1.3))) * 0.9 + noise.noise(Vector((x * 2.1, seed, 5))) * 0.35
+            return height * (0.55 + 0.45 * max(end, 0.0)) * (1 - broken * max(0.2 + fall, 0.0))
+        z = -0.12
+        while z < height + 0.1:
+            h = r.uniform(0.15, 0.23)
+            for s in (-1, 1):
+                x = -L + r.uniform(0, 0.08)
+                while x < L - 0.08:
+                    w = min(r.uniform(0.20, 0.52), L - x + 0.05)
+                    cx = x + w / 2
+                    if z + h * 0.6 < top(cx):
+                        d = thick * r.uniform(0.44, 0.54)
+                        lean = (z / height) * 0.03
+                        self.stone((w * 0.97, d, h * 1.02), (cx, s * (thick / 2 - d / 2 - lean) + r.uniform(-0.015, 0.02) * s, z + h / 2), 0 if s < 0 else math.pi, skip=("back", "bottom") + (("top",) if z + h * 1.8 < top(cx) else ()))
+                    x += w
+            z += h
+        x = -L + 0.02
+        while x < L - 0.1:
+            w = r.uniform(0.28, 0.50)
+            if r.random() > broken * 0.5:
+                self.stone((w, thick * r.uniform(0.85, 1.12), r.uniform(0.09, 0.16)), (x + w / 2, r.uniform(-0.03, 0.03), top(x + w / 2) + 0.03), r.uniform(-0.10, 0.10), ("bottom",), tilt=r.uniform(-0.08, 0.08))
+            x += w
+
+    def shell(self, a, b, height, thick, broken=0.0, seed=0, holes=(), inner="plaster", soot=0.0, base=-0.4):
+        """A house wall from a to b, the house on its left: rubble outside, plaster inside, and real stones where it has broken off."""
+        r = self.r
+        a, b = Vector((*a, 0)), Vector((*b, 0))
+        L = (b - a).length
+        d = (b - a) / L
+        n = Vector((-d.y, d.x, 0))
+        turn = math.atan2(d.y, d.x)
+        w = thick / 2
+        step = 0.42
+        cuts = sorted(set([0.0, L] + [round(i * step, 3) for i in range(1, int(L / step))] + [x for h in holes for x in h[:2]]))
+        def top(x):
+            if broken <= 0:
+                return height
+            k = noise.noise(Vector((x * 0.42, seed * 3.7, 1.3))) * 1.0 + noise.noise(Vector((x * 1.9, seed, 5))) * 0.30
+            corner = max(0.0, 1 - min(x, L - x) / 1.3) * 0.35
+            return max(0.55, height * min(1.0, 1 - broken * (0.42 + k - corner)))
+        def quad(pts, m, uvs, shades):
+            f = self.face([self.bm.verts.new(p) for p in pts], m, uvs)
+            for l, s in zip(f.loops, shades):
+                l[self.col] = (s, s, s, 1)
+        for x0, x1 in zip(cuts, cuts[1:]):
+            if x1 - x0 < 0.02:
+                continue
+            spans = [(base, None)]
+            for h in holes:
+                if x0 >= h[0] - 1e-3 and x1 <= h[1] + 1e-3:
+                    spans = [(base, h[2]), (h[3], None)]
+            for lo, hi in spans:
+                t0, t1 = (top(x0), top(x1)) if hi is None else (hi, hi)
+                if min(t0, t1) <= lo + 0.01:
+                    continue
+                P = lambda x, s, z: a + d * x + n * (s * w) + Vector((0, 0, z))
+                # Two rows of quads, so shade can gather at the foot.
+                zs0, zs1 = [lo, (lo + t0) / 2, t0], [lo, (lo + t1) / 2, t1]
+                for i in range(2):
+                    p = [P(x0, -1, zs0[i]), P(x1, -1, zs1[i]), P(x1, -1, zs1[i + 1]), P(x0, -1, zs0[i + 1])]
+                    k = [1.0, 1.0, 1 - soot * 0.35 * i, 1 - soot * 0.35 * i]
+                    quad(p, "stone", [(x0, zs0[i]), (x1, zs1[i]), (x1, zs1[i + 1]), (x0, zs0[i + 1])], k)
+                    p = [P(x1, 1, zs1[i]), P(x0, 1, zs0[i]), P(x0, 1, zs0[i + 1]), P(x1, 1, zs1[i + 1])]
+                    q = lambda x, z: 1 - soot * min(max(0.35 + 0.75 * noise.noise(Vector((x * 0.6, z * 0.9, seed + 9))) + 0.22 * z, 0), 0.9)
+                    quad(p, inner, [(x1, zs1[i]), (x0, zs0[i]), (x0, zs0[i + 1]), (x1, zs1[i + 1])], [q(x1, zs1[i]), q(x0, zs0[i]), q(x0, zs0[i + 1]), q(x1, zs1[i + 1])])
+                if hi is not None or broken <= 0:
+                    quad([P(x0, -1, t0), P(x1, -1, t1), P(x1, 1, t1), P(x0, 1, t0)], "stone", [(x0, 0), (x1, 0), (x1, thick), (x0, thick)], [1] * 4)
+                if lo > 0:
+                    quad([P(x0, 1, lo), P(x1, 1, lo), P(x1, -1, lo), P(x0, -1, lo)], "stone", [(x0, 0), (x1, 0), (x1, thick), (x0, thick)], [0.7] * 4)
+        # The jambs of doors and windows, in dressed stones.
+        for h in holes:
+            for x, s in ((h[0], -1), (h[1], 1)):
+                z = max(h[2], 0.0)
+                while z < min(h[3], top(x)) - 0.05:
+                    t = r.uniform(0.20, 0.30)
+                    c = a + d * (x + s * 0.02) + Vector((0, 0, z + t / 2))
+                    self.stone((r.uniform(0.16, 0.26), thick * 1.06, t), c, turn)
+                    z += t
+        if broken > 0:
+            x = 0.0
+            while x < L:
+                wd = r.uniform(0.26, 0.46)
+                cx = min(x + wd / 2, L)
+                open_here = any(h[0] - 0.05 < cx < h[1] + 0.05 and top(cx) < h[3] for h in holes)
+                if not open_here:
+                    t = top(cx)
+                    for s in (-1, 1):
+                        hh = r.uniform(0.16, 0.30)
+                        c = a + d * cx + n * (s * w * 0.52) + Vector((0, 0, t + hh * r.uniform(-0.05, 0.28)))
+                        self.stone((wd * r.uniform(0.85, 1.02), thick * r.uniform(0.46, 0.60), hh), c, turn + r.uniform(-0.12, 0.12), ("bottom",), tilt=r.uniform(-0.12, 0.12))
+                x += wd
+        # Stones that stand out of the face, and the big ones at the corner.
+        for _ in range(int(L * 2.2)):
+            x, z = r.uniform(0.3, L - 0.3), r.uniform(0.1, height)
+            if z < top(x) - 0.15 and not any(h[0] - 0.3 < x < h[1] + 0.3 and h[2] - 0.2 < z < h[3] + 0.3 for h in holes):
+                self.stone((r.uniform(0.22, 0.44), 0.14, r.uniform(0.14, 0.24)), a + d * x - n * (w - 0.02) + Vector((0, 0, z)), turn, ("back",))
+        z, i = -0.1, 0
+        while z < top(0.0) - 0.05:
+            t = r.uniform(0.22, 0.32)
+            long = (0.62, thick * 1.10) if i % 2 else (thick * 1.10, 0.62)
+            self.stone((*long, t), a + d * ((long[0] - thick) / 2) + n * ((long[1] - thick) / 2) + Vector((0, 0, z + t / 2)), turn, ("bottom",))
+            z += t
+            i += 1
 
     def box(self, size, at, m, rot=(0, 0, 0), jitter=0.0, shade=1.0, taper=1.0):
         M = Matrix.Translation(at) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")
@@ -148,8 +292,7 @@ class Kit:
         for _ in range(count):
             a, r = self.r.uniform(0, math.tau), spread * math.sqrt(self.r.random())
             s = self.r.uniform(*size)
-            self.box((s, s * self.r.uniform(0.6, 1), s * self.r.uniform(0.45, 0.8)), (at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2] + s * 0.2), m,
-                     (self.r.uniform(-0.4, 0.4), self.r.uniform(-0.4, 0.4), self.r.uniform(0, 3)), jitter=s * 0.14)
+            self.stone((s, s * self.r.uniform(0.6, 1), s * self.r.uniform(0.45, 0.8)), (at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2] + s * 0.18), self.r.uniform(0, 3), ("bottom",), m, self.r.uniform(-0.4, 0.4))
 
     def card(self, at, x, y, m, normal_from=None, cell=(0, 0, 1, 1), shade=1.0):
         at, x, y = Vector(at), Vector(x), Vector(y)
@@ -157,8 +300,46 @@ class Kit:
         u0, v0, u1, v1 = cell
         self.face(vs, m, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], smooth=True, shade=shade)
 
-    def save(self, name, soft_normals=None):
+    def shade_corners(self, reach=1.1, rays=20):
+        """How much sky each corner sees, laid into its colour: the dark that gathers where things meet."""
         bm = self.bm
+        bm.verts.ensure_lookup_table()
+        bm.normal_update()
+        tree = BVHTree.FromBMesh(bm)
+        r = random.Random(5)
+        fan = []
+        while len(fan) < rays:
+            v = Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1)))
+            if 0.05 < v.length < 1:
+                fan.append(v.normalized())
+        leaf = {i for i, n in enumerate(self.names) if n.startswith("leaf") or n in ("rope", "steel")}
+        seen = {}
+        for f in bm.faces:
+            if f.material_index in leaf:
+                continue
+            c = f.calc_center_median()
+            for l in f.loops:
+                key = (l.vert.index, round(f.normal.x, 1), round(f.normal.y, 1), round(f.normal.z, 1))
+                if key not in seen:
+                    at = l.vert.co.lerp(c, 0.06) + f.normal * 0.02
+                    open_ = 0.0
+                    for v in fan:
+                        d = v if v.dot(f.normal) > 0 else -v
+                        hit = tree.ray_cast(at, d, reach)[3]
+                        if d.z < -0.02 and at.z > -0.05:
+                            ground = at.z / -d.z
+                            if ground < reach:
+                                hit = min(hit or 9, ground)
+                        open_ += 1.0 if hit is None else (max(hit, 0.0) / reach) ** 0.8
+                    seen[key] = 0.30 + 0.70 * min(open_ / rays * 1.12, 1.0)
+                k = seen[key]
+                q = l[self.col]
+                l[self.col] = (q[0] * k, q[1] * k, q[2] * k, q[3])
+
+    def save(self, name, soft_normals=None, corners=True):
+        bm = self.bm
+        if corners and not soft_normals:
+            self.shade_corners()
         me = bpy.data.meshes.new(name)
         bm.to_mesh(me)
         bm.free()
@@ -180,6 +361,14 @@ class Kit:
                     else:
                         nr.append(me.vertices[me.loops[li].vertex_index].normal)
             me.normals_split_custom_set(nr)
+        elif "round" in me.attributes:
+            at = me.attributes["round"].data
+            if any(d.vector.length_squared > 0.01 for d in at):
+                me.normals_split_custom_set([tuple(d.vector) for d in at])
+        if "round" in me.attributes:
+            me.attributes.remove(me.attributes["round"])
+        me.color_attributes.active_color = me.color_attributes["Color"]
+        me.color_attributes.render_color_index = me.color_attributes.find("Color")
         o = bpy.data.objects.new(name, me)
         bpy.context.collection.objects.link(o)
         bpy.ops.object.select_all(action="DESELECT")
@@ -191,41 +380,70 @@ class Kit:
 
 def house(name, w, d, h, broken, seed, roof="none"):
     k = Kit(seed)
-    t = 0.45
+    r = k.r
+    t = 0.46
     x, y = w / 2, d / 2
-    k.wall((-x, -y), (x, -y), h, t, "stone", broken, seed, holes=[(w * 0.42, w * 0.42 + 1.15, -0.4, 2.05)] )
-    k.wall((x, -y), (x, y), h, t, "stone", broken * 1.1, seed + 1, holes=[(d * 0.45, d * 0.45 + 0.7, 1.05, 1.75)])
-    k.wall((x, y), (-x, y), h, t, "stone", broken * 0.9, seed + 2)
-    k.wall((-x, y), (-x, -y), h, t, "stone", broken * 1.2, seed + 3, holes=[(d * 0.35, d * 0.35 + 0.7, 1.05, 1.75)])
+    soot = 0.75 if roof == "burnt" else 0.0
+    k.shell((-x, -y), (x, -y), h, t, broken, seed, [(w * 0.42, w * 0.42 + 1.15, -0.4, 2.05)], soot=soot)
+    k.shell((x, -y), (x, y), h, t, broken * 1.1, seed + 1, [(d * 0.45, d * 0.45 + 0.7, 1.05, 1.75)], soot=soot)
+    k.shell((x, y), (-x, y), h, t, broken * 0.9, seed + 2, soot=soot)
+    k.shell((-x, y), (-x, -y), h, t, broken * 1.2, seed + 3, [(d * 0.35, d * 0.35 + 0.7, 1.05, 1.75)], soot=soot)
     door = -x + w * 0.42 + 0.575
-    k.box((1.5, 0.5, 0.16), (door, -y, 2.13), "wood", shade=0.6)
+    k.box((1.6, 0.5, 0.15), (door, -y, 2.12), "charred" if roof == "burnt" else "wood", shade=0.8)
     if roof == "flat":
         for i in range(int(w / 0.7)):
-            k.tube([(-x + 0.4 + i * 0.7, -y - 0.35, h - 0.12), (-x + 0.4 + i * 0.7, y + 0.35, h - 0.12)], 0.07, "wood", 6, True, 0.7)
-        k.box((w + 0.35, d + 0.35, 0.24), (0, 0, h + 0.08), "clay", jitter=0.02)
-        k.wall((-x - 0.05, -y - 0.05), (x + 0.05, -y - 0.05), h + 0.38, 0.3, "clay", 0, seed, base=h + 0.1)
-        k.wall((-x - 0.05, y + 0.05), (x + 0.05, y + 0.05), h + 0.38, 0.3, "clay", 0, seed, base=h + 0.1)
-        k.box((1.0, 0.08, 2.0), (door, -y + 0.05, 1.0), "wood", shade=0.8)
+            k.tube([(-x + 0.4 + i * 0.7, -y - 0.38, h - 0.12), (-x + 0.4 + i * 0.7, y + 0.38, h - 0.12)], 0.075, "wood", 6, True, 0.7)
+        # Beaten earth over branches, uneven, with a raised rim of stones all round.
+        def f(u, v):
+            px, py = (u - 0.5) * (w + 0.2), (v - 0.5) * (d + 0.2)
+            return Vector((px, py, h + 0.16 + noise.noise(Vector((px * 0.7, py * 0.7, seed))) * 0.05))
+        k.sheet(f, 9, 8, "clay", 3)
+        for (ax, ay), (bx, by) in (((-x, -y), (x, -y)), ((x, -y), (x, y)), ((x, y), (-x, y)), ((-x, y), (-x, -y))):
+            a, b = Vector((ax, ay)), Vector((bx, by))
+            n, q = (b - a).length, 0.0
+            while q < n:
+                s = r.uniform(0.30, 0.55)
+                p = a + (b - a) * ((q + s / 2) / n)
+                k.stone((s, 0.40, r.uniform(0.18, 0.28)), (p.x, p.y, h + 0.18), math.atan2(by - ay, bx - ax) + r.uniform(-0.06, 0.06), ("bottom",))
+                q += s
+        # What they kept up there.
+        k.tube([(x - 1.0, y - 1.0, h + 0.18), (x - 1.0, y - 1.0, h + 0.62)], [0.20, 0.13], "clay", 9, True, 1.1)
+        k.sheet(lambda u, v: Vector((-x + 0.9 + u * 1.9, -y + 1.2 + v * 1.3, h + 0.25 + 0.03 * math.sin(u * 9) * v)), 6, 4, "cloth_red", 1)
+        k.box((1.05, 0.07, 1.95), (door, -y + 0.05, 1.0), "wood", shade=0.8)
+        k.box((0.6, 0.06, 0.62), (x, -y + d * 0.45 + 0.35, 1.4), "wood", (0, 0, math.pi / 2), shade=0.7)
     if roof == "burnt":
         for i in range(int(w / 0.8)):
-            if k.r.random() < 0.3:
+            if r.random() < 0.3:
                 continue
             xx = -x + 0.5 + i * 0.8
-            fall = k.r.random() < 0.55
-            a = (xx, -y + 0.1, h * (0.55 if not fall else 0.05) + 0.3)
-            b = (xx + k.r.uniform(-0.5, 0.5), y - 0.1, h * 0.72)
-            k.tube([a, b], 0.075, "charred", 6, True)
-        k.rubble((0, 0.3, 0), min(x, y) * 0.8, 16, "charred", (0.15, 0.5))
+            fall = r.random() < 0.55
+            a = Vector((xx, -y + 0.1, h * (0.55 if not fall else 0.05) + 0.3))
+            b = Vector((xx + r.uniform(-0.5, 0.5), y - 0.1, h * 0.72))
+            if r.random() < 0.4:
+                b = a.lerp(b, r.uniform(0.5, 0.8))
+            pts = [a.lerp(b, q) + Vector((r.uniform(-0.03, 0.03), 0, r.uniform(-0.04, 0.02) - 0.10 * math.sin(q * math.pi))) for q in (0, 0.25, 0.5, 0.75, 1)]
+            k.tube(pts, [0.085, 0.075, 0.07, 0.065, 0.045], "charred", 6, True, 1.0)
+        # What the roof brought down with it.
+        for _ in range(26):
+            a = r.uniform(0, math.pi)
+            p = Vector((r.uniform(-x + 0.6, x - 0.6), r.uniform(-y + 0.6, y - 0.6), 0.05))
+            n = Vector((math.cos(a), math.sin(a), r.uniform(-0.08, 0.16))) * r.uniform(0.25, 0.9)
+            k.tube([p - n, p + n + Vector((0, 0, 0.08))], [r.uniform(0.03, 0.06), 0.02], "charred", 5, True, r.uniform(0.8, 1.6))
+        k.rubble((0, 0.3, 0), min(x, y) * 0.8, 16, "charred", (0.12, 0.34))
+        k.rubble((0, 0, 0), min(x, y) * 0.95, 14, "rock", (0.10, 0.28))
     if broken > 0:
-        k.rubble((x * 0.7, -y - 0.6, 0), 1.1, 14, "stone")
-        k.rubble((-x - 0.5, y * 0.4, 0), 1.0, 12, "stone")
+        k.rubble((x * 0.7, -y - 0.6, 0), 1.2, 18, "rock")
+        k.rubble((-x - 0.5, y * 0.4, 0), 1.1, 16, "rock")
+        k.rubble((x + 0.5, y * 0.2, 0), 0.9, 10, "rock", (0.10, 0.26))
     k.save(name)
 
 
 def low_wall(name, length, h, broken, seed):
     k = Kit(seed)
-    k.wall((-length / 2, 0), (length / 2, 0), h, 0.48, "stone", broken, seed, step=0.35)
-    k.rubble((length * 0.2, 0.55, 0), 0.7, 6, "stone", (0.1, 0.26))
+    k.drystone(length + 0.1, h, 0.52, broken, seed)
+    k.rubble((length * 0.2, 0.55, 0), 0.7, 7, "rock", (0.1, 0.24))
+    k.rubble((-length * 0.45, -0.3, 0), 0.6, 7, "rock", (0.1, 0.28))
+    k.rubble((length * 0.5, 0.0, 0), 0.4, 5, "rock", (0.12, 0.28))
     k.save(name)
 
 
@@ -235,7 +453,7 @@ def well():
     for i in range(n):
         a = math.tau * i / n
         for j in range(3):
-            k.box((0.46, 0.30, 0.27), (math.cos(a + j * 0.26) * 0.85, math.sin(a + j * 0.26) * 0.85, 0.12 + j * 0.26), "stone", (0, 0, a + j * 0.26 + math.pi / 2), 0.02)
+            k.stone((0.46, 0.32, 0.27), (math.cos(a + j * 0.26) * 0.85, math.sin(a + j * 0.26) * 0.85, 0.12 + j * 0.26), a + j * 0.26 + math.pi / 2)
     k.box((1.5, 1.5, 0.02), (0, 0, 0.35), "dark")
     for s in (-1, 1):
         k.tube([(s * 0.95, 0, 0), (s * 0.85, 0, 2.0)], 0.06, "wood", 6)
@@ -257,7 +475,7 @@ def sandbags(name, length, rows, seed):
                     a, b = u * math.tau, (v - 0.5) * math.pi
                     p = lambda t, e: math.copysign(abs(t) ** e, t)
                     return c + Vector((p(math.cos(a), 0.6) * p(math.cos(b), 0.5) * sx, p(math.sin(a), 0.6) * p(math.cos(b), 0.5) * sy, p(math.sin(b), 0.8) * sz))
-                k.sheet(f, 6, 3, "sack")
+                k.sheet(f, 9, 5, "sack", 1, True)
     k.save(name)
 
 
@@ -340,7 +558,7 @@ def flag():
     k.tube([(0, 0, 0), (0, 0, 7.6)], [0.06, 0.035], "steel", 7, True)
     for i in range(10):
         a = math.tau * i / 10
-        k.box((0.28, 0.24, 0.2), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.06), "stone", (0, 0, a), 0.03)
+        k.stone((0.28, 0.26, 0.2), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.06), a, ("bottom",))
     k.sheet(lambda u, v: Vector((0.05 + u * 1.85, math.sin(u * 7.0 + v) * 0.13 * u, 6.2 + v * 1.25 - u * u * 0.16)), 12, 6, "flag", 1.0)
     k.save("flag")
 
@@ -414,10 +632,10 @@ def cell():
     k = Kit(12)
     w, d, h = 3.4, 3.0, 2.5
     x, y = w / 2, d / 2
-    k.wall((-x, y), (-x, -y), h, 0.4, "stone", 0, 1)
-    k.wall((x, -y), (x, y), h, 0.4, "stone", 0, 2)
-    k.wall((x, y), (-x, y), h, 0.4, "stone", 0, 3, holes=[(1.3, 2.1, 1.5, 2.0)])
-    k.wall((-x, -y), (x, -y), h, 0.4, "stone", 0, 4, holes=[(1.1, 2.3, -0.4, 2.1)])
+    k.shell((-x, y), (-x, -y), h, 0.4, 0, 1)
+    k.shell((x, -y), (x, y), h, 0.4, 0, 2)
+    k.shell((x, y), (-x, y), h, 0.4, 0, 3, holes=[(1.3, 2.1, 1.5, 2.0)])
+    k.shell((-x, -y), (x, -y), h, 0.4, 0, 4, holes=[(1.1, 2.3, -0.4, 2.1)])
     k.box((w + 0.5, d + 0.5, 0.08), (0, 0, h + 0.1), "tin", (0.06, 0, 0))
     k.save("cell")
     k = Kit(13)
@@ -497,12 +715,60 @@ def bush(name, h, seed):
     k.save(name, soft_normals=(0, 0, -h * 0.1))
 
 
-def tuft(name, card, h, seed):
+def blades(k, count, spread, high, wide, bend, root, tip, m="blade", centre=(0, 0)):
+    """Real blades of grass: three small triangles each, so the phone never has to draw see-through corners of a card."""
+    r = k.r
+    for i in range(count):
+        a = r.uniform(0, math.tau)
+        d = spread * math.sqrt(r.random())
+        at = Vector((centre[0] + math.cos(a) * d, centre[1] + math.sin(a) * d, -0.03))
+        lean = Vector((math.cos(a) * d / max(spread, 0.01) + r.gauss(0, 0.45), math.sin(a) * d / max(spread, 0.01) + r.gauss(0, 0.45), 0)) * bend
+        h = high * r.uniform(0.55, 1.1) * (1 - 0.25 * d / max(spread, 0.01))
+        t = r.uniform(0, math.pi)
+        side = Vector((math.cos(t), math.sin(t), 0)) * wide * r.uniform(0.7, 1.15) / 2
+        mid, end = at + lean * h * 0.38 + Vector((0, 0, h * 0.58)), at + lean * h + Vector((0, 0, h * (1 - 0.35 * min(lean.length, 1))))
+        g = r.uniform(0.75, 1.2)
+        c = [tuple(x * g for x in root), tuple((x * 0.45 + y * 0.55) * g for x, y in zip(root, tip)), tuple(x * g for x in tip)]
+        v = [k.bm.verts.new(p) for p in (at - side, at + side, mid + side * 0.8, mid - side * 0.8, end)]
+        for idx, cs in (((0, 1, 2), (0, 0, 1)), ((0, 2, 3), (0, 1, 1)), ((3, 2, 4), (1, 1, 2))):
+            f = k.face([v[q] for q in idx], m, [(0, 0)] * 3, smooth=True)
+            for l, q in zip(f.loops, cs):
+                l[k.col] = (*c[q], 1)
+
+
+def tuft(name, h, seed, count, spread, wide, bend, root, tip):
     k = Kit(seed)
-    for i in range(3):
-        a = math.pi * i / 3 + 0.2
-        k.card((0, 0, -0.02), Vector((math.cos(a), math.sin(a), 0)) * h * 0.62, (0, 0, h), "leaf_" + card, shade=1.0)
-    k.save(name, soft_normals=(0, 0, -h * 4))
+    blades(k, count, spread, h, wide, bend, root, tip)
+    k.save(name, corners=False)
+
+
+def flower():
+    """Poppies and a few small yellow ones among their leaves."""
+    k = Kit(6)
+    r = k.r
+    blades(k, 9, 0.12, 0.20, 0.028, 0.6, (0.07, 0.10, 0.035), (0.24, 0.30, 0.10))
+    for i in range(6):
+        red = i < 3
+        a, d = r.uniform(0, math.tau), r.uniform(0.03, 0.20)
+        foot = Vector((math.cos(a) * d * 0.4, math.sin(a) * d * 0.4, 0))
+        top = Vector((math.cos(a) * d, math.sin(a) * d, r.uniform(0.28, 0.42) * (1 if red else 0.7)))
+        side = Vector((-math.sin(a), math.cos(a), 0)) * 0.006
+        k.face([k.bm.verts.new(p) for p in (foot - side, foot + side, top + side, top - side)], "blade", [(0, 0)] * 4, shade=(0.16, 0.20, 0.07))
+        n = 4 if red else 6
+        size = r.uniform(0.050, 0.068) if red else r.uniform(0.026, 0.034)
+        face = Vector((r.uniform(-0.4, 0.4), r.uniform(-0.5, 0.1), 1)).normalized()
+        u = face.orthogonal().normalized()
+        w = face.cross(u)
+        turn = r.uniform(0, 3)
+        for q in range(n):
+            e = turn + math.tau * q / n
+            b = math.tau / n * 0.62
+            p = [top, top + (u * math.cos(e - b) + w * math.sin(e - b)) * size * 0.8 + face * size * 0.35, top + (u * math.cos(e) + w * math.sin(e)) * size * 1.15 + face * size * 0.45, top + (u * math.cos(e + b) + w * math.sin(e + b)) * size * 0.8 + face * size * 0.35]
+            g = r.uniform(0.8, 1.15)
+            c = (0.72 * g, 0.075 * g, 0.03 * g) if red else (0.85 * g, 0.60 * g, 0.07 * g)
+            f = k.face([k.bm.verts.new(x) for x in p], "blade", [(0, 0)] * 4, shade=c)
+            f.loops[0][k.col] = (0.06, 0.03, 0.02, 1) if red else (0.45, 0.25, 0.03, 1)
+    k.save("flower", corners=False)
 
 
 def blob(k, at, size, m, turn=None, rows=4, n=8, shade=1.0, dark=0.0):
@@ -614,7 +880,7 @@ def grave():
     blob(k, (0, 0, -0.10), (0.48, 1.05, 0.32), "earth", None, 4, 10, 0.95)
     for i in range(15):
         a = math.tau * i / 15
-        k.box((0.24, 0.17, 0.17), (math.cos(a) * 0.52, math.sin(a) * 1.10, 0.05), "stone", (0, 0, a), 0.03, k.r.uniform(0.75, 1.1))
+        k.stone((0.24, 0.19, 0.18), (math.cos(a) * 0.52, math.sin(a) * 1.10, 0.05), a, ("bottom",))
     k.box((0.44, 0.10, 0.72), (0, 1.02, 0.28), "stone", (0.08, 0.04, 0), 0.03, 1.05, 0.8)
     k.box((0.30, 0.09, 0.42), (0, -1.06, 0.16), "stone", (-0.06, 0, 0), 0.03, 0.95, 0.8)
     k.save("grave")
@@ -625,9 +891,9 @@ def cairn():
     z = 0.0
     for i in range(9):
         s = 0.62 - i * 0.055
-        k.box((s, s * 0.85, 0.17), (k.r.uniform(-0.05, 0.05), k.r.uniform(-0.05, 0.05), z + 0.07), "stone", (k.r.uniform(-0.05, 0.05), k.r.uniform(-0.05, 0.05), k.r.uniform(0, 3)), 0.05, k.r.uniform(0.75, 1.1))
+        k.stone((s, s * 0.85, 0.18), (k.r.uniform(-0.05, 0.05), k.r.uniform(-0.05, 0.05), z + 0.07), k.r.uniform(0, 3))
         z += 0.155
-    k.rubble((0, 0, 0), 0.8, 9, "stone", (0.1, 0.24))
+    k.rubble((0, 0, 0), 0.8, 9, "rock", (0.1, 0.24))
     k.save("cairn")
 
 
@@ -698,14 +964,6 @@ def crow(name, open_wings):
     k.save(name)
 
 
-def flower():
-    k = Kit(6)
-    for i in range(3):
-        a = math.pi * i / 3 + 0.4
-        k.card((0, 0, -0.02), Vector((math.cos(a), math.sin(a), 0)) * 0.24, (0, 0, 0.42), "leaf_flower", cell=((i % 2) * 0.5, 0, (i % 2) * 0.5 + 0.5, 1))
-    k.save("flower", soft_normals=(0, 0, -2))
-
-
 ALL = {
     "cactus_a": lambda n: cactus(n, 24, 3), "cactus_b": lambda n: cactus(n, 13, 8), "haystack": lambda n: haystack(), "woodpile": lambda n: woodpile(), "washing": lambda n: washing(),
     "cart": lambda n: cart(), "grave": lambda n: grave(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
@@ -721,7 +979,9 @@ ALL = {
     "mast": lambda n: mast(), "truck": lambda n: truck(), "bridge": lambda n: bridge(), "cell": lambda n: cell(),
     "pine_a": lambda n: pine(n, 8.0, 1), "pine_b": lambda n: pine(n, 6.2, 2), "pine_c": lambda n: pine(n, 9.5, 5),
     "olive_a": lambda n: olive(n, 4.6, 3), "olive_b": lambda n: olive(n, 3.8, 9), "bush_a": lambda n: bush(n, 1.25, 4), "bush_b": lambda n: bush(n, 0.9, 6),
-    "tuft_a": lambda n: tuft(n, "tuft_a", 0.55, 1), "tuft_b": lambda n: tuft(n, "tuft_b", 0.42, 2),
+    "tuft_a": lambda n: tuft(n, 0.52, 1, 26, 0.24, 0.026, 0.42, (0.16, 0.125, 0.055), (0.56, 0.45, 0.22)),
+    "tuft_b": lambda n: tuft(n, 0.24, 2, 24, 0.30, 0.026, 0.75, (0.065, 0.082, 0.028), (0.29, 0.31, 0.105)),
+    "tuft_c": lambda n: tuft(n, 0.36, 7, 20, 0.12, 0.024, 0.85, (0.10, 0.10, 0.040), (0.44, 0.40, 0.17)),
 }
 
 if __name__ == "__main__":

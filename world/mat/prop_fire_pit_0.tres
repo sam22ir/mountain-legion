@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_vo80y"]
+[ext_resource type="Texture2D" path="res://art/props/fire_pit_stone_fire_pit_diff_1k.jpg" id="2_r6klr"]
+[ext_resource type="Texture2D" path="res://art/props/fire_pit_stone_fire_pit_nor_gl_1k.jpg" id="3_pe6xw"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_vo80y")
+shader_parameter/albedo_tex = ExtResource("2_r6klr")
+shader_parameter/normal_tex = ExtResource("3_pe6xw")
+shader_parameter/tint = Color(1.05, 1.03, 0.98, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.92
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.62

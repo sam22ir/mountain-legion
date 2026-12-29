@@ -32,7 +32,7 @@ func _ready() -> void:
 	Engine.max_physics_steps_per_frame = 4
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	await get_tree().process_frame
+	await main.open()
 	var saved := {}
 	if opts.has("step"):
 		var s := int(opts.step)

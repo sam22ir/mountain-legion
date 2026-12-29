@@ -1,25 +1,29 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://shaders/ground.gdshader" id="1_yrfl2"]
-[ext_resource type="Texture2D" path="res://world/blotch.png" id="2_614qm"]
-[ext_resource type="Texture2D" path="res://art/surfaces/burnt.jpg" id="3_8aqgr"]
-[ext_resource type="Texture2D" path="res://art/surfaces/cliff.jpg" id="4_6n04s"]
-[ext_resource type="Texture2D" path="res://art/surfaces/dirt_n.jpg" id="5_6ndlq"]
-[ext_resource type="Texture2D" path="res://art/surfaces/dirt.jpg" id="6_7m4h4"]
-[ext_resource type="Texture2D" path="res://art/surfaces/grass.jpg" id="7_3y52q"]
-[ext_resource type="Texture2D" path="res://art/surfaces/path.jpg" id="8_cxe13"]
-[ext_resource type="Texture2D" path="res://world/splat.png" id="9_y3vgl"]
+[ext_resource type="Shader" path="res://shaders/ground.gdshader" id="1_8aqgr"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_bed.webp" id="2_6n04s"]
+[ext_resource type="Texture2D" path="res://world/blotch.png" id="3_6ndlq"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_burnt.webp" id="4_7m4h4"]
+[ext_resource type="Texture2D" path="res://art/surfaces/cliff.jpg" id="5_3y52q"]
+[ext_resource type="Texture2D" path="res://world/detail.png" id="6_cxe13"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_grass.webp" id="7_y3vgl"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_path.webp" id="8_tpy8t"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_soil.webp" id="9_7i46c"]
+[ext_resource type="Texture2D" path="res://world/splat.png" id="10_50r1e"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_stones.webp" id="11_i2j8x"]
 
 [resource]
 render_priority = 0
-shader = ExtResource("1_yrfl2")
-shader_parameter/grass_tex = ExtResource("7_3y52q")
-shader_parameter/dirt_tex = ExtResource("6_7m4h4")
-shader_parameter/path_tex = ExtResource("8_cxe13")
-shader_parameter/cliff_tex = ExtResource("4_6n04s")
-shader_parameter/burnt_tex = ExtResource("3_8aqgr")
-shader_parameter/dirt_n = ExtResource("5_6ndlq")
-shader_parameter/splat = ExtResource("9_y3vgl")
-shader_parameter/blotch = ExtResource("2_614qm")
+shader = ExtResource("1_8aqgr")
+shader_parameter/soil_tex = ExtResource("9_7i46c")
+shader_parameter/stones_tex = ExtResource("11_i2j8x")
+shader_parameter/grass_tex = ExtResource("7_y3vgl")
+shader_parameter/path_tex = ExtResource("8_tpy8t")
+shader_parameter/bed_tex = ExtResource("2_6n04s")
+shader_parameter/burnt_tex = ExtResource("4_7m4h4")
+shader_parameter/cliff_tex = ExtResource("5_3y52q")
+shader_parameter/splat = ExtResource("10_50r1e")
+shader_parameter/detail = ExtResource("6_cxe13")
+shader_parameter/blotch = ExtResource("3_6ndlq")
 shader_parameter/origin = Vector2(-110.25, -130.25)
 shader_parameter/extent = Vector2(221, 261)

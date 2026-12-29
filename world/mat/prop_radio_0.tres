@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_oba6x"]
+[ext_resource type="Texture2D" path="res://art/props/radio_vintage_radio_transceiver_diff_1k.jpg" id="2_p70eb"]
+[ext_resource type="Texture2D" path="res://art/props/radio_vintage_radio_transceiver_nor_gl_1k.jpg" id="3_sfmqx"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_oba6x")
+shader_parameter/albedo_tex = ExtResource("2_p70eb")
+shader_parameter/normal_tex = ExtResource("3_sfmqx")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.5
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.25

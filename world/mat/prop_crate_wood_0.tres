@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_lyln3"]
+[ext_resource type="Texture2D" path="res://art/props/crate_wood_wooden_crate_01_diff_1k.jpg" id="2_51km4"]
+[ext_resource type="Texture2D" path="res://art/props/crate_wood_wooden_crate_01_nor_gl_1k.jpg" id="3_7peng"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_lyln3")
+shader_parameter/albedo_tex = ExtResource("2_51km4")
+shader_parameter/normal_tex = ExtResource("3_7peng")
+shader_parameter/tint = Color(0.92, 0.95, 0.9, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.42

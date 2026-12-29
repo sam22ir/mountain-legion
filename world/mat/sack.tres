@@ -1,16 +1,19 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_7ekmd"]
-[ext_resource type="Texture2D" path="res://art/surfaces/clay.jpg" id="2_1fl8s"]
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_1fl8s"]
+[ext_resource type="Texture2D" path="res://art/surfaces/sack.jpg" id="2_4h0t8"]
+[ext_resource type="Texture2D" path="res://art/surfaces/sack_n.jpg" id="3_0icfn"]
 
 [resource]
 render_priority = 0
-shader = ExtResource("1_7ekmd")
-shader_parameter/albedo_tex = ExtResource("2_1fl8s")
-shader_parameter/tint = Color(1.22, 1.18, 1.02, 1)
+shader = ExtResource("1_1fl8s")
+shader_parameter/albedo_tex = ExtResource("2_4h0t8")
+shader_parameter/normal_tex = ExtResource("3_0icfn")
+shader_parameter/tint = Color(0.9, 0.9, 0.88, 1)
 shader_parameter/tile = 1.0
-shader_parameter/roughness = 0.95
+shader_parameter/roughness = 0.92
 shader_parameter/metallic = null
-shader_parameter/bump = 1.0
-shader_parameter/dust = 0.12
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.08
 shader_parameter/fades = null
+shader_parameter/grey = null

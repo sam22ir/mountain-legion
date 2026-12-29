@@ -1,9 +1,9 @@
 extends Node
 ## Title, pause and end screens around the game itself.
 
-const INK := Color(0.06, 0.05, 0.04)
-const PAPER := Color(0.94, 0.89, 0.78)
-const SAND := Color(0.86, 0.66, 0.36)
+const INK := Color(0.045, 0.05, 0.055)
+const PAPER := Color(0.97, 0.955, 0.92)
+const SAND := Color(0.97, 0.73, 0.36)
 
 var stage: Stage
 var game: Game
@@ -13,39 +13,84 @@ var menu: Control
 var title_cam: Camera3D
 var _t := 0.0
 var _screen := ""
+var _kept := []
+
+signal opened
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = CanvasLayer.new()
+	add_child(layer)
+	var cover := _cover()
+	await _wake_shaders()
 	stage = Stage.make()
 	stage.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(stage)
-	layer = CanvasLayer.new()
-	add_child(layer)
+	Quality.stage = stage
+	Quality._apply()
 	title_cam = Camera3D.new()
 	title_cam.fov = 38.0
 	title_cam.near = 0.5
 	title_cam.far = 200.0
 	add_child(title_cam)
+	cover.queue_free()
 	_title()
+	opened.emit()
+	for i in 40:
+		await get_tree().process_frame
+	Quality.started()
+
+
+## The materials come first, a few to a picture. Godot 4.7 waits for itself for ever when more shaders are worked out at
+## once than it has worker threads (hence worker_pool/max_threads=12 in project.godot, too): loading models while their materials are still being
+## worked out made Godot 4.7 wait for itself for ever.
+func _wake_shaders() -> void:
+	for dir: String in ["res://shaders/", "res://world/mat/"]:
+		for f in ResourceLoader.list_directory(dir):
+			if f.ends_with(".gdshader") or f.ends_with(".tres"):
+				_kept.append(load(dir + f))
+				await get_tree().process_frame
+	for i in 6:
+		await get_tree().process_frame
+
+
+## Waits until the title is there. For whoever starts the game from outside.
+func open() -> void:
+	if _screen == "":
+		await opened
+
+
+func _cover() -> ColorRect:
+	var cover := ColorRect.new()
+	cover.color = INK
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.z_index = 10
+	var l := _label(Tr.t("loading"), 30, SAND)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cover.add_child(l)
+	layer.add_child(cover)
+	return cover
 
 
 func _theme_button(b: Button, big := false) -> void:
 	b.add_theme_font_override("font", load("res://ui/IBMPlexSansArabic-%s.ttf" % ("Bold" if big else "Medium")))
-	b.add_theme_font_size_override("font_size", 30 if big else 23)
-	b.custom_minimum_size = Vector2(300, 66 if big else 54)
+	b.add_theme_font_size_override("font_size", 27 if big else 21)
+	b.custom_minimum_size = Vector2(300, 62 if big else 50)
 	b.focus_mode = Control.FOCUS_NONE
 	for s: String in ["normal", "hover", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
-		box.bg_color = (SAND if big else Color(INK, 0.62)) if s != "pressed" else (SAND.darkened(0.25) if big else Color(SAND.darkened(0.5), 0.8))
-		if s == "hover" and not big:
-			box.bg_color = Color(INK, 0.8)
-		box.set_corner_radius_all(3)
+		box.bg_color = SAND if big else Color(1, 1, 1, 0.09)
+		if s == "hover":
+			box.bg_color = SAND.lightened(0.12) if big else Color(1, 1, 1, 0.15)
+		elif s == "pressed":
+			box.bg_color = SAND.darkened(0.18) if big else Color(1, 1, 1, 0.24)
+		box.set_corner_radius_all(14)
+		box.corner_detail = 8
 		box.content_margin_left = 22
 		box.content_margin_right = 22
-		if not big:
-			box.border_color = Color(PAPER, 0.28)
-			box.set_border_width_all(1)
 		b.add_theme_stylebox_override(s, box)
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
 		b.add_theme_color_override(c, INK if big else PAPER)
@@ -104,37 +149,66 @@ func _button(box: Control, text: String, f: Callable, big := false) -> Button:
 	return b
 
 
+## One choice: its picture, what it is, and how it stands now. A tap goes to the next.
+func _choice(row: Control, icon: String, name_: String, value: String, f: Callable) -> void:
+	var b := _button(row, "", f)
+	b.custom_minimum_size = Vector2(182, 58)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 14
+	h.offset_right = -10
+	h.add_theme_constant_override("separation", 11)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var t := TextureRect.new()
+	t.texture = load("res://ui/icons/%s.svg" % icon)
+	t.custom_minimum_size = Vector2(24, 24)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.modulate = SAND
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(t)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", -7)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	for q: Array in [[name_, 14, Color(PAPER, 0.62), false], [value, 19, PAPER, true]]:
+		var l := _label(q[0], q[1], q[2], q[3])
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+
+
 func _settings(box: Control, again: Callable) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
-	var l := _button(row, Tr.NAMES[Tr.lang], func() -> void:
+	var rows := GridContainer.new()
+	rows.columns = 4
+	rows.add_theme_constant_override("h_separation", 9)
+	rows.add_theme_constant_override("v_separation", 9)
+	box.add_child(rows)
+	_choice(rows, "words", Tr.t("words"), Tr.NAMES[Tr.lang], func() -> void:
 		Tr.set_lang(Tr.LANGS[(Tr.LANGS.find(Tr.lang) + 1) % Tr.LANGS.size()])
 		again.call())
-	l.custom_minimum_size.x = 145
-	var s := _button(row, Tr.t("sound") + ": " + Tr.t("on" if Sfx.on else "off"), func() -> void:
+	_choice(rows, "sound_on" if Sfx.on else "sound_off", Tr.t("sound"), Tr.t("on" if Sfx.on else "off"), func() -> void:
 		Sfx.set_on(not Sfx.on)
 		again.call())
-	s.custom_minimum_size.x = 145
-	var a := _button(row, Tr.t("aim") + ": " + Tr.t("aim_" + Quality.aim), func() -> void:
+	_choice(rows, "aim", Tr.t("aim"), Tr.t("aim_" + Quality.aim), func() -> void:
 		Quality.set_aim(Quality.AIMS[(Quality.AIMS.find(Quality.aim) + 1) % Quality.AIMS.size()])
 		again.call())
-	a.custom_minimum_size.x = 145
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 10)
-	box.add_child(row2)
-	var p := _button(row2, Tr.t("picture") + ": " + Tr.t(Quality.mode), func() -> void:
-		Quality.set_mode(Quality.MODES[(Quality.MODES.find(Quality.mode) + 1) % Quality.MODES.size()])
-		again.call())
-	p.custom_minimum_size.x = 145
-	var f := _button(row2, "FPS: " + Tr.t("on" if Quality.show_fps else "off"), func() -> void:
-		Quality.set_fps(not Quality.show_fps)
-		again.call())
-	f.custom_minimum_size.x = 145
-	var d := _button(row2, Tr.t("hard") + ": " + Tr.t("hard_%d" % Quality.hard), func() -> void:
+	_choice(rows, "hard", Tr.t("hard"), Tr.t("hard_%d" % Quality.hard), func() -> void:
 		Quality.set_hard((Quality.hard + 1) % 3)
 		again.call())
-	d.custom_minimum_size.x = 145
+	_choice(rows, "picture", Tr.t("picture"), Tr.t(Quality.mode), func() -> void:
+		Quality.set_mode(Quality.MODES[(Quality.MODES.find(Quality.mode) + 1) % Quality.MODES.size()])
+		again.call())
+	_choice(rows, "engine", Tr.t("engine"), Tr.t("engine_" + Quality.engine), func() -> void:
+		Quality.set_engine(Quality.ENGINES[(Quality.ENGINES.find(Quality.engine) + 1) % Quality.ENGINES.size()])
+		again.call())
+	_choice(rows, "speed", "FPS", Tr.t("on" if Quality.show_fps else "off"), func() -> void:
+		Quality.set_fps(not Quality.show_fps)
+		again.call())
+	if Quality.asked and Quality.engine != Quality.engine_now():
+		box.add_child(_label(Tr.t("engine_note"), 17, SAND))
 
 
 func _saved() -> Dictionary:
@@ -183,16 +257,7 @@ func play(saved: Dictionary) -> void:
 		return
 	_clear()
 	_screen = "loading"
-	var cover := ColorRect.new()
-	cover.color = INK
-	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cover.z_index = 10
-	var l := _label(Tr.t("loading"), 30, SAND)
-	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cover.add_child(l)
-	layer.add_child(cover)
+	var cover := _cover()
 	# Two pictures, so the word is really on the glass before the work starts.
 	await get_tree().process_frame
 	await get_tree().process_frame

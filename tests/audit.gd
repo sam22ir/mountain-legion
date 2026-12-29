@@ -50,7 +50,7 @@ func _ready() -> void:
 	Quality.aim = "lock"
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	await get_tree().process_frame
+	await main.open()
 	var only := OS.get_cmdline_user_args()
 	if only.size():
 		for n in only:

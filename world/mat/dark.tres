@@ -12,3 +12,4 @@ shader_parameter/metallic = null
 shader_parameter/bump = 1.0
 shader_parameter/dust = 0.05
 shader_parameter/fades = null
+shader_parameter/grey = null

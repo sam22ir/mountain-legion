@@ -202,10 +202,14 @@ func _make_gust() -> CPUParticles3D:
 	p.scale_amount_curve = c
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-	g.colors = PackedColorArray([Color(0.72, 0.58, 0.40, 0.0), Color(0.72, 0.58, 0.40, 0.24), Color(0.72, 0.60, 0.44, 0.0)])
+	g.colors = PackedColorArray([Color(0.72, 0.62, 0.48, 0.0), Color(0.72, 0.62, 0.48, 0.15 * Quality.veil), Color(0.72, 0.64, 0.52, 0.0)])
 	p.color_ramp = g
-	p.angle_max = 360.0
-	p.mesh = _dot(true)
+	p.angle_min = -40.0
+	p.angle_max = 40.0
+	p.anim_offset_max = 1.0
+	var q := QuadMesh.new()
+	q.material = Fx.look("smoke")
+	p.mesh = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	return p

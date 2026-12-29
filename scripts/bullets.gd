@@ -13,10 +13,10 @@ var _pool: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	_mesh = BoxMesh.new()
-	_mesh.size = Vector3(0.022, 0.022, 1.0)
+	_mesh.size = Vector3(0.028, 0.028, 1.0)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.86, 0.55, 0.85)
+	m.albedo_color = Color(3.2, 2.2, 1.1, 0.9)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.disable_fog = true

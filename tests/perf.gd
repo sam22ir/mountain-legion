@@ -21,8 +21,12 @@ func _ready() -> void:
 	seed(3)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	await get_tree().process_frame
+	await main.open()
+	for a in OS.get_cmdline_user_args():
+		_off(a)
 	for n: String in SPOTS:
+		if OS.get_cmdline_user_args().has("one") and n != "village":
+			continue
 		seed(3)
 		var s: Dictionary = SPOTS[n]
 		await main.play({"step": s.step, "at": s.at, "guns": {"rifle": {"mag": 5, "spare": 900}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0})
@@ -42,7 +46,7 @@ func _ready() -> void:
 		var times: Array[float] = []
 		var calls := 0
 		var tris := 0
-		var frames := 40 if draw else 900
+		var frames := (12 if OS.get_cmdline_user_args().has("quick") else 40) if draw else 900
 		for i in frames:
 			g.hero.stick = Vector2.from_angle(i * 0.02) * 0.9 if i % 200 > 100 else Vector2.ZERO
 			g.hero.aim_stick = Vector2.from_angle(i * 0.03) if n != "village" else Vector2.ZERO
@@ -64,3 +68,24 @@ func _ready() -> void:
 			sum += x
 		print("LOG %-8s mean %.2f  slow %.2f  worst %.2f (frame %d)  people %d  calls %d  tris %dk" % [n, sum / times.size(), times[int(times.size() * 0.95)], times[-1], worst + 5, g.people.size(), calls, tris / 1000])
 	get_tree().quit()
+
+
+## Turns one thing off, to see what it costs: no_sky, no_ground, no_grass, no_shadow, no_mist, no_lens.
+func _off(a: String) -> void:
+	var st: Stage = main.stage
+	match a:
+		"no_sky":
+			st.env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			st.env.ambient_light_color = Color(0.5, 0.6, 0.76)
+			st.env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+			st.env.sky = null
+		"no_ground":
+			st.get_node("Valley/Ground").visible = false
+		"no_grass":
+			st.get_node("Nature").visible = false
+		"no_shadow":
+			st.sun.shadow_enabled = false
+		"no_mist":
+			st.get_node("Valley/Mist").visible = false
+		"no_grade":
+			st.env.adjustment_enabled = false

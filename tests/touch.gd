@@ -45,7 +45,7 @@ func _ready() -> void:
 	DirAccess.remove_absolute("user://save.dat")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	await _wait(1.0)
+	await main.open()
 	for l: String in ["fr", "ar", "en"]:
 		Tr.set_lang(l)
 		main._title()

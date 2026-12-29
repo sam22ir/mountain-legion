@@ -12,6 +12,8 @@ uniform float metallic = 0.0;
 uniform float bump = 1.0;
 uniform float dust = 0.18;
 uniform bool fades = true;
+// How much of the colour is taken out: photographs of crates and rocks are louder than this valley.
+uniform float grey = 0.0;
 varying vec3 world;
 varying vec3 world_n;
 varying vec3 sunny;
@@ -27,13 +29,19 @@ void fragment() {
 		discard;
 	}
 	vec2 uv = UV * tile;
-	vec3 c = texture(albedo_tex, uv).rgb * tint.rgb * COLOR.rgb;
+	vec3 c = seen(texture(albedo_tex, uv).rgb);
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), grey) * seen(tint.rgb) * COLOR.rgb;
 	// Dust settles on whatever faces the sky.
-	c = mix(c, vec3(0.46, 0.36, 0.24), dust * smoothstep(0.3, 1.0, world_n.y));
-	ALBEDO = c * sunny;
+	c = mix(c, vec3(0.40, 0.34, 0.255), dust * smoothstep(0.3, 1.0, world_n.y));
+	ALBEDO = shown(c * sunny);
 	ROUGHNESS = roughness;
-	METALLIC = metallic;
-	SPECULAR = 0.25;
+	EMISSION = ALBEDO * sky_fill(world_n.y);
+	if (metallic > 0.0) {
+		vec3 r = reflect(normalize(world - CAMERA_POSITION_WORLD), normalize(world_n));
+		EMISSION += c * sky_mirror(r.y) * metallic;
+		ALBEDO *= 1.0 - metallic * 0.6;
+	}
+	SPECULAR = 0.25 + 0.6 * metallic;
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 	NORMAL_MAP_DEPTH = bump;
 }

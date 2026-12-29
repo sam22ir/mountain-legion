@@ -12,4 +12,3 @@ shader_parameter/dry = Vector3(1.12, 1.04, 0.84)
 shader_parameter/sway = 0.018
 shader_parameter/cut = null
 shader_parameter/fades = true
-shader_parameter/grass = false
