@@ -80,7 +80,7 @@ func roll() -> void:
 	_roll_dir = Vector3(stick.x, 0, stick.y).normalized()
 	_yaw = yaw_of(_roll_dir)
 	low = false
-	Sfx.at("cloth", global_position, -4.0)
+	Sfx.at("roll", global_position, -4.0)
 
 
 func bandage() -> void:
@@ -89,7 +89,7 @@ func bandage() -> void:
 	bandages -= 1
 	busy = 2.4
 	figure.play_upper("bandage", 0.667 / 2.4 * 2.0)
-	Sfx.at("cloth", global_position, -4.0)
+	Sfx.at("bandage", global_position, -3.0)
 	for i in 6:
 		await get_tree().create_timer(0.38, false).timeout
 		if not alive:
@@ -108,6 +108,7 @@ func throw_grenade() -> void:
 	busy = 0.95
 	_yaw = yaw_of(flat)
 	figure.play_upper("throw", 1.35)
+	Sfx.at("throw", global_position, -3.0)
 	await get_tree().create_timer(0.42, false).timeout
 	if alive:
 		game.grenade(self, figure.bone_position("hand_r"), to)

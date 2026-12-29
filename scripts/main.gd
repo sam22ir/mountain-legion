@@ -98,7 +98,7 @@ func _button(box: Control, text: String, f: Callable, big := false) -> Button:
 	_theme_button(b, big)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func() -> void:
-		Sfx.ui("dry")
+		Sfx.ui("tap")
 		f.call())
 	box.add_child(b)
 	return b
@@ -146,6 +146,9 @@ func _title() -> void:
 
 
 func _clear() -> void:
+	Sfx.tension(0.0)
+	Sfx.fear(0.0)
+	Sfx.hush()
 	get_tree().paused = false
 	if game:
 		game.queue_free()

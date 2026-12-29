@@ -8,6 +8,10 @@
 - Long-gun poses are not clips: `weapon_hold.gd` turns the chest and bends both arms to the gun every frame.
 - After changing a model used in the valley, delete `world/mesh/` and bake again.
 
+- Sounds: ElevenLabs downloads go through `tools/audio/prepare_elevenlabs.py`; prompts and ids are in `docs/sounds.json`. The story is
+  spoken in Algerian Darija (`audio/voice/<text key>.ogg`) whatever the text language; the Arabic subtitles are the spoken words.
+  The Darija was written by Claude and needs Samir's ear.
+
 ## Check
 
 ```

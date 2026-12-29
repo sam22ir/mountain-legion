@@ -52,6 +52,7 @@ var _hints := {}
 var _space: PhysicsDirectSpaceState3D
 var _heat := 0.0
 var _cell_door: Node3D
+var _radio_noise: AudioStreamPlayer3D
 
 
 func start(s: Stage, h: Hud, saved: Dictionary) -> void:
@@ -72,6 +73,9 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	fx.fire(data.on_ground(Vector3(-8.0, 0, 86.5)) + Vector3(0, 0.2, 0))
 	fx.fire(data.on_ground(Vector3(-44, 0, 24)) + Vector3(0, 0.15, 0))
 	fx.fire(data.on_ground(Vector3(27, 0, -70.5)) + Vector3(0, 0.15, 0))
+	for f: Vector3 in [Vector3(-24.6, 0, 91.2), Vector3(-8.0, 0, 86.5), Vector3(-44, 0, 24), Vector3(27, 0, -70.5)]:
+		Sfx.place("fire", self, data.on_ground(f) + Vector3(0, 0.4, 0), -4.0, 26.0)
+	Sfx.place("engine", self, data.on_ground(Vector3(44, 0, -72.6)) + Vector3(0, 0.6, 0), -9.0, 40.0)
 	camera = Camera3D.new()
 	camera.fov = 34.0
 	camera.near = 1.0
@@ -163,6 +167,8 @@ func _people(saved: Dictionary) -> void:
 	_cell_door.transform = Transform3D(b * Basis(Vector3.UP, -1.9 if brother_done else 0.0), data.on_ground(CELL) + b * Vector3(-0.58, 0, 1.5))
 	if radio_done:
 		_fell_mast(true)
+	else:
+		_radio_noise = Sfx.place("radio", self, data.on_ground(Vector3(42.0, 0, -69.4)) + Vector3(0, 0.6, 0), -6.0, 22.0)
 
 
 func _garrison() -> void:
@@ -284,6 +290,7 @@ func _physics_process(delta: float) -> void:
 			fight = true
 	_heat = move_toward(_heat, 1.0 if fight else 0.0, delta * (0.8 if fight else 0.12))
 	Sfx.tension(_heat)
+	Sfx.fear(clampf(1.0 - hero.hp / 42.0, 0.0, 1.0) if hero.alive else 0.0)
 
 
 func _story(delta: float) -> void:
@@ -369,7 +376,7 @@ func _outpost(delta: float) -> void:
 		_base_fight += delta
 		if _waves < 2 and before < 9.0 and _base_fight >= 9.0:
 			hud.toast(Tr.t("radio_call"))
-			Sfx.ui("radio")
+			Sfx.ui("spotted")
 		if _waves < 2 and _base_fight > 22.0:
 			_base_fight = 0.0
 			_waves += 1
@@ -397,6 +404,9 @@ func _blow() -> void:
 	radio_done = true
 	var at := data.on_ground(RADIO)
 	blast(at + Vector3(0, 0.5, 0), 6.0, hero)
+	if _radio_noise:
+		_radio_noise.stop()
+	Sfx.at("mast", at, 3.0)
 	_fell_mast(false)
 	noise(at, 90.0, hero, true)
 	_goals_base()
@@ -448,12 +458,14 @@ func say(lines: Array) -> void:
 		var c: Person = {"idir": hero, "lakhdar": lakhdar, "meziane": meziane, "yanis": yanis}.get(l[0])
 		if c and c.busy <= 0.0:
 			c.figure.play_upper("talk", 1.1)
-		var t := 1.7 + Tr.t(l[1]).length() * 0.048
+		var spoken := Sfx.say(l[1])
+		var t := spoken + 0.45 if spoken > 0.0 else 1.7 + Tr.t(l[1]).length() * 0.048
 		while t > 0.0 and not _talk_skip:
 			await get_tree().physics_frame
 			t -= get_physics_process_delta_time()
 		if c:
 			c.figure.stop_actions()
+	Sfx.hush()
 	hud.line("", "")
 	talking = false
 
@@ -614,7 +626,7 @@ func _free() -> void:
 func _take(s: Dictionary) -> void:
 	_supplies.erase(s)
 	taken.append(s.id)
-	Sfx.ui("take")
+	Sfx.ui("paper" if s.has("letter") else "take")
 	hero.figure.play_upper("interact", 1.6)
 	if s.has("letter"):
 		stats.letters.append(s.letter)
@@ -670,6 +682,8 @@ func footstep(p: Person, loud: float) -> void:
 	if d < 24.0:
 		var wood: bool = absf(p.global_position.x - 8.0) < 1.8 and absf(p.global_position.z - 47.6) < 4.8
 		Sfx.at("step_wood" if wood else "step", p.global_position, -24.0 + minf(loud * 2.2, 12.0))
+		if data.hidden_at(p.global_position):
+			Sfx.at("bush", p.global_position, -15.0 if p.low else -9.0)
 		if loud > 3.5 and not wood:
 			fx.puff("step", p.global_position + Vector3(0, 0.05, 0))
 	if p == hero and loud > 1.8:
@@ -798,9 +812,12 @@ func on_spotted(s: Soldier) -> void:
 
 func _on_died(p: Person) -> void:
 	fx.stain(p.global_position + p.forward() * -0.2)
+	Sfx.at("death", p.global_position, -4.0)
+	get_tree().create_timer(0.55, false).timeout.connect(func() -> void: Sfx.at("fall", p.global_position, -5.0))
 	if p == hero:
 		over = true
 		Sfx.tension(0.0)
+		Sfx.fear(0.0)
 		await _wait(2.2)
 		stats["shots"] = hero.shots + int(stats.get("shots", 0))
 		finished.emit(false, stats)

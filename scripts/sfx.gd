@@ -1,8 +1,9 @@
 extends Node
 ## Sounds in the world and on the screen. Sfx.at("rifle", where, louder_by)
 
-const SETS := {"rifle": 3, "smg": 3, "far": 2, "step": 4, "step_wood": 2, "dirt": 2, "stone": 2, "flesh": 2}
-const VOICES := 20
+const SETS := {"rifle": 3, "smg": 3, "far": 2, "bolt": 2, "step": 6, "step_wood": 5, "bush": 4, "dirt": 3, "stone": 3, "whiz": 3, "flesh": 2, "cloth": 2, "fall": 2, "blast": 2,
+	"shout": 4, "huh": 3, "pain": 3, "death": 4}
+const VOICES := 24
 
 var on := true
 var _streams := {}
@@ -13,10 +14,17 @@ var _calm: AudioStreamPlayer
 var _hot: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _tension := 0.0
+var _voice: AudioStreamPlayer
+var _heart: AudioStreamPlayer
+var _fear := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Many shots at once must not crackle on a small speaker.
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.8
+	AudioServer.add_bus_effect(0, lim)
 	for i in VOICES:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 16.0
@@ -29,7 +37,11 @@ func _ready() -> void:
 	_ui = AudioStreamPlayer.new()
 	_ui.max_polyphony = 4
 	add_child(_ui)
-	_wind = _loop("wind", -14.0)
+	_voice = AudioStreamPlayer.new()
+	_voice.volume_db = -2.5
+	add_child(_voice)
+	_heart = _loop("heart", -80.0)
+	_wind = _loop("wind", -13.0)
 	_calm = _loop("music_calm", -80.0)
 	_hot = _loop("music_fight", -80.0)
 	var c := ConfigFile.new()
@@ -89,6 +101,40 @@ func ui(n: String) -> void:
 	_ui.play()
 
 
+## A sound that stays in one place and never ends: a fire, a generator.
+func place(n: String, parent: Node3D, where: Vector3, db: float, reach: float) -> AudioStreamPlayer3D:
+	var st: AudioStreamOggVorbis = load("res://audio/%s.ogg" % n)
+	st.loop = true
+	var p := AudioStreamPlayer3D.new()
+	p.stream = st
+	p.volume_db = db
+	p.unit_size = reach * 0.35
+	p.max_distance = reach
+	parent.add_child(p)
+	p.global_position = where
+	p.play(randf() * 3.0)
+	return p
+
+
+## Speaks a story line. Returns how long it lasts, 0 when there is no recording.
+func say(key: String) -> float:
+	var f := "res://audio/voice/%s.ogg" % key
+	if not ResourceLoader.exists(f):
+		return 0.0
+	_voice.stream = load(f)
+	_voice.play()
+	return _voice.stream.get_length()
+
+
+func hush() -> void:
+	_voice.stop()
+
+
+## How close the hero is to falling, 0 to 1: his own heart is all he hears.
+func fear(k: float) -> void:
+	_fear = k
+
+
 ## 0 is a quiet valley, 1 a fight.
 func tension(k: float) -> void:
 	_tension = k
@@ -96,5 +142,7 @@ func tension(k: float) -> void:
 
 func _process(delta: float) -> void:
 	var s := 1.0 - exp(-1.6 * delta)
-	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension), s * 0.6)
+	var under := -9.0 if _voice.playing else 0.0
+	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension) + under, s * 0.6)
+	_heart.volume_db = lerpf(_heart.volume_db, linear_to_db(maxf(_fear * 0.7, 0.0001)), s)
 	_hot.volume_db = lerpf(_hot.volume_db, linear_to_db(maxf(_tension * 0.36, 0.0001)), s)

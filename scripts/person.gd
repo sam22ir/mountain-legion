@@ -216,7 +216,7 @@ func reload() -> void:
 	_bolt_t = -1.0
 	figure.hold.bolt = -1.0
 	reloading = GUNS[gun].reload
-	Sfx.at("reload", global_position, -4.0)
+	Sfx.at("reload" if gun == "rifle" else "reload_smg", global_position, -4.0)
 
 
 func spread_now() -> float:
@@ -263,6 +263,7 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	if hp <= 0.0:
 		_fall(from, by)
 	else:
+		Sfx.at("pain", global_position, -4.0)
 		figure.play_upper(["hit_chest", "hit_l", "hit_r", "hit_stomach"].pick_random(), 1.4)
 
 

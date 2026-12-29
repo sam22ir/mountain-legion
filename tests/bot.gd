@@ -98,7 +98,7 @@ func _physics_process(delta: float) -> void:
 	h.trigger = false
 	h.sprint = false
 	if g.talking:
-		if fmod(t, 0.5) < delta:
+		if fmod(t, 0.5) < delta and not opts.has("listen"):
 			g.skip_line()
 		return
 	if opts.has("log") and g.action.has("who"):

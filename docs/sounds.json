@@ -1,0 +1,358 @@
+{
+ "bandage_0": {
+  "id": "diLuzD5QBBoUWON4B17z",
+  "prompt": "Tearing and winding a cloth bandage around an arm, fabric rip then two wraps, close, dry"
+ },
+ "blast_0": {
+  "id": "Q9QV8pR1bZ4X1BFNtVlu",
+  "prompt": "Large explosion of dynamite outdoors in a mountain valley, huge deep boom, debris and dirt raining down, long rolling echo"
+ },
+ "blast_1": {
+  "id": "baXuuesc60aO2putqExO",
+  "prompt": "Large explosion of dynamite outdoors in a mountain valley, huge deep boom, debris and dirt raining down, long rolling echo"
+ },
+ "bolt_0": {
+  "id": "uJMRe7SzI56GimcejhvH",
+  "prompt": "Bolt-action rifle bolt worked quickly by hand: lift, pull back, push forward, lock down, crisp metal clacks, close, dry, no shot"
+ },
+ "bolt_1": {
+  "id": "PsAfokDloVzFTHUZXKGr",
+  "prompt": "Bolt-action rifle bolt worked quickly by hand: lift, pull back, push forward, lock down, crisp metal clacks, close, dry, no shot"
+ },
+ "bush_all_0": {
+  "id": "ewFbRDnn2f4s3frxW7Bk",
+  "prompt": "Someone brushing through dry bushes and tall dry grass, four separate soft rustles with silence between them, close"
+ },
+ "cloth_0": {
+  "id": "Z1r49QjWLnfHp4CExKE3",
+  "prompt": "Heavy wool coat and leather belt gear moving as a man crouches down, short soft rustle, close, dry"
+ },
+ "cloth_1": {
+  "id": "hB1avAHegjiXPBX72Ecr",
+  "prompt": "Heavy wool coat and leather belt gear moving as a man crouches down, short soft rustle, close, dry"
+ },
+ "death_0": {
+  "id": "WefJUVBxYy9jSNcLuWdu",
+  "prompt": "Man struck down, one short groan of breath leaving him as he falls, no words, not theatrical"
+ },
+ "death_1": {
+  "id": "vUCXTq1kR1CWPaSpHnEr",
+  "prompt": "Man struck down, one short groan of breath leaving him as he falls, no words, not theatrical"
+ },
+ "death_2": {
+  "id": "FIlbdU6I9i0S7V3AW5Pb",
+  "prompt": "Man struck down, one short groan of breath leaving him as he falls, no words, not theatrical"
+ },
+ "death_3": {
+  "id": "sPoJ3VCb4nMeKogLjR4u",
+  "prompt": "Man struck down, one short groan of breath leaving him as he falls, no words, not theatrical"
+ },
+ "dirt_0": {
+  "id": "RwbJ6GgWuwxk3BLfwg7k",
+  "prompt": "Bullet hitting dry dirt, short thud with a spray of falling earth, no gunshot"
+ },
+ "dirt_1": {
+  "id": "ruf1uOPPgujqOTKKdLMZ",
+  "prompt": "Bullet hitting dry dirt, short thud with a spray of falling earth, no gunshot"
+ },
+ "dirt_2": {
+  "id": "PBCqGb9y1stewHUBTW1a",
+  "prompt": "Bullet hitting dry dirt, short thud with a spray of falling earth, no gunshot"
+ },
+ "dry_0": {
+  "id": "h7reYHG2V9QsfJkFTFU5",
+  "prompt": "Empty gun dry fire, one small metallic click, close, dry"
+ },
+ "engine_0": {
+  "id": "zbZgLJWbWDIw0Hs55rpf",
+  "prompt": "Old diesel army generator running steadily outdoors, low rhythmic chugging hum, medium distance"
+ },
+ "fall_0": {
+  "id": "5Ozr7MiHhbvqnvLrH26V",
+  "prompt": "Body with gear collapsing onto dry earth, heavy soft thud, equipment rattle, no voice"
+ },
+ "fall_1": {
+  "id": "Bf2AiXz6Iiivk9Ncz2AZ",
+  "prompt": "Body with gear collapsing onto dry earth, heavy soft thud, equipment rattle, no voice"
+ },
+ "far_0": {
+  "id": "Kt4RzVMYZsgZ9tMdagRG",
+  "prompt": "Single distant rifle shot far away across a mountain valley, muffled low thump with a long soft rolling echo"
+ },
+ "far_1": {
+  "id": "jUUyqYlSo41lIaO8k5Kp",
+  "prompt": "Single distant rifle shot far away across a mountain valley, muffled low thump with a long soft rolling echo"
+ },
+ "fire_0": {
+  "id": "BoNU9s8RCRjPnxMQ5SjI",
+  "prompt": "Small campfire burning close by, dry wood crackling and popping, soft flames, steady"
+ },
+ "flesh_0": {
+  "id": "zb3WnyyAqHTpFH882oB8",
+  "prompt": "Bullet hitting a man in a thick coat, dull heavy thud, no voice, no gunshot"
+ },
+ "flesh_1": {
+  "id": "44d5dkdFktM5mt6T5UlG",
+  "prompt": "Bullet hitting a man in a thick coat, dull heavy thud, no voice, no gunshot"
+ },
+ "heart_0": {
+  "id": "ZHV4fPSNsOJOcF0HVavd",
+  "prompt": "Slow tense heartbeat, deep and close, steady, no music"
+ },
+ "huh_0": {
+  "id": "ObAMwre93EhZcgvKYnB5",
+  "prompt": "Man making a short puzzled \"hm?\" sound as if he heard something, low voice, close, one sound"
+ },
+ "huh_1": {
+  "id": "Tiq2ixxqjjCz3yVaEoMK",
+  "prompt": "Man making a short puzzled \"hm?\" sound as if he heard something, low voice, close, one sound"
+ },
+ "huh_2": {
+  "id": "U7VXcYcWlraYwut6EPZq",
+  "prompt": "Man making a short puzzled \"hm?\" sound as if he heard something, low voice, close, one sound"
+ },
+ "knife_0": {
+  "id": "R4VFUiThNKj6sbaN1SlI",
+  "prompt": "Quick quiet knife strike from behind, cloth scuffle, blade whoosh and a dull thud, no voice"
+ },
+ "lock_0": {
+  "id": "ZVNOZqBKEdGdPsnFpJpW",
+  "prompt": "Iron padlock smashed open with a rifle butt, then a heavy rusty barred cell door creaking open"
+ },
+ "mast_0": {
+  "id": "fB0u5DnMWfCF8qSOwEzW",
+  "prompt": "Tall steel radio mast tearing loose and crashing to the ground, groaning metal, snapping cables, heavy metallic impact"
+ },
+ "pain_0": {
+  "id": "apcZEUNujZ3DNwM5wsqX",
+  "prompt": "Young man grunting once in pain through clenched teeth, short, close, no words"
+ },
+ "pain_1": {
+  "id": "8SPtOm98Bo6U9tvnmbDx",
+  "prompt": "Young man grunting once in pain through clenched teeth, short, close, no words"
+ },
+ "pain_2": {
+  "id": "NgNesYU92YnMh3xyXMKl",
+  "prompt": "Young man grunting once in pain through clenched teeth, short, close, no words"
+ },
+ "paper_0": {
+  "id": "nYkde9EyQvXgUdRwfK0k",
+  "prompt": "Unfolding an old paper letter, soft dry paper rustle, close"
+ },
+ "radio_0": {
+  "id": "VgFX9zc5jHj0KAF7KDd7",
+  "prompt": "Old 1950s military field radio, morse code beeps through crackling static and faint shortwave whine, steady"
+ },
+ "reload_0": {
+  "id": "sd3JPpJqEwe12673Y7mQ",
+  "prompt": "Loading an old bolt-action rifle by hand: bolt opened, brass cartridges pushed one by one into the magazine with clicks, then the bolt closed firmly, close, dry"
+ },
+ "reload_1": {
+  "id": "kKq6XPK3IVsf30RsD2R0",
+  "prompt": "Loading an old bolt-action rifle by hand: bolt opened, brass cartridges pushed one by one into the magazine with clicks, then the bolt closed firmly, close, dry"
+ },
+ "reload_smg_0": {
+  "id": "0AXfGZC1CpjLawbDYudk",
+  "prompt": "Submachine gun reload: metal magazine pulled out, new magazine slid in and slapped home, bolt racked, close, dry, no shot"
+ },
+ "rifle_0": {
+  "id": "pbimE6TjIdorN0GBmQl1",
+  "prompt": "Single shot from an old bolt-action military rifle, outdoors in a mountain valley, sharp loud crack, heavy low body, natural echo rolling off the hills, realistic"
+ },
+ "rifle_1": {
+  "id": "3W5jA5dMafaPQyp85ipB",
+  "prompt": "Single shot from an old bolt-action military rifle, outdoors in a mountain valley, sharp loud crack, heavy low body, natural echo rolling off the hills, realistic"
+ },
+ "rifle_2": {
+  "id": "uTanPCA4r7bi6qOV2VNN",
+  "prompt": "Single shot from an old bolt-action military rifle, outdoors in a mountain valley, sharp loud crack, heavy low body, natural echo rolling off the hills, realistic"
+ },
+ "roll_0": {
+  "id": "Ayo0FUvEf6j5w8MIoiF8",
+  "prompt": "Man in heavy coat rolling fast over dry ground, cloth, gear and gravel scrape, short"
+ },
+ "shout_0": {
+  "id": "WPElEY8JqsLk4WEY1Fss",
+  "prompt": "Male soldier shouting a short wordless alarm yell across a field, outdoors, urgent, one shout, no words"
+ },
+ "shout_1": {
+  "id": "jkrbxQilOxnBhzhFlViv",
+  "prompt": "Male soldier shouting a short wordless alarm yell across a field, outdoors, urgent, one shout, no words"
+ },
+ "shout_2": {
+  "id": "j8GTlM5kIf6oHGbVmKP6",
+  "prompt": "Male soldier shouting a short wordless alarm yell across a field, outdoors, urgent, one shout, no words"
+ },
+ "shout_3": {
+  "id": "rzHnqeEdEA0QgVtnA4Xb",
+  "prompt": "Male soldier shouting a short wordless alarm yell across a field, outdoors, urgent, one shout, no words"
+ },
+ "smg_0": {
+  "id": "Lm3cIVc3Cpaw8wxi8wzW",
+  "prompt": "One single shot from a 1950s submachine gun, outdoors, short dry punchy crack with a little mechanical clack, very short tail, only one shot"
+ },
+ "smg_1": {
+  "id": "gC9Uts075NndZFjQDQEr",
+  "prompt": "One single shot from a 1950s submachine gun, outdoors, short dry punchy crack with a little mechanical clack, very short tail, only one shot"
+ },
+ "smg_2": {
+  "id": "k0eCOLXhdB19JagY2gJ1",
+  "prompt": "One single shot from a 1950s submachine gun, outdoors, short dry punchy crack with a little mechanical clack, very short tail, only one shot"
+ },
+ "spotted_0": {
+  "id": "4LXfDzh8IHF7PqiMwkTc",
+  "prompt": "Low dark cinematic hit for being spotted by the enemy, one deep drum thud with a tense metallic swell, short"
+ },
+ "step_all_0": {
+  "id": "22ZOcg0T7wU77NV2A7pW",
+  "prompt": "Leather boots walking on dry earth and fine gravel, eight clearly separate slow footsteps with silence between them, close, no other sound"
+ },
+ "step_wood_all_0": {
+  "id": "qbuGh0NWqgKGckFg6cPo",
+  "prompt": "Leather boots walking on the hollow wooden planks of an old bridge, six clearly separate slow footsteps with silence between them, close"
+ },
+ "stone_0": {
+  "id": "tyFIQLhfC5EQKWgXgtPn",
+  "prompt": "Bullet ricochet off stone, sharp crack of chipped rock and a short whining ring flying away, no gunshot"
+ },
+ "stone_1": {
+  "id": "EKRFRzmL1on9adW8xoFh",
+  "prompt": "Bullet ricochet off stone, sharp crack of chipped rock and a short whining ring flying away, no gunshot"
+ },
+ "stone_2": {
+  "id": "6NqAVfeAHukAovY6pxgp",
+  "prompt": "Bullet ricochet off stone, sharp crack of chipped rock and a short whining ring flying away, no gunshot"
+ },
+ "t_a_1": {
+  "id": "WMOUWmruuJF80kblZLYD",
+  "prompt": "مليح. ادي واش كانو رافدين. اللي حرقو دارك، هوما اللي يخلصو قرطاسك ضرك.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_a_2": {
+  "id": "9I0gl2R3OCtfr2f6EJQ2",
+  "prompt": "المركز يعيط للنجدة بالراديو. هاك هاد البارود. سكت الراديو اللول، ومن بعد جيب خوك.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_a_3": {
+  "id": "mhIFhBo0fIYK0ZNVWa0g",
+  "prompt": "ما تجيوش معايا؟",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_a_4": {
+  "id": "iGgYXBe2zwldNgblYtBc",
+  "prompt": "ثلاثة رجال، معركة. راجل واحد، ظل. حنا نحرسولك الغابة.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_c_1": {
+  "id": "ambA8XvaTG1YqmYAp15q",
+  "prompt": "اليوم الصباح، كنت ترعى المعيز.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_c_2": {
+  "id": "Mzlq3OxINj9kwPjvZHTP",
+  "prompt": "وغدوة؟",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_c_3": {
+  "id": "3RSoauPrFuX558nSQ5Zt",
+  "prompt": "غدوة، نتا هو الجبل.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_i_1": {
+  "id": "A0RObYmbBo21eUuCJm2L",
+  "prompt": "[angry] داو خويا.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_l_1": {
+  "id": "VoiFhgGtPeh9Eq3HDdNX",
+  "prompt": "نتا ولد الراعي. إيدير.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_l_2": {
+  "id": "vEhxZuDM6d01IxDmiKRy",
+  "prompt": "راه في المركز، من ورا الطريق. مازال حي، إذا راهم يحسبوه يعرف حاجة.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_l_3": {
+  "id": "TgyrP7Fy46J1Cam8A0ki",
+  "prompt": "هاد المكحلة كانت تاعي، في حرب ناس وحدخرين. خمس قرطاسات. ما تضيع حتى وحدة.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_l_4": {
+  "id": "gZ852BrT8QbpHwKZM4JK",
+  "prompt": "زوج عساسين عند القنطرة. بلا حس. نستناك فوق الكدية.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_open_1": {
+  "id": "aEe5HqZa0dmdmPkGKCVc",
+  "prompt": "[sad] جاو مع الفجر. وكي وصل نص النهار، تالة ولات دخان.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_open_2": {
+  "id": "lsM33453FqqJsMyGQAc2",
+  "prompt": "[sad] كنت فوق الجبل مع المعيز. شفت كلش.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_r_1": {
+  "id": "gyEM3xBtQ22zGIsIoY80",
+  "prompt": "إيه... الصغير قطع القنطرة.",
+  "voice": "Oussama - Youthful"
+ },
+ "t_r_2": {
+  "id": "qxxTnkV1IuPWwYB53WKH",
+  "prompt": "دورية جاية من الشرق، مع الطريق. خمسة عساكر وسرجان.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_r_3": {
+  "id": "3LHUJ3NioZnQN9i0mb2K",
+  "prompt": "[whispering] نضربو كي تضرب نتا. ماشي قبل. خليهم يقربو.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_y_1": {
+  "id": "nbRMQBldrjiZWcppSHrs",
+  "prompt": "[surprised, weak] إيدير؟ قالولي كامل ماتو.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "t_y_2": {
+  "id": "Qe0HS7XmDUghC830ucBE",
+  "prompt": "ماشي كامل. تقدر تجري؟",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_y_3": {
+  "id": "0ot6wxlL2rAcKpaCs13y",
+  "prompt": "موراك. ديما.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "take_0": {
+  "id": "wHUCDM2LwZfcl6RPLIDA",
+  "prompt": "Picking up a handful of brass rifle cartridges and dropping them into a leather pouch, short, close"
+ },
+ "tap_0": {
+  "id": "YIqJQNBopLwFhw9PrsaJ",
+  "prompt": "Soft menu button tap, small wooden knock, close, dry, very short"
+ },
+ "throw_0": {
+  "id": "mwjMsjTuAn0yQzYGuLhh",
+  "prompt": "Stick grenade cap pulled, then a strong throw with a cloth whoosh, short, close"
+ },
+ "tick_0": {
+  "id": "hvdgSpsiwpMyYwzWGWYQ",
+  "prompt": "One loud tick of an old mechanical alarm clock timer, close, dry, single tick-tock"
+ },
+ "whiz_0": {
+  "id": "TeEOt0a1hS1G7By6T9Gc",
+  "prompt": "Bullet flying past very close to the ear, fast supersonic snap and whizz, no gunshot"
+ },
+ "whiz_1": {
+  "id": "w1ZuKdRR0yB7XVgHjNwd",
+  "prompt": "Bullet flying past very close to the ear, fast supersonic snap and whizz, no gunshot"
+ },
+ "whiz_2": {
+  "id": "OZUc3H3tfQPiPRsId957",
+  "prompt": "Bullet flying past very close to the ear, fast supersonic snap and whizz, no gunshot"
+ },
+ "wind_0": {
+  "id": "cweCzoLZxtsI1hjiNGUo",
+  "prompt": "Dry mountain valley in late afternoon, soft steady wind through pine trees, distant cicadas, a far bird now and then, calm natural ambience"
+ }
+}
