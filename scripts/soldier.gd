@@ -1,0 +1,392 @@
+class_name Soldier
+extends Person
+## A colonial soldier: keeps his post, sees, hears, looks for you, takes cover and shoots.
+
+enum Mood { POST, WONDER, FIGHT, SEARCH }
+
+var mood := Mood.POST
+## Places he walks between. One place: he stands there.
+var beat: Array[Vector3] = []
+var beat_wait := 3.0
+var beat_look := 0.0
+var pace := 1.35
+## A longer stop at one of the points: index and seconds.
+var halt := Vector2(-1, 0)
+## Stays where he is even in a fight (the man in the tower).
+var fixed := false
+var pose := ""
+var squad := ""
+var notice := 0.0
+var foe: Person = null
+var last_seen := Vector3.INF
+var lost := 0.0
+var _beat_i := 0
+var _wait := 0.0
+var _think := 0.0
+var _saw := false
+var _react := 0.0
+var _cover := Vector3.INF
+var _cover_t := 0.0
+var _peek := 0.0
+var _burst := 0
+var _duck := 0.0
+var _look_off := 0.0
+var _search_i := 0
+var _shouted := false
+var _held := false
+var _sway := randf() * TAU
+
+
+func _ready() -> void:
+	add_to_group("shootable")
+	side = Side.ARMY
+	_think = randf() * 0.12
+
+
+func post(points: Array[Vector3], look: float, wait := 3.0) -> void:
+	beat = points
+	beat_look = look
+	beat_wait = wait
+
+
+func settle(clip: String) -> void:
+	pose = clip
+	figure.stay(clip)
+	figure.hold.influence = 0.0
+
+
+func _rouse() -> void:
+	if pose != "":
+		pose = ""
+		figure.stay("")
+		figure.hold.influence = 1.0
+		busy = maxf(busy, 0.5)
+
+
+func grabbed() -> void:
+	_held = true
+	want = Vector3.ZERO
+	busy = 2.0
+
+
+func near_miss(by: Person) -> void:
+	_duck = maxf(_duck, randf_range(0.7, 1.5))
+	if mood != Mood.FIGHT:
+		alert(by.global_position, by)
+
+
+func hear(at: Vector3, loud: bool, by: Person) -> void:
+	if mood == Mood.FIGHT:
+		if foe == null or lost > 2.0:
+			last_seen = at
+		return
+	if loud:
+		last_seen = at
+		_change(Mood.SEARCH)
+		_react = randf_range(0.3, 0.9)
+	else:
+		notice = maxf(notice, 0.45)
+		last_seen = at
+		_change(Mood.WONDER)
+
+
+func alert(at: Vector3, by: Person) -> void:
+	last_seen = at
+	foe = by if by and by.alive and by.side != side else foe
+	if mood != Mood.FIGHT:
+		_react = randf_range(0.45, 0.95)
+		_change(Mood.FIGHT)
+
+
+func _change(m: Mood) -> void:
+	if m == mood:
+		return
+	if m == Mood.FIGHT:
+		_shouted = false
+		game.on_spotted(self)
+		Sfx.at("shout", global_position, -3.0)
+	elif m == Mood.WONDER:
+		Sfx.at("huh", global_position, -8.0)
+	mood = m
+	lost = 0.0
+	_wait = 0.0
+	_search_i = 0
+	_cover = Vector3.INF
+	_rouse()
+
+
+## How plainly he can make someone out, 0 to about 4 a second.
+func _sight(p: Person) -> float:
+	var to := p.global_position - global_position
+	var d := Vector2(to.x, to.z).length()
+	var reach := 27.0 + (10.0 if fixed else 0.0) + (8.0 if mood == Mood.FIGHT else 0.0)
+	if p.low:
+		reach *= 0.58
+	if p.low and game.data.hidden_at(p.global_position):
+		reach = 2.6 if mood != Mood.FIGHT or lost > 0.6 else 9.0
+	if d > reach:
+		return 0.0
+	var angle := absf(wrapf(yaw_of(to) - (aim_yaw if aiming else _yaw) - _look_off, -PI, PI))
+	var cone := 1.05 if mood == Mood.POST else 1.35
+	if angle > cone and d > 1.6:
+		return 0.0
+	if not game.seen(eye(), p):
+		return 0.0
+	var k := lerpf(4.2, 0.55, sqrt(d / reach))
+	if angle > 0.6:
+		k *= 0.55
+	if p.speed_flat() > 3.0:
+		k *= 1.35
+	return k
+
+
+func think(delta: float) -> void:
+	_think -= delta
+	if _held:
+		want = Vector3.ZERO
+		return
+	if _think <= 0.0:
+		_look(0.12)
+		_think = 0.12
+	_react = maxf(_react - delta, 0.0)
+	_duck = maxf(_duck - delta, 0.0)
+	match mood:
+		Mood.POST:
+			_do_post(delta)
+		Mood.WONDER:
+			_do_wonder(delta)
+		Mood.FIGHT:
+			_do_fight(delta)
+		Mood.SEARCH:
+			_do_search(delta)
+
+
+func _look(dt: float) -> void:
+	_saw = false
+	var best := 0.0
+	var who_seen: Person = null
+	for p in game.people:
+		if p.side == side or not p.alive or not p.is_in_group("shootable"):
+			continue
+		if p is Comrade and not (p as Comrade).fighting:
+			continue
+		var k := _sight(p)
+		if k > best:
+			best = k
+			who_seen = p
+	if who_seen:
+		notice = minf(notice + best * dt, 1.0)
+		if mood == Mood.FIGHT or notice >= 1.0:
+			_saw = true
+			foe = who_seen
+			last_seen = who_seen.global_position
+			lost = 0.0
+			if mood != Mood.FIGHT:
+				alert(last_seen, who_seen)
+		elif notice > 0.4 and mood == Mood.POST:
+			last_seen = who_seen.global_position
+			_change(Mood.WONDER)
+	else:
+		notice = maxf(notice - dt * (0.22 if mood == Mood.POST else 0.10), 0.0)
+	# A dead friend in plain sight.
+	if mood == Mood.POST:
+		for b in game.bodies:
+			if not b.has("found") and b.at.distance_to(global_position) < 15.0:
+				var a := absf(wrapf(yaw_of(b.at - global_position) - _yaw - _look_off, -PI, PI))
+				if a < 1.0 and game.ray(eye(), b.at + Vector3(0, 0.4, 0), 1).is_empty():
+					b["found"] = true
+					last_seen = b.at
+					_change(Mood.SEARCH)
+					game.noise(global_position, 16.0, self, false)
+					break
+
+
+func _do_post(delta: float) -> void:
+	low = false
+	aiming = false
+	if pose != "":
+		want = Vector3.ZERO
+		return
+	if beat.is_empty():
+		want = Vector3.ZERO
+		return
+	if fixed:
+		_scan(delta)
+		return
+	if beat.size() == 1:
+		if walk_to(beat[0], 1.35, delta, 0.5):
+			_scan(delta)
+		return
+	if _wait > 0.0:
+		_wait -= delta
+		want = Vector3.ZERO
+		_look_off = sin(_wait * 1.3) * 0.7
+		return
+	_look_off = 0.0
+	if walk_to(beat[_beat_i], pace, delta, 0.6):
+		_wait = halt.y if int(halt.x) == _beat_i else beat_wait
+		_beat_i = (_beat_i + 1) % beat.size()
+
+
+func _scan(delta: float) -> void:
+	want = Vector3.ZERO
+	_sway += delta * 0.45
+	var y := beat_look + sin(_sway) * 0.65
+	_yaw = lerp_angle(_yaw, y, 1.0 - exp(-2.5 * delta))
+
+
+func _do_wonder(delta: float) -> void:
+	aiming = false
+	low = false
+	_wait += delta
+	var to := last_seen - global_position
+	if _wait < 1.3 or fixed:
+		want = Vector3.ZERO
+		_yaw = lerp_angle(_yaw, yaw_of(to), 1.0 - exp(-5.0 * delta))
+		if fixed and _wait > 5.0:
+			_change(Mood.POST)
+		return
+	if walk_to(last_seen, 1.6, delta, 1.8) or _wait > 14.0:
+		want = Vector3.ZERO
+		_look_off = sin(_wait * 1.6) * 0.8
+		lost += delta
+		if lost > 4.0:
+			_look_off = 0.0
+			notice = 0.0
+			_change(Mood.POST)
+
+
+func _do_search(delta: float) -> void:
+	low = false
+	_wait += delta
+	aiming = true
+	face_move = true
+	var to := last_seen - global_position
+	if _react > 0.0 or fixed:
+		want = Vector3.ZERO
+		aim_yaw = lerp_angle(aim_yaw, yaw_of(to), 1.0 - exp(-5.0 * delta))
+		aim_pitch = 0.0
+		if fixed and _wait > 12.0:
+			_change(Mood.POST)
+		return
+	var goal := last_seen
+	if _search_i > 0:
+		goal = last_seen + Vector3(cos(_search_i * 2.4 + _sway), 0, sin(_search_i * 2.4 + _sway)) * (4.0 + _search_i * 2.0)
+		if not game.data.is_free(goal):
+			goal = last_seen
+	var there := walk_to(goal, 2.1, delta, 1.6)
+	if want.length() > 0.3:
+		aim_yaw = lerp_angle(aim_yaw, yaw_of(want) + sin(_wait * 1.4) * 0.6, 1.0 - exp(-4.0 * delta))
+	aim_pitch = 0.0
+	if there:
+		lost += delta
+		aim_yaw += sin(_wait * 1.2) * delta * 1.4
+		if lost > 2.2:
+			lost = 0.0
+			_search_i += 1
+	if _search_i > 4 or _wait > 32.0:
+		notice = 0.0
+		_change(Mood.POST)
+
+
+func _do_fight(delta: float) -> void:
+	if foe and not foe.alive:
+		foe = null
+		for p in game.people:
+			if p.side != side and p.alive and p.is_in_group("shootable") and p.global_position.distance_to(global_position) < 30.0 and (p is Hero or (p as Comrade).fighting):
+				foe = p
+		if foe == null:
+			_change(Mood.SEARCH)
+			return
+	if not _saw:
+		lost += delta
+	if not _shouted and _react <= 0.0:
+		_shouted = true
+		game.pass_word(self, last_seen, foe)
+	if lost > 9.0 and not fixed:
+		_change(Mood.SEARCH)
+		return
+	var to := last_seen + Vector3(0, 1.1, 0) - eye()
+	aiming = true
+	aim_yaw = lerp_angle(aim_yaw, yaw_of(to), 1.0 - exp(-7.0 * delta))
+	aim_pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6)
+	var d := Vector2(to.x, to.z).length()
+	if in_mag <= 0 and reloading <= 0.0:
+		spare = maxi(spare, 30)
+		reload()
+	if _react > 0.0:
+		want = Vector3.ZERO
+		return
+	if fixed:
+		low = _duck > 0.0 or reloading > 0.0
+		if not low:
+			_fire(d, delta)
+		return
+	_cover_t -= delta
+	if _cover_t <= 0.0:
+		_cover = game.find_cover(self, last_seen)
+		_cover_t = randf_range(4.0, 8.0)
+	var at_cover := false
+	if _cover != Vector3.INF:
+		at_cover = Vector2(_cover.x - global_position.x, _cover.z - global_position.z).length() < 0.7
+	if lost > 3.0 and _duck <= 0.0:
+		# He has gone quiet: go and look, from the side.
+		low = false
+		var flank := last_seen + Vector3(to.z, 0, -to.x).normalized() * (4.0 if int(_sway * 10.0) % 2 else -4.0) * clampf(d / 14.0, 0.0, 1.0)
+		walk_to(flank if game.data.is_free(flank) else last_seen, 2.6, delta, 1.5)
+		return
+	if _cover != Vector3.INF and not at_cover:
+		low = false
+		aiming = d < 12.0
+		walk_to(_cover, 4.2 if not aiming else 3.0, delta, 0.6)
+		if aiming:
+			_fire(d, delta)
+		return
+	want = Vector3.ZERO
+	if at_cover:
+		_peek -= delta
+		if _peek <= 0.0:
+			_peek = randf_range(1.6, 2.8) if low else randf_range(0.8, 1.8)
+			low = not low
+		if _duck > 0.0 or reloading > 0.0:
+			low = true
+		if not low:
+			_fire(d, delta)
+	else:
+		low = d > 9.0
+		if d < 4.0 and _saw:
+			want = -Vector3(to.x, 0, to.z).normalized() * 1.6
+		_fire(d, delta)
+
+
+func _fire(d: float, _delta: float) -> void:
+	if not _saw or foe == null or cool > 0.0 or reloading > 0.0 or busy > 0.0:
+		return
+	if absf(wrapf(aim_yaw - yaw_of(foe.global_position - global_position), -PI, PI)) > 0.12 or figure.hold._aim < 0.85:
+		return
+	if game.friend_in_way(self, foe):
+		return
+	# Never as good a shot as he thinks, worse at a runner, worse far off.
+	var miss := 1.6 + d * 0.10 + foe.speed_flat() * 0.75 + (1.6 if foe.low else 0.0)
+	focus = 0.75
+	if shoot_at(foe.chest() + Vector3(0, 0.05, 0), miss):
+		if gun == "smg":
+			_burst += 1
+			if _burst >= 5:
+				_burst = 0
+				cool = randf_range(0.8, 1.5)
+		else:
+			cool += randf_range(0.25, 1.0)
+
+
+func take_hit(damage: float, from: Vector3, by: Person) -> void:
+	super(damage, from, by)
+	if alive:
+		alert(from, by)
+		_duck = 1.0
+
+
+func look_yaw_now(y: float) -> void:
+	_yaw = y
+	beat_look = y
+	figure.rotation.y = y

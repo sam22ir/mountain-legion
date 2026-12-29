@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_onn06"]
+[ext_resource type="Texture2D" path="res://art/surfaces/stone_wall.jpg" id="2_ix4jm"]
+[ext_resource type="Texture2D" path="res://art/surfaces/stone_wall_n.jpg" id="3_00s8m"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_onn06")
+shader_parameter/albedo_tex = ExtResource("2_ix4jm")
+shader_parameter/normal_tex = ExtResource("3_00s8m")
+shader_parameter/tint = Color(0.8, 0.74, 0.66, 1)
+shader_parameter/tile = 0.42
+shader_parameter/roughness = 0.95
+shader_parameter/metallic = null
+shader_parameter/bump = 1.6
+shader_parameter/dust = 0.3
+shader_parameter/fades = null

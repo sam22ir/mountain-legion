@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_qw0hm"]
+[ext_resource type="Texture2D" path="res://art/surfaces/planks.jpg" id="2_c1wuh"]
+[ext_resource type="Texture2D" path="res://art/surfaces/planks_n.jpg" id="3_bvomx"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qw0hm")
+shader_parameter/albedo_tex = ExtResource("2_c1wuh")
+shader_parameter/normal_tex = ExtResource("3_bvomx")
+shader_parameter/tint = Color(0.16, 0.14, 0.13, 1)
+shader_parameter/tile = 0.7
+shader_parameter/roughness = 0.9
+shader_parameter/metallic = null
+shader_parameter/bump = 1.0
+shader_parameter/dust = 0.05
+shader_parameter/fades = null

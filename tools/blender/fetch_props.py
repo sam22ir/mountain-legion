@@ -32,10 +32,10 @@ PROPS = {
     "wicker_basket_01": ("basket", 1200, 256, True),
     "ceramic_vase_03": ("jar", 700, 256, True),
     "wooden_bucket_01": ("bucket", 700, 256, True),
-    "namaqualand_boulder_02": ("boulder_a", 1100, 1024, True),
-    "namaqualand_boulder_03": ("boulder_b", 1000, 1024, True),
-    "namaqualand_boulder_05": ("boulder_c", 1000, 1024, True),
-    "namaqualand_boulder_06": ("boulder_d", 1100, 1024, True),
+    "namaqualand_boulder_02": ("boulder_a", 1100, 512, True),
+    "namaqualand_boulder_03": ("boulder_b", 1000, 512, True),
+    "namaqualand_boulder_05": ("boulder_c", 1000, 512, True),
+    "namaqualand_boulder_06": ("boulder_d", 1100, 512, True),
     "rock_07": ("rock_a", 500, 512, True),
     "rock_09": ("rock_b", 500, 512, True),
     "namaqualand_cliff_01": ("cliff_a", 3000, 1024, True),
@@ -113,6 +113,13 @@ def build(pid, name, budget, side, normal):
         for k in list(nt.nodes):
             if k.type == "TEX_IMAGE" and k.image and max(k.image.size) > side:
                 k.image.scale(side, side)
+            if name == "barrel" and k.type == "TEX_IMAGE" and "diff" in k.image.name.lower():
+                # The scan is bright red; the army's drums are green.
+                import numpy as np
+                px = np.array(k.image.pixels[:]).reshape(-1, 4)
+                lum = px[:, :3].max(axis=1, keepdims=True)
+                px[:, :3] = lum * np.array([[0.34, 0.37, 0.22]])
+                k.image.pixels[:] = px.ravel()
     o.name = name
     o.data.name = name
     path = f"{OUT}/{name}.glb"

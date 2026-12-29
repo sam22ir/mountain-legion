@@ -1,0 +1,247 @@
+class_name Hero
+extends Person
+## Idir. Reads the controls and turns them into a careful or a desperate man.
+
+const WALK := 1.7
+const RUN := 4.3
+const SPRINT := 6.1
+const CROUCH := 1.75
+const AIM_WALK := 2.1
+
+## Filled by the screen, the keyboard, or a test.
+var stick := Vector2.ZERO
+var aim_stick := Vector2.ZERO
+var trigger := false
+var sprint := false
+var mouse_point := Vector3.INF
+
+var guns := {}
+var grenades := 0
+var bandages := 1
+var target: Person = null
+var aim_point := Vector3.ZERO
+var hidden := false
+var shots := 0
+var _calm := 0.0
+var _roll := 0.0
+var _roll_dir := Vector3.ZERO
+var _dry := 0.0
+
+
+func _ready() -> void:
+	add_to_group("shootable")
+	side = Side.REBEL
+	# A rifle round takes two fifths of him: three hits, not one.
+	armour = 0.40
+
+
+func give(kind: String, rounds: int) -> void:
+	if guns.has(kind):
+		add_rounds(kind, rounds)
+		return
+	guns[kind] = {"mag": mini(rounds, GUNS[kind].mag), "spare": maxi(rounds - int(GUNS[kind].mag), 0)}
+	equip(kind)
+
+
+func add_rounds(kind: String, n: int) -> void:
+	if kind == gun:
+		spare += n
+	elif guns.has(kind):
+		guns[kind].spare += n
+
+
+func equip(kind: String) -> void:
+	if gun != "" and guns.has(gun):
+		guns[gun] = {"mag": in_mag, "spare": spare}
+	arm(kind, guns[kind].mag, guns[kind].spare)
+	Sfx.at("cloth", global_position, -8.0)
+
+
+func swap() -> void:
+	if guns.size() < 2 or busy > 0.0:
+		return
+	var names := guns.keys()
+	equip(names[(names.find(gun) + 1) % names.size()])
+
+
+func toggle_low() -> void:
+	low = not low
+	Sfx.at("cloth", global_position, -14.0)
+
+
+func roll() -> void:
+	if busy > 0.0 or stick.length() < 0.2:
+		return
+	reloading = 0.0
+	figure.hold.load = -1.0
+	var pace := 1.75
+	busy = figure.play_full("roll", pace) - 0.12
+	_roll = busy
+	_roll_dir = Vector3(stick.x, 0, stick.y).normalized()
+	_yaw = yaw_of(_roll_dir)
+	low = false
+	Sfx.at("cloth", global_position, -4.0)
+
+
+func bandage() -> void:
+	if bandages <= 0 or busy > 0.0 or hp > max_hp - 5.0:
+		return
+	bandages -= 1
+	busy = 2.4
+	figure.play_upper("bandage", 0.667 / 2.4 * 2.0)
+	Sfx.at("cloth", global_position, -4.0)
+	for i in 6:
+		await get_tree().create_timer(0.38, false).timeout
+		if not alive:
+			return
+		hp = minf(hp + 11.0, max_hp)
+
+
+func throw_grenade() -> void:
+	if grenades <= 0 or busy > 0.0:
+		return
+	grenades -= 1
+	var to := aim_point if aiming else global_position + forward() * 11.0
+	var flat := to - global_position
+	flat.y = 0
+	to = game.data.on_ground(global_position + flat.limit_length(17.0))
+	busy = 0.95
+	_yaw = yaw_of(flat)
+	figure.play_upper("throw", 1.35)
+	await get_tree().create_timer(0.42, false).timeout
+	if alive:
+		game.grenade(self, figure.bone_position("hand_r"), to)
+
+
+func knife(v: Person) -> void:
+	if busy > 0.0:
+		return
+	busy = figure.play_full("stab", 1.5)
+	_yaw = yaw_of(v.global_position - global_position)
+	_roll = 0.0
+	var k: Node3D = load("res://art/props/knife.glb").instantiate()
+	var hand := BoneAttachment3D.new()
+	hand.bone_name = "hand_r"
+	figure.skeleton.add_child(hand)
+	k.position = Vector3(0, 0.09, 0.02)
+	k.rotation = Vector3(PI * 0.5, 0, 0)
+	hand.add_child(k)
+	Sfx.at("cloth", global_position, -6.0)
+	v.call("grabbed")
+	await get_tree().create_timer(0.36, false).timeout
+	if is_instance_valid(v) and v.alive:
+		Sfx.at("knife", v.global_position, -2.0)
+		game.fx.blood(v.chest(), forward())
+		v.take_hit(999.0, global_position, self)
+	await get_tree().create_timer(0.5, false).timeout
+	hand.queue_free()
+
+
+func think(delta: float) -> void:
+	_calm += delta
+	_dry = maxf(_dry - delta, 0.0)
+	if _calm > 9.0 and hp < 40.0:
+		hp = minf(hp + delta * 2.0, 40.0)
+	hidden = low and game.data.hidden_at(global_position)
+	if _roll > 0.0:
+		_roll -= delta
+		want = _roll_dir * 6.4 * clampf(_roll * 3.0, 0.25, 1.0)
+		aiming = false
+		return
+	if game.talking:
+		want = Vector3.ZERO
+		aiming = false
+		return
+	var push := minf(stick.length(), 1.0)
+	var mouse := mouse_point != Vector3.INF
+	aiming = gun != "" and busy <= 0.0 and (aim_stick.length() > 0.22 or mouse)
+	var speed := 0.0
+	if push > 0.12:
+		if low:
+			speed = CROUCH
+		elif aiming:
+			speed = AIM_WALK if push < 0.8 else 2.7
+		elif sprint and reloading <= 0.0 and push > 0.6:
+			speed = SPRINT
+		elif push < 0.62:
+			speed = WALK
+		else:
+			speed = RUN
+	if busy > 0.0:
+		speed = minf(speed, 1.2)
+	want = Vector3(stick.x, 0, stick.y).normalized() * speed if speed > 0.0 else Vector3.ZERO
+	_aim(mouse)
+	if trigger and aiming:
+		_pull()
+
+
+func _aim(mouse: bool) -> void:
+	target = null
+	if not aiming:
+		return
+	var dir := Vector3(aim_stick.x, 0, aim_stick.y).normalized()
+	if mouse:
+		dir = mouse_point - global_position
+		dir.y = 0
+		dir = dir.normalized()
+	if dir.length() < 0.1:
+		dir = look_dir()
+	# A little help: the man nearest the line of the barrel is the one you meant.
+	var best := 1.0
+	for p in game.people:
+		if not p.alive or p.side == side or not p.is_in_group("shootable"):
+			continue
+		var to := p.global_position - global_position
+		to.y = 0
+		var d := to.length()
+		if d > 34.0 or d < 0.3:
+			continue
+		var off := rad_to_deg(dir.angle_to(to))
+		var room := 4.0 + 26.0 / maxf(d, 3.0) if not mouse else 2.0 + 18.0 / maxf(d, 3.0)
+		if off < room and off / room + d * 0.01 < best and game.seen(eye(), p):
+			best = off / room + d * 0.01
+			target = p
+	if target:
+		aim_point = target.chest()
+		if low and not game.ray(eye(), target.chest(), 1).is_empty():
+			aim_point = target.eye()
+	else:
+		var far := 20.0 if not mouse else clampf(Vector2(mouse_point.x - global_position.x, mouse_point.z - global_position.z).length(), 3.0, 34.0)
+		var e := global_position + dir * far
+		aim_point = Vector3(e.x, game.data.height(e.x, e.z) + 1.0, e.z)
+	var to2 := aim_point - (global_position + Vector3(0, 1.4 if not low else 0.8, 0))
+	aim_yaw = yaw_of(to2)
+	aim_pitch = clampf(atan2(to2.y, Vector2(to2.x, to2.z).length()), -0.6, 0.6)
+
+
+func _pull() -> void:
+	if figure.hold._aim < 0.8:
+		return
+	if in_mag <= 0 and cool <= 0.0 and reloading <= 0.0:
+		if spare > 0:
+			reload()
+		elif _dry <= 0.0:
+			_dry = 0.7
+			Sfx.at("dry", global_position, -4.0)
+			game.hud.toast(Tr.t("empty"))
+		return
+	if shoot_at(aim_point):
+		shots += 1
+		game.shake(0.16 if gun == "rifle" else 0.07)
+		if in_mag <= 0 and spare > 0:
+			await get_tree().create_timer(0.55, false).timeout
+			if alive and in_mag <= 0:
+				reload()
+
+
+func near_miss(by: Person) -> void:
+	Sfx.at("whiz", global_position, -7.0)
+	game.shake(0.05)
+	_calm = 0.0
+
+
+func take_hit(damage: float, from: Vector3, by: Person) -> void:
+	_calm = 0.0
+	super(damage, from, by)
+	game.shake(0.35)
+	game.hud.hurt(from)

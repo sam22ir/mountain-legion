@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/leaf.gdshader" id="1_4ywkj"]
+[ext_resource type="Texture2D" path="res://art/cards/pine_b.png" id="2_0d52j"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4ywkj")
+shader_parameter/albedo_tex = ExtResource("2_0d52j")
+shader_parameter/tint = Vector3(0.95, 0.98, 0.76)
+shader_parameter/dry = Vector3(1.2, 1.05, 0.74)
+shader_parameter/sway = 0.01
+shader_parameter/cut = null
+shader_parameter/fades = true
+shader_parameter/grass = false

@@ -1,0 +1,863 @@
+class_name Game
+extends Node3D
+## The rules of the valley and the story of the first chapter.
+
+signal finished(won: bool, stats: Dictionary)
+
+const RIDGE := Vector3(-42.5, 0, 26.5)
+const WAIT_SPOT := Vector3(-14.5, 0, 16.4)
+const RADIO := Vector3(45.0, 0, -68.5)
+const CELL := Vector3(20.0, 0, -82.0)
+const CAVE := Vector3(-74.0, 0, -95.0)
+
+var data: WorldData
+var stage: Stage
+var people: Array[Person] = []
+var bodies: Array[Dictionary] = []
+var hero: Hero
+var lakhdar: Comrade
+var meziane: Comrade
+var yanis: Comrade
+var bullets: Bullets
+var fx: Fx
+var hud: Hud
+var camera: Camera3D
+var talking := false
+var step := 0
+var radio_done := false
+var brother_done := false
+var stats := {"time": 0.0, "kills": 0, "seen": 0, "letters": []}
+var taken := []
+var over := false
+var goal_at := Vector3.INF
+var action := {}
+
+var _shake := 0.0
+var _look := Vector3.ZERO
+var _dist := 17.0
+var _cam_at := Vector3.ZERO
+var _supplies: Array[Dictionary] = []
+var _sleep_t := 0.0
+var _patrol: Array[Soldier] = []
+var _guards: Array[Soldier] = []
+var _base_fight := 0.0
+var _waves := 0
+var _charge_t := -1.0
+var _talk_skip := false
+var _hints := {}
+var _space: PhysicsDirectSpaceState3D
+var _heat := 0.0
+var _cell_door: Node3D
+
+
+func start(s: Stage, h: Hud, saved: Dictionary) -> void:
+	stage = s
+	data = s.data
+	hud = h
+	hud.game = self
+	_space = get_world_3d().direct_space_state
+	bullets = Bullets.new()
+	bullets.game = self
+	add_child(bullets)
+	fx = Fx.new()
+	fx.game = self
+	add_child(fx)
+	for b: Vector3 in [Vector3(-24, 0.3, 92), Vector3(-9, 0.3, 86), Vector3(-31, 0.3, 78), Vector3(-14, 0.3, 104)]:
+		fx.smoulder(data.on_ground(b) + Vector3(0, b.y, 0))
+	fx.fire(data.on_ground(Vector3(-24.6, 0, 91.2)) + Vector3(0, 0.2, 0))
+	fx.fire(data.on_ground(Vector3(-8.0, 0, 86.5)) + Vector3(0, 0.2, 0))
+	fx.fire(data.on_ground(Vector3(-44, 0, 24)) + Vector3(0, 0.15, 0))
+	fx.fire(data.on_ground(Vector3(27, 0, -70.5)) + Vector3(0, 0.15, 0))
+	camera = Camera3D.new()
+	camera.fov = 34.0
+	camera.near = 1.0
+	camera.far = 140.0
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(camera)
+	camera.current = true
+	step = saved.get("step", 0)
+	stats = saved.get("stats", stats).duplicate(true)
+	taken = saved.get("taken", []).duplicate()
+	radio_done = saved.get("radio", false)
+	brother_done = saved.get("brother", false)
+	_people(saved)
+	_supply()
+	_cam_at = hero.global_position
+	_begin(step, true)
+
+
+# ---------------------------------------------------------------- who is where
+
+func _add(p: Person, who: String, at: Vector3, yaw := 0.0) -> Person:
+	add_child(p)
+	p.setup(self, who, at, yaw)
+	p.died.connect(_on_died)
+	return p
+
+
+func _soldier(at: Vector3, points: Array[Vector3], look: float, gun := "rifle", who := "soldier", wait := 3.0) -> Soldier:
+	var s: Soldier = _add(Soldier.new(), who, at, look)
+	s.arm(gun, -1, 60)
+	var pts: Array[Vector3] = []
+	for p in points:
+		pts.append(data.on_ground(p))
+	if pts.is_empty():
+		pts.append(data.on_ground(at))
+	s.post(pts, look, wait)
+	if who == "sergeant":
+		s.hp = 160.0
+		s.max_hp = 160.0
+	return s
+
+
+func _people(saved: Dictionary) -> void:
+	hero = Hero.new()
+	var starts := [Vector3(-27.5, 0, 97.5), Vector3(-15, 0, 80), Vector3(-34, 0, 27), Vector3(-30, 0, 21), Vector3(-14, 0, 17), Vector3(-6, 0, 6), Vector3(16, 0, -78), Vector3(8, 0, -72)]
+	var at: Vector3 = saved.get("at", starts[clampi(step, 0, starts.size() - 1)])
+	_add(hero, "idir", at, -0.6 if step == 0 else 0.3)
+	hero.name = "Hero"
+	hero.figure.hold.influence = 1.0
+	if saved.has("guns"):
+		hero.guns = saved.guns.duplicate(true)
+		hero.grenades = saved.grenades
+		hero.bandages = saved.bandages
+		hero.hp = maxf(saved.hp, 60.0)
+		if hero.guns.size():
+			hero.equip(saved.gun)
+	lakhdar = _add(Comrade.new(), "lakhdar", Vector3(-21.0, 0, 85.2) if step < 1 else RIDGE + Vector3(-1.6, 0, -0.6), 2.6)
+	lakhdar.arm("rifle", -1, 60)
+	lakhdar.hold_at = lakhdar.global_position
+	lakhdar.look_at_yaw = Person.yaw_of(hero.global_position - lakhdar.global_position)
+	meziane = _add(Comrade.new(), "meziane", RIDGE + Vector3(1.6, 0, -2.4), PI)
+	meziane.arm("rifle", -1, 60)
+	meziane.hold_at = meziane.global_position
+	meziane.look_at_yaw = PI * 0.9
+	if step >= 5:
+		_send_to_forest(true)
+	if step < 2:
+		_guards = [
+			_soldier(Vector3(5, 0, 58.5), [Vector3(4.5, 0, 58.3), Vector3(12.5, 0, 57.8)], PI, "rifle", "soldier", 4.5),
+			_soldier(Vector3(9.5, 0, 38.0), [], PI * 0.95),
+		]
+	if step < 7:
+		_garrison()
+	yanis = _add(Comrade.new(), "yanis", CELL + Vector3(0.1, 0, 0.1), 0.0)
+	yanis.offset = Vector3(1.1, 0, 1.5)
+	yanis.face_move = true
+	if brother_done:
+		yanis.leader = hero
+		yanis.global_position = hero.global_position + Vector3(1, 0.1, 1)
+	else:
+		yanis.figure.stay("sit")
+		yanis.hold_at = yanis.global_position
+	_cell_door = (load("res://art/places/cell_door.glb") as PackedScene).instantiate()
+	add_child(_cell_door)
+	var steel: Material = load("res://world/mat/steel.tres")
+	for m: MeshInstance3D in _cell_door.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = steel
+	var b := Basis(Vector3.UP, deg_to_rad(-30.0))
+	_cell_door.transform = Transform3D(b * Basis(Vector3.UP, -1.9 if brother_done else 0.0), data.on_ground(CELL) + b * Vector3(-0.58, 0, 1.5))
+	if radio_done:
+		_fell_mast(true)
+
+
+func _garrison() -> void:
+	var n := func(x: float, z: float) -> Vector3: return Vector3(x, 0, z)
+	_soldier(n.call(27.8, -39.4), [], PI)
+	_soldier(n.call(33.6, -39.0), [], PI * 0.85)
+	var t := _soldier(Vector3(13.0, 4.42, -43.0), [], PI)
+	t.fixed = true
+	var t2 := _soldier(Vector3(48.0, 4.42, -81.0), [], PI * 0.75)
+	t2.fixed = true
+	_soldier(n.call(11.5, -52), [n.call(11.5, -50), n.call(11.5, -84), n.call(27, -85.5), n.call(11.5, -84)] as Array[Vector3], 0.0, "rifle", "soldier", 2.5)
+	_soldier(n.call(50, -50), [n.call(50.5, -46), n.call(50.5, -76), n.call(37, -80), n.call(50.5, -76)] as Array[Vector3], 0.0, "smg", "soldier", 2.5)
+	_soldier(n.call(36, -46), [n.call(22, -48), n.call(38, -48)] as Array[Vector3], 0.0, "rifle", "soldier", 3.5)
+	_soldier(n.call(22.3, -79.0), [], PI * 0.9)
+	if not radio_done:
+		_soldier(n.call(42.4, -65.6), [n.call(42.4, -65.6), n.call(46.8, -71.6)] as Array[Vector3], 0.0, "smg", "soldier", 5.0)
+	var a := _soldier(n.call(28.6, -70.2), [], 0.0)
+	a.look_yaw_now(PI * 0.5)
+	a.settle("sit")
+	var b := _soldier(n.call(27.4, -72.2), [], 0.0)
+	b.look_yaw_now(PI)
+	b.settle("sit")
+	_soldier(n.call(37.0, -60.5), [n.call(37.0, -60.5), n.call(31.5, -65.0)] as Array[Vector3], 0.0, "smg", "sergeant", 7.0)
+
+
+func _send_to_forest(now := false) -> void:
+	var spots := [Vector3(-37.0, 0, -36.0), Vector3(-33.5, 0, -39.0)]
+	for i in 2:
+		var c: Comrade = [lakhdar, meziane][i]
+		c.leader = null
+		c.hold_at = data.on_ground(spots[i])
+		c.look_at_yaw = -PI * 0.6
+		c.join(true)
+		if now:
+			c.global_position = c.hold_at + Vector3(0, 0.1, 0)
+
+
+# ---------------------------------------------------------------- the story
+
+func _begin(n: int, fresh := false) -> void:
+	step = n
+	match n:
+		0:
+			goal("g_talk", lakhdar.global_position)
+			if fresh:
+				await _wait(0.6)
+				await say([["idir", "t_open_1"], ["idir", "t_open_2"]])
+				hint("h_move")
+		1:
+			goal("g_bridge", Vector3(8, 0, 42))
+			lakhdar.hold_at = data.on_ground(RIDGE + Vector3(-1.6, 0, -0.6))
+			lakhdar.look_at_yaw = PI
+			hint("h_aim")
+			_save()
+		2:
+			goal("g_ridge", RIDGE)
+			_save()
+		3:
+			goal("g_wait", WAIT_SPOT)
+			for c: Comrade in [lakhdar, meziane]:
+				c.join(false)
+			lakhdar.hold_at = data.on_ground(Vector3(-22.2, 0, 15.4))
+			meziane.hold_at = data.on_ground(Vector3(-26.8, 0, 14.0))
+			lakhdar.look_at_yaw = -0.5
+			meziane.look_at_yaw = -0.6
+			_save()
+		4:
+			goal("g_ambush", Vector3.INF)
+			hint("h_cover")
+			for c: Comrade in [lakhdar, meziane]:
+				c.join(true)
+		5:
+			_send_to_forest()
+			_goals_base()
+			_save()
+			if fresh == false:
+				await _wait(4.0)
+				hint("h_gap")
+		7:
+			_goals_base()
+			_save()
+
+
+func _goals_base() -> void:
+	if not radio_done:
+		goal("g_radio" if _charge_t < 0.0 else "g_run", RADIO)
+	elif not brother_done:
+		goal("g_brother", CELL + Vector3(0.9, 0, 2.6))
+	else:
+		step = 7
+		goal("g_cave", CAVE)
+
+
+func goal(key: String, at: Vector3) -> void:
+	goal_at = data.on_ground(at) if at != Vector3.INF else Vector3.INF
+	hud.set_goal(key)
+
+
+func _process(delta: float) -> void:
+	if hero == null:
+		return
+	_camera(delta)
+	RenderingServer.global_shader_parameter_set("hero_at", hero.get_global_transform_interpolated().origin)
+
+
+func _physics_process(delta: float) -> void:
+	if hero == null or over:
+		return
+	stats.time += delta
+	_sleep_t -= delta
+	if _sleep_t <= 0.0:
+		_sleep_t = 0.4
+		_sleepers()
+	_story(delta)
+	_find_action()
+	var fight := false
+	for p in people:
+		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
+			fight = true
+	_heat = move_toward(_heat, 1.0 if fight else 0.0, delta * (0.8 if fight else 0.12))
+	Sfx.tension(_heat)
+
+
+func _story(delta: float) -> void:
+	var h := hero.global_position
+	match step:
+		1:
+			var left := 0
+			for g in _guards:
+				if g.alive:
+					left += 1
+			if not _hints.has("h_hide") and h.distance_to(_guards[0].global_position) < 24.0:
+				hint("h_hide")
+			elif not _hints.has("h_knife") and h.distance_to(_guards[0].global_position) < 13.0:
+				hint("h_knife")
+			if (left == 0 and h.z < 46.0) or h.distance_to(data.on_ground(RIDGE)) < 12.0:
+				_begin(2)
+		3:
+			if _patrol.is_empty() and Vector2(h.x - WAIT_SPOT.x, h.z - WAIT_SPOT.z).length() < 5.0:
+				_send_patrol()
+				goal("g_wait", Vector3.INF)
+			for p in _patrol:
+				if not p.alive or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH:
+					_begin(4)
+					break
+		4:
+			var left := 0
+			for p in _patrol:
+				if p.alive:
+					left += 1
+			if left == 0 and _patrol.size() and not talking:
+				step = -1
+				_after_ambush()
+		5, 7:
+			_outpost(delta)
+			if step == 7 and Vector2(h.x - CAVE.x, h.z - CAVE.z).length() < 6.0 and yanis.global_position.distance_to(h) < 14.0:
+				step = -1
+				_ending()
+
+
+func _send_patrol() -> void:
+	var road: Array[Vector3] = [Vector3(25, 0, 4), Vector3(-9, 0, 4.2), Vector3(-15, 0, 0), Vector3(-20, 0, -10), Vector3(-10, 0, -22), Vector3(8, 0, -30), Vector3(26, 0, -35)]
+	for i in 6:
+		var side := 1.1 if i % 2 else -1.1
+		var pts: Array[Vector3] = []
+		for r in road:
+			pts.append(r + Vector3((i / 2) * 1.8 if r.x == -9.0 else 0.0, 0, side))
+		var s := _soldier(Vector3(33.0 + i * 1.7, 0, 5.2 + side), pts, PI * 0.5, "smg" if i == 3 else "rifle", "sergeant" if i == 2 else "soldier", 0.0)
+		s.squad = "patrol"
+		s.pace = 1.7
+		# They stop to rest where the road bends, right under the ridge.
+		s.halt = Vector2(1, 16.0)
+		_patrol.append(s)
+
+
+func _after_ambush() -> void:
+	await _wait(1.6)
+	var h := hero.global_position
+	for c: Comrade in [lakhdar, meziane]:
+		c.join(false)
+		c.low = false
+	lakhdar.hold_at = data.on_ground(h + Vector3(-1.7, 0, 0.8))
+	meziane.hold_at = data.on_ground(h + Vector3(-1.2, 0, -1.6))
+	if lakhdar.global_position.distance_to(h) > 16.0:
+		await _wait(2.4)
+	else:
+		await _wait(1.4)
+	lakhdar.look_at_yaw = Person.yaw_of(h - lakhdar.global_position)
+	meziane.look_at_yaw = Person.yaw_of(h - meziane.global_position)
+	await say([["lakhdar", "t_a_1"], ["lakhdar", "t_a_2"], ["idir", "t_a_3"], ["lakhdar", "t_a_4"]])
+	hero.grenades += 1
+	hero.bandages += 1
+	hero.hp = hero.max_hp
+	_begin(5)
+
+
+func _outpost(delta: float) -> void:
+	var fight := false
+	for p in people:
+		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT and data.marks.base.grow(14.0).has_point(Vector2(p.global_position.x, p.global_position.z)):
+			fight = true
+	if fight and not radio_done and _charge_t < 0.0:
+		var before := _base_fight
+		_base_fight += delta
+		if _waves < 2 and before < 9.0 and _base_fight >= 9.0:
+			hud.toast(Tr.t("radio_call"))
+			Sfx.ui("radio")
+		if _waves < 2 and _base_fight > 22.0:
+			_base_fight = 0.0
+			_waves += 1
+			hud.toast(Tr.t("came"))
+			_reinforce(3)
+	if _charge_t >= 0.0:
+		var b := int(_charge_t)
+		_charge_t -= delta
+		hud.countdown = maxf(_charge_t, 0.0)
+		if int(_charge_t) != b and _charge_t > 0.0:
+			Sfx.at("tick", RADIO + Vector3.UP * data.height(RADIO.x, RADIO.z), 0.0)
+		if _charge_t < 0.0:
+			hud.countdown = -1.0
+			_blow()
+
+
+func _reinforce(n: int) -> void:
+	for i in n:
+		var at := Vector3(29.0 + i * 1.5, 0, -31.0 + i)
+		var s := _soldier(at, [Vector3(30.5, 0, -50)] as Array[Vector3], PI, "smg" if i == 0 else "rifle")
+		s.alert(hero.global_position, hero)
+
+
+func _blow() -> void:
+	radio_done = true
+	var at := data.on_ground(RADIO)
+	blast(at + Vector3(0, 0.5, 0), 6.0, hero)
+	_fell_mast(false)
+	noise(at, 90.0, hero, true)
+	_goals_base()
+	_save()
+	if brother_done:
+		_hunt()
+
+
+func _fell_mast(now: bool) -> void:
+	var valley := stage.get_node("Valley")
+	var mast: MeshInstance3D = valley.get_node_or_null("mast")
+	if mast == null:
+		return
+	if not mast.has_meta("up"):
+		mast.set_meta("up", mast.transform)
+	var up: Transform3D = mast.get_meta("up")
+	var set_fall := func(k: float) -> void:
+		mast.transform = Transform3D(Basis(Vector3(0.4, 0, 1).normalized(), -1.48 * k) * up.basis, up.origin)
+	if now:
+		set_fall.call(1.0)
+	else:
+		create_tween().tween_method(set_fall, 0.0, 1.0, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+
+
+func _hunt() -> void:
+	step = 7
+	_goals_base()
+	await _wait(5.0)
+	if not over:
+		_reinforce(4)
+
+
+func _ending() -> void:
+	for p in people:
+		if p is Soldier:
+			p.set_physics_process(false)
+	await say([["lakhdar", "t_c_1"], ["idir", "t_c_2"], ["lakhdar", "t_c_3"]])
+	over = true
+	stats["shots"] = hero.shots + int(stats.get("shots", 0))
+	finished.emit(true, stats)
+
+
+func say(lines: Array) -> void:
+	talking = true
+	hero.stick = Vector2.ZERO
+	for l: Array in lines:
+		_talk_skip = false
+		hud.line(l[0], l[1])
+		var c: Person = {"idir": hero, "lakhdar": lakhdar, "meziane": meziane, "yanis": yanis}.get(l[0])
+		if c and c.busy <= 0.0:
+			c.figure.play_upper("talk", 1.1)
+		var t := 1.7 + Tr.t(l[1]).length() * 0.048
+		while t > 0.0 and not _talk_skip:
+			await get_tree().physics_frame
+			t -= get_physics_process_delta_time()
+		if c:
+			c.figure.stop_actions()
+	hud.line("", "")
+	talking = false
+
+
+func skip_line() -> void:
+	_talk_skip = true
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t, false).timeout
+
+
+func hint(key: String) -> void:
+	if _hints.has(key):
+		return
+	_hints[key] = true
+	if Tr.TEXT.has(key):
+		hud.hint(Tr.t(key))
+	else:
+		hud.hint(Tr.t(key + ("_touch" if hud.touch else "_pc")))
+
+
+# ---------------------------------------------------------------- things to do
+
+func _supply() -> void:
+	_supplies = [
+		{"id": "s1", "at": Vector3(-22.2, 0, 88), "bandage": 1}, {"id": "s2", "at": Vector3(5.6, 0, 37.6), "rounds": 5, "bandage": 1},
+		{"id": "s3", "at": Vector3(-74.2, 0, 38.4), "grenade": 2, "rounds": 5}, {"id": "l1", "at": Vector3(-29.0, 0, 85.6), "letter": "letter_1"},
+		{"id": "s4", "at": Vector3(70.5, 0, -7.5), "rounds": 15}, {"id": "s5", "at": Vector3(77.0, 0, 61.0), "bandage": 2, "rounds": 5},
+		{"id": "l3", "at": Vector3(-76.0, 0, 31.0), "letter": "letter_3"}, {"id": "s6", "at": Vector3(25.0, 0, -67.8), "rounds": 10, "grenade": 2},
+		{"id": "l2", "at": Vector3(33.0, 0, -57.5), "letter": "letter_2"},
+	]
+	for i in range(_supplies.size() - 1, -1, -1):
+		var s := _supplies[i]
+		if taken.has(s.id):
+			_supplies.remove_at(i)
+			continue
+		s.at = data.on_ground(s.at)
+		if s.has("letter"):
+			var m := MeshInstance3D.new()
+			var q := BoxMesh.new()
+			q.size = Vector3(0.30, 0.015, 0.21)
+			var mt := StandardMaterial3D.new()
+			mt.albedo_color = Color(0.93, 0.88, 0.74)
+			q.material = mt
+			m.mesh = q
+			m.position = s.at + Vector3(0, 0.03, 0)
+			m.rotation = Vector3(0.05, i * 1.3, 0.04)
+			add_child(m)
+			s["node"] = m
+
+
+func marks_near() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for s in _supplies:
+		if s.at.distance_to(hero.global_position) < 11.0:
+			out.append(s.at + Vector3(0, 0.9, 0))
+	return out
+
+
+func _find_action() -> void:
+	action = {}
+	if talking or hero.busy > 0.0 or not hero.alive:
+		return
+	var h := hero.global_position
+	for p in people:
+		if p is Soldier and p.alive and p.mood != Soldier.Mood.FIGHT and not p._held:
+			var to := h - p.global_position
+			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.75 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.25:
+				action = {"key": "do_knife", "who": p}
+				return
+	if step == 0 and h.distance_to(lakhdar.global_position) < 3.0:
+		action = {"key": "do_talk", "do": _talk_first}
+	elif step == 2 and h.distance_to(data.on_ground(RIDGE)) < 5.0:
+		action = {"key": "do_talk", "do": _talk_ridge}
+	elif (step == 5 or step == 7) and not radio_done and _charge_t < 0.0 and Vector2(h.x - RADIO.x, h.z - RADIO.z).length() < 3.2:
+		action = {"key": "do_charge", "do": _place_charge}
+	elif step >= 5 and not brother_done and h.distance_to(data.on_ground(CELL + Vector3(0.95, 0, 2.2))) < 2.4:
+		action = {"key": "do_free", "do": _free}
+	else:
+		for s in _supplies:
+			if s.at.distance_to(h) < 1.9:
+				action = {"key": "do_read" if s.has("letter") else "do_take", "do": _take.bind(s)}
+				return
+		for b in bodies:
+			if b.gun != "" and b.gun != "rifle" and not hero.guns.has(b.gun) and hero.gun != "" and b.at.distance_to(h) < 1.8:
+				action = {"key": "do_swap", "do": _take_gun.bind(b)}
+				return
+
+
+func act() -> void:
+	if action.is_empty():
+		return
+	var a := action
+	action = {}
+	if a.has("who"):
+		hero.knife(a.who)
+	else:
+		(a.do as Callable).call()
+
+
+func _talk_first() -> void:
+	step = -1
+	hero._yaw = Person.yaw_of(lakhdar.global_position - hero.global_position)
+	lakhdar.look_at_yaw = Person.yaw_of(hero.global_position - lakhdar.global_position)
+	await say([["lakhdar", "t_l_1"], ["idir", "t_i_1"], ["lakhdar", "t_l_2"], ["lakhdar", "t_l_3"]])
+	hero.give("rifle", 10)
+	await say([["lakhdar", "t_l_4"]])
+	_begin(1)
+
+
+func _talk_ridge() -> void:
+	step = -1
+	for c: Comrade in [lakhdar, meziane]:
+		c.look_at_yaw = Person.yaw_of(hero.global_position - c.global_position)
+	await say([["meziane", "t_r_1"], ["lakhdar", "t_r_2"], ["lakhdar", "t_r_3"]])
+	hero.add_rounds("rifle", 5)
+	hero.hp = hero.max_hp
+	hud.toast(Tr.t("got_ammo") % 5)
+	_begin(3)
+
+
+func _place_charge() -> void:
+	hero.low = true
+	hero.busy = 1.7
+	hero.figure.play_full("kneel_work", 1.0)
+	await _wait(1.6)
+	if not hero.alive:
+		return
+	hero.figure.stop_actions()
+	_charge_t = 9.0
+	_goals_base()
+	Sfx.at("tick", hero.global_position, 0.0)
+
+
+func _free() -> void:
+	hero.busy = 1.4
+	hero.figure.play_full("interact", 0.8)
+	await _wait(0.8)
+	if not hero.alive:
+		return
+	Sfx.at("lock", hero.global_position, 0.0)
+	brother_done = true
+	create_tween().tween_property(_cell_door, "rotation:y", _cell_door.rotation.y - 1.9, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	yanis.figure.stay("")
+	await _wait(0.5)
+	yanis.global_position = data.on_ground(CELL + Basis(Vector3.UP, deg_to_rad(-30.0)) * Vector3(0, 0, 0.9)) + Vector3(0, 0.1, 0)
+	yanis.hold_at = data.on_ground(CELL + Basis(Vector3.UP, deg_to_rad(-30.0)) * Vector3(0, 0, 3.0))
+	await say([["yanis", "t_y_1"], ["idir", "t_y_2"], ["yanis", "t_y_3"]])
+	yanis.hold_at = Vector3.INF
+	yanis.leader = hero
+	_goals_base()
+	_save()
+	if radio_done:
+		_hunt()
+
+
+func _take(s: Dictionary) -> void:
+	_supplies.erase(s)
+	taken.append(s.id)
+	Sfx.ui("take")
+	hero.figure.play_upper("interact", 1.6)
+	if s.has("letter"):
+		stats.letters.append(s.letter)
+		s.node.queue_free()
+		hud.letter(s.letter)
+		return
+	if s.has("rounds"):
+		hero.add_rounds("rifle", s.rounds)
+		if hero.gun == "":
+			taken.erase(s.id)
+			_supplies.append(s)
+			return
+		hud.toast(Tr.t("got_ammo") % s.rounds)
+	if s.has("grenade"):
+		hero.grenades += s.grenade
+		hud.toast(Tr.t("got_grenade") % s.grenade)
+	if s.has("bandage"):
+		hero.bandages += s.bandage
+		hud.toast(Tr.t("got_bandage") % s.bandage)
+
+
+func _take_gun(b: Dictionary) -> void:
+	hero.give(b.gun, 48)
+	b.gun = ""
+	Sfx.ui("take")
+
+
+# ---------------------------------------------------------------- what everyone uses
+
+func ray(a: Vector3, b: Vector3, mask: int) -> Dictionary:
+	if a.distance_squared_to(b) < 0.0001:
+		return {}
+	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask))
+
+
+func seen(from: Vector3, p: Person) -> bool:
+	return ray(from, p.chest(), 1).is_empty() or ray(from, p.eye(), 1).is_empty()
+
+
+func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
+	for p in people:
+		if p is Soldier and p.alive and p != by and (by == null or by.side != p.side):
+			if p.global_position.distance_to(at) < radius:
+				p.hear(at if at.distance_to(by.global_position) > 1.0 else by.global_position, loud, by)
+
+
+func step_noise(p: Person, loud: float) -> float:
+	return clampf(loud * 1.55, 0.0, 10.0)
+
+
+func footstep(p: Person, loud: float) -> void:
+	var d := p.global_position.distance_to(_cam_at)
+	if d < 24.0:
+		var wood: bool = absf(p.global_position.x - 8.0) < 1.8 and absf(p.global_position.z - 47.6) < 4.8
+		Sfx.at("step_wood" if wood else "step", p.global_position, -24.0 + minf(loud * 2.2, 12.0))
+		if loud > 3.5 and not wood:
+			fx.puff("step", p.global_position + Vector3(0, 0.05, 0))
+	if p == hero and loud > 1.8:
+		noise(p.global_position, step_noise(p, loud), p, false)
+
+
+func muzzle(p: Person, at: Vector3, dir: Vector3, g: Dictionary) -> void:
+	fx.muzzle(at, dir)
+	var d := at.distance_to(_cam_at)
+	Sfx.at("far" if d > 34.0 else ("rifle" if g.bolt else "smg"), at, 2.0 if g.bolt else -2.0)
+	noise(p.global_position, g.noise, p, true)
+
+
+func shake(k: float) -> void:
+	_shake = minf(_shake + k, 0.7)
+
+
+func blast(at: Vector3, radius: float, by: Person) -> void:
+	fx.blast(at)
+	Sfx.at("blast", at, 6.0)
+	shake(0.6 * clampf(1.3 - at.distance_to(hero.global_position) / 30.0, 0.15, 1.0))
+	for p in people.duplicate():
+		if not p.alive or not p.is_in_group("shootable"):
+			continue
+		var d: float = p.global_position.distance_to(at)
+		if d < radius and (ray(at + Vector3.UP * 0.4, p.chest(), 1).is_empty() or d < 1.5):
+			p.take_hit(lerpf(190.0, 30.0, d / radius) * (0.55 if p == hero else 1.0), at, by)
+
+
+func grenade(by: Person, from: Vector3, to: Vector3) -> void:
+	var g: Node3D = (load("res://art/props/grenade.glb") as PackedScene).instantiate()
+	g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(g)
+	var t := 0.75 + from.distance_to(to) * 0.028
+	var block := ray(from, from + (to - from) * 0.25, 1)
+	if block:
+		to = data.on_ground(block.position)
+	var high := 2.2 + from.distance_to(to) * 0.12
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		g.global_position = from.lerp(to, k) + Vector3(0, high * 4.0 * k * (1.0 - k) + 0.1, 0)
+		g.rotation = Vector3(k * 14.0, 1.0, 0), 0.0, 1.0, t)
+	await tw.finished
+	Sfx.at("dirt", to, -4.0)
+	noise(to, 7.0, by, false)
+	var roll := create_tween()
+	roll.tween_property(g, "global_position", data.on_ground(to + (to - from).normalized() * Vector3(1, 0, 1) * 0.7) + Vector3(0, 0.08, 0), 0.6).set_ease(Tween.EASE_OUT)
+	await _wait(1.1)
+	var at := g.global_position
+	g.queue_free()
+	blast(at + Vector3(0, 0.3, 0), 5.2, by)
+	noise(at, 60.0, by, true)
+
+
+func find_cover(s: Soldier, from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var score := INF
+	for c in data.cover:
+		var at := Vector3(c[0], c[1], c[2])
+		var d := at.distance_to(s.global_position)
+		if d > 17.0:
+			continue
+		var away := at - from
+		away.y = 0
+		var far := away.length()
+		if far < 5.0 or far > 32.0:
+			continue
+		away /= far
+		var turn := Basis(Vector3.UP, -c[5]) * away
+		var out := absf(turn.x) * c[3] + absf(turn.z) * c[4]
+		var spot := data.on_ground(at + away * (out + 0.75))
+		if not data.is_free(spot):
+			spot = data.on_ground(at + away * (out + 1.3))
+			if not data.is_free(spot):
+				continue
+		var crowd := 0.0
+		for p in people:
+			if p != s and p is Soldier and p.alive and (p.global_position.distance_to(spot) < 1.6 or p._cover.distance_to(spot) < 1.2):
+				crowd = 30.0
+		var k := d + absf(far - 13.0) * 0.6 + crowd + randf() * 2.0
+		if k < score:
+			score = k
+			best = spot
+	return best
+
+
+func friend_in_way(s: Person, foe: Person) -> bool:
+	for p in people:
+		if p == s or not p.alive or p.side != s.side:
+			continue
+		var c := Geometry3D.get_closest_point_to_segment(p.chest(), s.chest(), foe.chest())
+		if c.distance_to(p.chest()) < 0.65 and p.global_position.distance_to(s.global_position) < foe.global_position.distance_to(s.global_position):
+			return true
+	return false
+
+
+func pass_word(s: Soldier, at: Vector3, by: Person) -> void:
+	for p in people:
+		if p is Soldier and p != s and p.alive and p.mood != Soldier.Mood.FIGHT and p.global_position.distance_to(s.global_position) < 20.0:
+			p.alert(at, by)
+
+
+func on_spotted(s: Soldier) -> void:
+	if s.foe == hero:
+		stats.seen += 1
+		Sfx.ui("spotted")
+
+
+func _on_died(p: Person) -> void:
+	fx.stain(p.global_position + p.forward() * -0.2)
+	if p == hero:
+		over = true
+		Sfx.tension(0.0)
+		await _wait(2.2)
+		stats["shots"] = hero.shots + int(stats.get("shots", 0))
+		finished.emit(false, stats)
+		return
+	stats.kills += 1
+	var b := {"at": p.global_position, "gun": p.gun, "rounds": 4 if p.gun == "rifle" else 16, "who": p}
+	bodies.append(b)
+	people.erase(p)
+
+
+func _loot() -> void:
+	for b in bodies:
+		if b.rounds > 0 and b.at.distance_to(hero.global_position) < 1.3 and hero.gun != "":
+			if b.gun == "smg" and not hero.guns.has("smg"):
+				continue
+			var kind: String = b.gun if b.gun != "" else "smg"
+			if kind == "rifle" or hero.guns.has(kind):
+				hero.add_rounds(kind, b.rounds)
+				hud.toast(Tr.t("got_ammo") % b.rounds)
+				Sfx.ui("take")
+				b.rounds = 0
+
+
+## People far from the hero stand still and cost nothing.
+func _sleepers() -> void:
+	_loot()
+	var h := hero.global_position
+	for p in people:
+		if p == hero:
+			continue
+		var d := p.global_position.distance_to(h)
+		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
+		p.set_physics_process(awake)
+		p.figure.visible = d < 48.0
+		p.figure.tree.active = d < 48.0
+		p.figure.set_process(d < 48.0)
+	for b in bodies:
+		if is_instance_valid(b.who):
+			b.who.visible = b.at.distance_to(h) < 48.0
+
+
+func _camera(delta: float) -> void:
+	var at := hero.get_global_transform_interpolated().origin
+	var lead := Vector3.ZERO
+	var far := 17.5
+	if hero.aiming:
+		var d := hero.aim_point - at
+		d.y = 0
+		lead = d.limit_length(26.0) * 0.30
+		far = 21.5
+	elif hero.speed_flat() > 5.0:
+		far = 19.0
+	elif step == 3 and _patrol.size():
+		# Lying in wait: the eye goes to the road.
+		lead = Vector3(1.0, 0, -5.5)
+		far = 22.0
+	if talking:
+		far = 10.5
+	_look = _look.lerp(lead, 1.0 - exp(-3.5 * delta))
+	_dist = lerpf(_dist, far, 1.0 - exp(-2.2 * delta))
+	_cam_at = _cam_at.lerp(at, 1.0 - exp(-9.0 * delta))
+	_shake = maxf(_shake - delta * 1.9, 0.0)
+	var t := Time.get_ticks_msec() * 0.001
+	var jolt := Vector3(sin(t * 61.0), cos(t * 53.0), sin(t * 47.0)) * _shake * _shake * 0.9
+	var el := deg_to_rad(54.0 if not talking else 44.0)
+	var focus := _cam_at + _look + Vector3(0, 0.7, -0.9 if not talking else 0.2)
+	camera.global_position = focus + Vector3(0, sin(el), cos(el)) * _dist + jolt
+	camera.look_at(focus + jolt * 0.4)
+
+
+func _save() -> void:
+	if step == 0 or step < 0:
+		return
+	if hero.gun != "":
+		hero.guns[hero.gun] = {"mag": hero.in_mag, "spare": hero.spare}
+	var s := stats.duplicate(true)
+	s["shots"] = hero.shots + int(stats.get("shots", 0))
+	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
+		"radio": radio_done, "brother": brother_done, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+	var f := FileAccess.open("user://save.dat", FileAccess.WRITE)
+	f.store_var(d)
+	hud.toast(Tr.t("checkpoint"))

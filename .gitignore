@@ -3,3 +3,5 @@ build/
 *.tmp
 __pycache__/
 android/
+scripts/_pose.gd*
+scenes/_pose.tscn

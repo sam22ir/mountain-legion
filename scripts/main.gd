@@ -1,0 +1,247 @@
+extends Node
+## Title, pause and end screens around the game itself.
+
+const INK := Color(0.06, 0.05, 0.04)
+const PAPER := Color(0.94, 0.89, 0.78)
+const SAND := Color(0.86, 0.66, 0.36)
+
+var stage: Stage
+var game: Game
+var hud: Hud
+var layer: CanvasLayer
+var menu: Control
+var title_cam: Camera3D
+var _t := 0.0
+var _screen := ""
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	stage = Stage.make()
+	stage.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(stage)
+	layer = CanvasLayer.new()
+	add_child(layer)
+	title_cam = Camera3D.new()
+	title_cam.fov = 38.0
+	title_cam.near = 0.5
+	title_cam.far = 200.0
+	add_child(title_cam)
+	_title()
+
+
+func _theme_button(b: Button, big := false) -> void:
+	b.add_theme_font_override("font", load("res://ui/IBMPlexSansArabic-%s.ttf" % ("Bold" if big else "Medium")))
+	b.add_theme_font_size_override("font_size", 30 if big else 23)
+	b.custom_minimum_size = Vector2(300, 66 if big else 54)
+	b.focus_mode = Control.FOCUS_NONE
+	for s: String in ["normal", "hover", "pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = (SAND if big else Color(INK, 0.62)) if s != "pressed" else (SAND.darkened(0.25) if big else Color(SAND.darkened(0.5), 0.8))
+		if s == "hover" and not big:
+			box.bg_color = Color(INK, 0.8)
+		box.set_corner_radius_all(3)
+		box.content_margin_left = 22
+		box.content_margin_right = 22
+		if not big:
+			box.border_color = Color(PAPER, 0.28)
+			box.set_border_width_all(1)
+		b.add_theme_stylebox_override(s, box)
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, INK if big else PAPER)
+
+
+func _label(text: String, px: int, colour: Color, bold := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", load("res://ui/IBMPlexSansArabic-%s.ttf" % ("Bold" if bold else "Medium")))
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", colour)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _open(screen: String) -> VBoxContainer:
+	if menu:
+		menu.queue_free()
+	_screen = screen
+	menu = Control.new()
+	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(menu)
+	var shade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.colors = PackedColorArray([Color(INK, 0.93), Color(INK, 0.55), Color(INK, 0.0 if screen == "title" else 0.45)])
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.42, 0.85])
+	g.fill_from = Vector2(1, 0) if Tr.rtl() else Vector2(0, 0)
+	g.fill_to = Vector2(0, 0) if Tr.rtl() else Vector2(1, 0)
+	shade.texture = g
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	menu.add_child(shade)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var m := MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.layout_direction = Control.LAYOUT_DIRECTION_RTL if Tr.rtl() else Control.LAYOUT_DIRECTION_LTR
+	m.add_theme_constant_override("margin_left", 90)
+	m.add_theme_constant_override("margin_right", 90)
+	m.add_child(box)
+	menu.add_child(m)
+	return box
+
+
+func _button(box: Control, text: String, f: Callable, big := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	_theme_button(b, big)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func() -> void:
+		Sfx.ui("dry")
+		f.call())
+	box.add_child(b)
+	return b
+
+
+func _settings(box: Control, again: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var l := _button(row, Tr.NAMES[Tr.lang], func() -> void:
+		Tr.set_lang(Tr.LANGS[(Tr.LANGS.find(Tr.lang) + 1) % Tr.LANGS.size()])
+		again.call())
+	l.custom_minimum_size.x = 145
+	var s := _button(row, Tr.t("sound") + ": " + Tr.t("on" if Sfx.on else "off"), func() -> void:
+		Sfx.set_on(not Sfx.on)
+		again.call())
+	s.custom_minimum_size.x = 145
+
+
+func _saved() -> Dictionary:
+	if not FileAccess.file_exists("user://save.dat"):
+		return {}
+	var v: Variant = FileAccess.open("user://save.dat", FileAccess.READ).get_var()
+	return v if v is Dictionary else {}
+
+
+func _title() -> void:
+	_clear()
+	title_cam.current = true
+	RenderingServer.global_shader_parameter_set("hero_at", Vector3(0, -1000, 0))
+	var box := _open("title")
+	var name_l := _label(Tr.t("title"), 62, PAPER, true)
+	box.add_child(name_l)
+	var sub := _label(Tr.t("title_sub"), 25, SAND)
+	box.add_child(sub)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 26
+	box.add_child(gap)
+	if not _saved().is_empty():
+		_button(box, Tr.t("continue"), func() -> void: play(_saved()), true)
+		_button(box, Tr.t("restart"), func() -> void: play({}))
+	else:
+		_button(box, Tr.t("play"), func() -> void: play({}), true)
+	_settings(box, _title)
+
+
+func _clear() -> void:
+	get_tree().paused = false
+	if game:
+		game.queue_free()
+		game = null
+	if hud:
+		hud.queue_free()
+		hud = null
+
+
+func play(saved: Dictionary) -> void:
+	_clear()
+	await get_tree().process_frame
+	if menu:
+		menu.queue_free()
+		menu = null
+	_screen = ""
+	# Put the radio mast back if an earlier try felled it.
+	var mast: Node3D = stage.get_node("Valley/mast")
+	if mast.has_meta("up"):
+		mast.transform = mast.get_meta("up")
+	hud = Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
+	layer.add_child(hud)
+	hud.pause_pressed.connect(_pause)
+	game = Game.new()
+	game.name = "Game"
+	game.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(game)
+	game.finished.connect(_end)
+	game.start(stage, hud, saved)
+
+
+func _pause() -> void:
+	if game == null or game.over:
+		return
+	get_tree().paused = true
+	var box := _open("pause")
+	box.add_child(_label(Tr.t("pause"), 48, PAPER, true))
+	_button(box, Tr.t("resume"), _resume, true)
+	_button(box, Tr.t("restart"), func() -> void: play({}))
+	_settings(box, _pause)
+
+
+func _resume() -> void:
+	menu.queue_free()
+	menu = null
+	_screen = ""
+	get_tree().paused = false
+
+
+func _end(won: bool, stats: Dictionary) -> void:
+	hud.visible = false
+	var box := _open("end")
+	box.add_child(_label(Tr.t("won" if won else "dead"), 50, PAPER, true))
+	box.add_child(_label(Tr.t("won_sub" if won else "dead_sub"), 24, SAND))
+	if won:
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 40)
+		var sec := int(stats.time)
+		for r: Array in [["stat_time", "%d:%02d" % [sec / 60, sec % 60]], ["stat_kills", str(stats.kills)], ["stat_shots", str(stats.shots)], ["stat_letters", "%d / 3" % stats.letters.size()]]:
+			g.add_child(_label(Tr.t(r[0]), 22, Color(PAPER, 0.75)))
+			g.add_child(_label(r[1], 22, PAPER, true))
+		for c: Label in g.get_children():
+			c.autowrap_mode = TextServer.AUTOWRAP_OFF
+		box.add_child(g)
+		if stats.seen == 0:
+			box.add_child(_label(Tr.t("stat_quiet"), 22, SAND, true))
+		DirAccess.remove_absolute("user://save.dat")
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 16
+	box.add_child(gap)
+	if won:
+		_button(box, Tr.t("restart"), _title, true)
+	else:
+		_button(box, Tr.t("again"), func() -> void: play(_saved()), true)
+		_button(box, Tr.t("restart"), func() -> void: play({}))
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _screen == "title":
+		# A slow look over the burnt village.
+		var a := sin(_t * 0.06) * 0.35 + 0.35
+		var c := stage.data.on_ground(Vector3(-17, 0, 88)) + Vector3(0, 1.0, 0)
+		title_cam.position = c + Vector3(sin(a) * 25.0, 12.0, cos(a) * 25.0)
+		title_cam.look_at(c + Vector3(-5.5, 0, 0).rotated(Vector3.UP, a))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _screen == "pause":
+			_resume()
+		elif _screen == "" and game:
+			_pause()
+		else:
+			get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and _screen == "" and game:
+		_pause()
