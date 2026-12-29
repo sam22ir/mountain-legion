@@ -38,7 +38,7 @@ new test build installs over the old one. It is a throwaway key: make a private 
 
 ## Credits
 
-Everything is CC0, made here, or generated on Samir's own ElevenLabs account: people from [MakeHuman](http://www.makehumancommunity.org) and its CC0 clothes packs,
+Button icons are partly [Phosphor Icons](https://phosphoricons.com) (MIT, `ui/icons/LICENSE.txt`). Everything else is CC0, made here, or generated on Samir's own ElevenLabs account: people from [MakeHuman](http://www.makehumancommunity.org) and its CC0 clothes packs,
 animation clips by [Quaternius](https://quaternius.com), scanned props, plants and surfaces from
 [Poly Haven](https://polyhaven.com). Font: IBM Plex Sans Arabic (SIL Open Font License). Sound effects and the voices
 are from ElevenLabs (every prompt is in `docs/sounds.json`), the music from `tools/audio/make_music.py`.

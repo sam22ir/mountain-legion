@@ -29,6 +29,16 @@
   Anything new that is drawn or loaded for the first time in a fight goes into `Game.warm_up()`. `Hud` redraws a part only when its key changes.
   Give him the release build (below), never the debug one: it is slower.
 
+- The look (0.8, he said it looked old, 29 Dec 2026): Vulkan "mobile" engine by default, OpenGL kept as the "Classic" choice (`Quality.set_engine` writes
+  `user://picture.cfg`; two starts that never reach the title switch to it by themselves). The two engines do not add up light alike: every colour in a
+  shader goes through `seen()` and `shown()` in `sky.gdshaderinc`, fog and dust through `veil`. Check both after touching a shader (`tests/photo.tscn`).
+- No normal map, no sky picture on the ground: `fetch_ground.py` bakes the sun into the pebbles, `bake_ground.py` bakes contact darkness, wet edges and wheel
+  ruts into `world/detail.png` (needs `build/layout.json`, which `bake_world.gd` writes; run it again after moving places). A Sky in the Environment cost a third of the drawing time.
+- `worker_pool/max_threads=12` and `Main._wake_shaders()` keep Godot 4.7 from locking up while it compiles shaders. The shader baker of the export locks up too: leave it off.
+- Bought models get `solid.gdshader` in `_calm()`; people get `person.gdshader` in `Figure.dress()`. Grass is real blades (`tuft_*`), thinned by `Quality.STEPS.grass`.
+- Icons: `tools/make_icons.py` (Phosphor, MIT, plus our own). Effects sheets: `tools/make_fx.py`.
+- The bridge reaches from bank to bank because `_heights()` levels both banks at x=8 and cuts them steeply; keep the two together.
+
 ## Check
 
 ```
@@ -36,6 +46,8 @@ godot --headless --import
 godot --headless --fixed-fps 60 res://tests/bot.tscn -- god until=600      # must end with won=true
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```
+
+`tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time; for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
 
 `tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
 
@@ -51,7 +63,8 @@ godot --headless --export-release Android build/mountain-legion.apk      # raise
 ```
 python3 tools/blender/build_characters.py     # needs bpy, MPFB2 and the MakeHuman CC0 packs in $PACKS
 godot --headless -s tools/godot/retarget.gd -- <folder with UAL1.glb UAL2.glb>
-python3 tools/blender/fetch_props.py && python3 tools/blender/fetch_textures.py && python3 tools/blender/bake_cards.py
+python3 tools/blender/fetch_props.py && python3 tools/blender/fetch_textures.py && python3 tools/blender/fetch_ground.py && python3 tools/blender/bake_cards.py
 python3 tools/blender/build_guns.py && python3 tools/blender/build_places.py
 godot --headless --import && godot --headless -s tools/godot/bake_world.gd
+python3 tools/blender/bake_ground.py && godot --headless --import
 ```

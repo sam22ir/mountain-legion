@@ -133,7 +133,7 @@ func _ready() -> void:
 	var one: Soldier = g._guards[0]
 	var here := h.global_position
 	for a in 24:
-		var spot := g.data.on_ground(here + Vector3(cos(a * TAU / 24), 0, sin(a * TAU / 24)) * 9.0)
+		var spot := g.data.on_ground(here + Vector3(cos(a * TAU / 24), 0, sin(a * TAU / 24)) * 7.0)
 		one.global_position = spot + Vector3(0, 0.1, 0)
 		await get_tree().physics_frame
 		if g.data.is_free(spot) and g.seen(h.eye(), one):

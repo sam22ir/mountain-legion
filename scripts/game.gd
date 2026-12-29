@@ -927,7 +927,7 @@ func step_noise(p: Person, loud: float) -> float:
 func footstep(p: Person, loud: float) -> void:
 	var d := p.global_position.distance_to(_cam_at)
 	if d < 24.0:
-		var wood: bool = absf(p.global_position.x - 8.0) < 1.8 and absf(p.global_position.z - 47.6) < 4.8
+		var wood: bool = absf(p.global_position.x - 8.0) < 1.8 and absf(p.global_position.z - 47.5) < 5.3
 		Sfx.at("step_wood" if wood else "step", p.global_position, -24.0 + minf(loud * 2.2, 12.0))
 		if data.hidden_at(p.global_position):
 			Sfx.at("bush", p.global_position, -15.0 if p.low else -9.0)

@@ -15,7 +15,7 @@ const PLACES := [
 	["house_ruin_a", -40.0, 101.0, -75.0], ["well", -18.0, 83.5, 0.0],
 	["wall_b", -3.0, 78.0, 15.0], ["wall_a", -7.2, 77.2, 4.0], ["wall_b", -21.0, 71.5, -6.0], ["wall_a", -25.2, 71.8, 0.0], ["wall_a", -1.0, 95.0, 85.0], ["wall_b", -0.6, 99.2, 92.0],
 	# Below the bridge.
-	["wall_b", 2.0, 62.0, 0.0], ["wall_a", 14.5, 60.5, 20.0], ["bridge", 8.0, 47.6, 0.0], ["bags_a", 4.2, 38.8, 8.0], ["bags_a", 12.4, 39.4, -14.0],
+	["wall_b", 2.0, 62.0, 0.0], ["wall_a", 14.5, 60.5, 20.0], ["bridge", 8.0, 47.5, 0.0], ["bags_a", 4.2, 38.8, 8.0], ["bags_a", 12.4, 39.4, -14.0],
 	# The road and the ambush.
 	["wall_b", -12.0, 15.0, 8.0], ["wall_a", -17.5, 14.0, 12.0], ["wall_b", 3.0, 16.2, -10.0], ["wall_a", 10.0, -3.0, 8.0],
 	# Shepherd's house, west. Old post, east.
@@ -182,18 +182,19 @@ func _heights() -> void:
 	_smooth_line(TRAIL, 3.0)
 	_smooth_line(TRAIL_CAVE, 3.0)
 	# The dry river.
-	var bank := data.height(8, 40) * 0.5 + data.height(8, 55) * 0.5
+	# Where the bridge stands both banks are brought to one height, the way runs level up to it, and the cut is as
+	# steep as a wall: the bridge reaches from edge to edge. Elsewhere the banks can be climbed.
+	var bank := data.height(8, 37) * 0.5 + data.height(8, 58) * 0.5
 	for iz in D:
 		for ix in W:
 			var x := X0 + ix
 			var z := Z0 + iz
 			var d := absf(z - _river(x))
-			if d < 9.0:
+			if d < 17.0:
 				var i := iz * W + ix
-				var side := smoothstep(9.0, 4.2, d)
-				var here := data.heights[i]
-				if absf(x - 8.0) < 7.0:
-					here = lerpf(bank, here, smoothstep(3.0, 7.0, absf(x - 8.0)))
+				var by := 1.0 - smoothstep(2.6, 6.5, absf(x - 8.0))
+				var side := lerpf(smoothstep(9.0, 4.2, d), smoothstep(4.95, 3.9, d), by)
+				var here := lerpf(data.heights[i], bank, by * smoothstep(17.0, 6.0, d))
 				data.heights[i] = here - side * 2.3 + (fine.get_noise_2d(x * 2.0, z * 2.0) * 0.25 if d < 4.0 else 0.0)
 
 
@@ -426,8 +427,8 @@ func _calm(old: BaseMaterial3D, what: String, i: int) -> Material:
 	m.set_shader_parameter("albedo_tex", old.albedo_texture)
 	if old.normal_texture:
 		m.set_shader_parameter("normal_tex", old.normal_texture)
-	m.set_shader_parameter("grey", 0.62 if rock else {"crate_ammo": 0.50, "crate_wood": 0.42, "table": 0.35, "medical_box": 0.0, "barrel": 0.30, "bucket": 0.4, "basket": 0.3, "stump": 0.4, "dead_trunk": 0.45}.get(what, 0.25))
-	m.set_shader_parameter("tint", Color(1.05, 1.03, 0.98) if rock else (Color(0.92, 0.95, 0.90) if what.begins_with("crate") or what == "table" else Color(1, 1, 1)))
+	m.set_shader_parameter("grey", 1.0 if what.begins_with("rock") else 0.62 if rock else {"crate_ammo": 0.50, "crate_wood": 0.42, "table": 0.35, "medical_box": 0.0, "barrel": 0.30, "bucket": 0.4, "basket": 0.3, "stump": 0.4, "dead_trunk": 0.45}.get(what, 0.25))
+	m.set_shader_parameter("tint", Color(1.42, 1.36, 1.26) if what.begins_with("rock") else Color(1.05, 1.03, 0.98) if rock else (Color(0.92, 0.95, 0.90) if what.begins_with("crate") or what == "table" else Color(1, 1, 1)))
 	m.set_shader_parameter("roughness", 0.92 if rock else (0.5 if what in ["barrel", "jerrycan", "compressor", "radio", "lantern", "spade"] else 0.85))
 	m.set_shader_parameter("dust", 0.10)
 	m.set_shader_parameter("bump", 1.2)
@@ -1004,4 +1005,8 @@ func _marks() -> void:
 	for z in range(42, 55):
 		for x in [7, 8, 9]:
 			data.blocked[(z - int(Z0)) * W + x - int(X0)] = 0
+	# Nobody plans a way from the river bed up through its planks.
+	for z in range(43, 53):
+		for x in [6, 10]:
+			data.blocked[(z - int(Z0)) * W + x - int(X0)] = 1
 	data.marks.merge({"road": PackedVector2Array(ROAD), "cave": CAVE, "base": BASE}, true)

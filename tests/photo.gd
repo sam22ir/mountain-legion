@@ -8,6 +8,7 @@ const PLACES := [
 	{"n": "woods", "step": 5, "at": Vector3(-44, 0, -66), "yaw": 0.9},
 	{"n": "ridge", "step": 3, "at": Vector3(-14.5, 0, 17.4), "yaw": -0.5},
 	{"n": "road", "step": 3, "at": Vector3(-4, 0, 5), "yaw": -0.5},
+	{"n": "bridge", "step": 1, "at": Vector3(8, 0, 53.6), "yaw": 0.0},
 	{"n": "fight", "step": 5, "at": Vector3(30, 0, -47), "yaw": 0.0, "fight": true},
 ]
 

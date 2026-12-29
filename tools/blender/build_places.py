@@ -617,14 +617,41 @@ def truck():
 
 
 def bridge():
+    """Ten and a half metres, from bank to bank: dry stone under both ends and a trestle standing in the bed."""
     k = Kit(5)
+    r = k.r
     for s in (-1, 1):
-        k.box((0.30, 9.4, 0.36), (s * 1.3, 0, -0.26), "wood", shade=0.7)
-        for i in range(5):
-            k.box((0.13, 0.13, 1.05), (s * 1.62, -4.2 + i * 2.1, 0.45), "wood", shade=0.8)
-        k.box((0.09, 9.0, 0.12), (s * 1.62, 0, 0.92), "wood", (0.0, 0, 0), 0.01)
-    for i in range(34):
-        k.box((3.4, 0.25, 0.08), (k.r.uniform(-0.05, 0.05), -4.55 + i * 0.276, -0.04), "wood", (0, 0, k.r.uniform(-0.02, 0.02)), 0.006, k.r.uniform(0.65, 1.05))
+        k.box((0.30, 10.6, 0.34), (s * 1.3, 0, -0.27), "wood", shade=0.7)
+        for i in range(6):
+            k.box((0.13, 0.13, 1.10), (s * 1.62, -5.0 + i * 2.0, 0.45), "wood", (0, r.uniform(-0.03, 0.03), 0), shade=0.8)
+        for q in range(5):
+            k.box((0.09, 2.08, 0.12), (s * 1.62, -4.0 + q * 2.0, 0.94 + r.uniform(-0.02, 0.02)), "wood", (r.uniform(-0.012, 0.012), 0, 0), 0.01, r.uniform(0.8, 1.0))
+            k.box((0.06, 2.05, 0.09), (s * 1.63, -4.0 + q * 2.0, 0.50), "wood", (r.uniform(-0.03, 0.03), 0, 0), 0.01, r.uniform(0.7, 0.95))
+    for i in range(39):
+        if i in (11, 27):
+            continue
+        k.box((3.4 + r.uniform(-0.12, 0.10), 0.25, 0.08), (r.uniform(-0.05, 0.05), -5.24 + i * 0.276, -0.04 + r.uniform(-0.008, 0.008)), "wood", (r.uniform(-0.015, 0.015), 0, r.uniform(-0.02, 0.02)), 0.006, r.uniform(0.62, 1.05))
+    for y in (-1.7, 1.7):
+        for s in (-1, 1):
+            k.tube([(s * 1.55, y, -2.7), (s * 1.18, y, -0.42)], 0.11, "bark", 7, False, 0.9)
+        k.box((2.9, 0.18, 0.20), (0, y, -0.52), "wood", shade=0.7)
+        k.tube([(-1.45, y, -2.0), (1.22, y, -0.7)], 0.05, "wood", 5, False, 0.8)
+        k.tube([(1.45, y, -2.0), (-1.22, y, -0.7)], 0.05, "wood", 5, False, 0.8)
+    for s in (-1, 1):
+        z, row = -2.7, 0
+        while z < -0.42:
+            h = min(r.uniform(0.22, 0.32), -0.40 - z + 0.05)
+            x = -2.3 + (0.2 if row % 2 else 0.0)
+            while x < 2.25:
+                w = r.uniform(0.34, 0.62)
+                k.stone((w, 0.60, h * 1.03), (x + w / 2, s * (4.55 + (z + 2.7) * 0.10 + r.uniform(-0.03, 0.03)), z + h / 2), 0, ("bottom",))
+                x += w
+            z += h
+            row += 1
+        # The last stones, which the way runs over, and those that hold the posts.
+        for x in (-2.0, 2.0):
+            for q in range(3):
+                k.stone((r.uniform(0.4, 0.6), r.uniform(0.4, 0.6), 0.42), (x + r.uniform(-0.1, 0.1), s * (4.9 + q * 0.5), 0.0), r.uniform(0, 3), ("bottom",))
     k.save("bridge")
 
 
@@ -979,7 +1006,7 @@ ALL = {
     "mast": lambda n: mast(), "truck": lambda n: truck(), "bridge": lambda n: bridge(), "cell": lambda n: cell(),
     "pine_a": lambda n: pine(n, 8.0, 1), "pine_b": lambda n: pine(n, 6.2, 2), "pine_c": lambda n: pine(n, 9.5, 5),
     "olive_a": lambda n: olive(n, 4.6, 3), "olive_b": lambda n: olive(n, 3.8, 9), "bush_a": lambda n: bush(n, 1.25, 4), "bush_b": lambda n: bush(n, 0.9, 6),
-    "tuft_a": lambda n: tuft(n, 0.52, 1, 26, 0.24, 0.026, 0.42, (0.16, 0.125, 0.055), (0.56, 0.45, 0.22)),
+    "tuft_a": lambda n: tuft(n, 0.52, 1, 26, 0.24, 0.026, 0.42, (0.14, 0.108, 0.048), (0.44, 0.355, 0.175)),
     "tuft_b": lambda n: tuft(n, 0.24, 2, 24, 0.30, 0.026, 0.75, (0.065, 0.082, 0.028), (0.29, 0.31, 0.105)),
     "tuft_c": lambda n: tuft(n, 0.36, 7, 20, 0.12, 0.024, 0.85, (0.10, 0.10, 0.040), (0.44, 0.40, 0.17)),
 }

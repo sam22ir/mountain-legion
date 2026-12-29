@@ -765,7 +765,9 @@ func _goal_arrow() -> void:
 		return
 	var at := _to_screen(g)
 	var mid := size * 0.5
-	var view := Rect2(Vector2(70, 100), size - Vector2(140, 210))
+	# It makes room for whatever is being said at the top.
+	var top := 100.0 if _toasts.is_empty() and _hint_t <= 0.0 else 228.0
+	var view := Rect2(Vector2(70, top), size - Vector2(140, top + 110.0))
 	var inside := view.has_point(at) and not game.camera.is_position_behind(g)
 	if inside:
 		at.y += sin(_time * 3.0) * 4.0
