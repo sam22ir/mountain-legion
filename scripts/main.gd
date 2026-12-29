@@ -35,7 +35,7 @@ func _theme_button(b: Button, big := false) -> void:
 	b.add_theme_font_size_override("font_size", 30 if big else 23)
 	b.custom_minimum_size = Vector2(300, 66 if big else 54)
 	b.focus_mode = Control.FOCUS_NONE
-	for s: String in ["normal", "hover", "pressed"]:
+	for s: String in ["normal", "hover", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = (SAND if big else Color(INK, 0.62)) if s != "pressed" else (SAND.darkened(0.25) if big else Color(SAND.darkened(0.5), 0.8))
 		if s == "hover" and not big:
@@ -47,7 +47,7 @@ func _theme_button(b: Button, big := false) -> void:
 			box.border_color = Color(PAPER, 0.28)
 			box.set_border_width_all(1)
 		b.add_theme_stylebox_override(s, box)
-	for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
 		b.add_theme_color_override(c, INK if big else PAPER)
 
 
@@ -131,6 +131,10 @@ func _settings(box: Control, again: Callable) -> void:
 		Quality.set_fps(not Quality.show_fps)
 		again.call())
 	f.custom_minimum_size.x = 145
+	var d := _button(row2, Tr.t("hard") + ": " + Tr.t("hard_%d" % Quality.hard), func() -> void:
+		Quality.set_hard((Quality.hard + 1) % 3)
+		again.call())
+	d.custom_minimum_size.x = 145
 
 
 func _saved() -> Dictionary:
@@ -157,6 +161,7 @@ func _title() -> void:
 		_button(box, Tr.t("restart"), func() -> void: play({}))
 	else:
 		_button(box, Tr.t("play"), func() -> void: play({}), true)
+	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_title))
 	_settings(box, _title)
 
 
@@ -202,6 +207,7 @@ func play(saved: Dictionary) -> void:
 	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	layer.add_child(hud)
 	hud.pause_pressed.connect(_pause)
+	hud.map_pressed.connect(_map)
 	game = Game.new()
 	game.name = "Game"
 	game.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -220,8 +226,71 @@ func _pause() -> void:
 	var box := _open("pause")
 	box.add_child(_label(Tr.t("pause"), 48, PAPER, true))
 	_button(box, Tr.t("resume"), _resume, true)
+	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_pause))
 	_button(box, Tr.t("restart"), func() -> void: play({}))
 	_settings(box, _pause)
+
+
+func _map() -> void:
+	if game == null or game.over or game.talking:
+		return
+	get_tree().paused = true
+	var box := _open("pause")
+	Sfx.ui("paper")
+	var view := MapView.new()
+	view.game = game
+	menu.add_child(view)
+	var s := get_viewport().get_visible_rect().size
+	var high := s.y - 36.0
+	view.size = Vector2(high * game.data.size.x / game.data.size.y, high)
+	view.position = Vector2(60.0 if Tr.rtl() else s.x - view.size.x - 60.0, 18.0)
+	box.add_child(_label(Tr.t("map"), 44, PAPER, true))
+	var goal := _label(Tr.t(hud._goal) if hud._goal != "" else "", 23, SAND)
+	goal.custom_minimum_size.x = 430
+	goal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(goal)
+	for k: String in game.side.all:
+		var st: int = game.side.all[k].state
+		var l := _label(("✓  " if st == Side.DONE else ("×  " if st == Side.LOST else "!  ")) + Tr.t("s_" + k), 21, Color(PAPER, 0.55 if st >= Side.DONE else 0.95))
+		box.add_child(l)
+	_button(box, Tr.t("resume"), _resume, true)
+	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_map))
+
+
+## Six things to make better, two steps each. Bought anywhere outside a fight.
+func _gear(back: Callable) -> void:
+	var box := _open("pause" if game else "gear")
+	box.add_theme_constant_override("separation", 7)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 26)
+	box.add_child(top)
+	var title := _label(Tr.t("gear"), 38, PAPER, true)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top.add_child(title)
+	var have := _label(Tr.t("gear_have") % Gear.points, 22, SAND, true)
+	have.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top.add_child(have)
+	for n: String in Gear.LIST:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 18)
+		box.add_child(row)
+		var text := VBoxContainer.new()
+		text.add_theme_constant_override("separation", -4)
+		text.custom_minimum_size.x = 560
+		row.add_child(text)
+		text.add_child(_label(Tr.t("u_" + n) + "   %d/2" % Gear.step(n), 22, PAPER, true))
+		text.add_child(_label(Tr.t("u_%s_do" % n), 17, Color(PAPER, 0.72)))
+		if Gear.step(n) < 2:
+			var b := _button(row, Tr.t("gear_buy") % Gear.cost(n), func() -> void:
+				if Gear.buy(n):
+					Sfx.ui("lock")
+					if game and game.hero:
+						game.hero.armour = 0.40 * Gear.of("coat", [1.0, 0.87, 0.75])
+				_gear(back))
+			b.custom_minimum_size = Vector2(150, 46)
+			b.disabled = Gear.points < Gear.cost(n)
+			b.modulate.a = 0.45 if b.disabled else 1.0
+	_button(box, Tr.t("back"), back)
 
 
 func _resume() -> void:
@@ -273,7 +342,9 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _screen == "pause":
+		if _screen == "gear":
+			_title()
+		elif _screen == "pause":
 			_resume()
 		elif _screen == "" and game:
 			_pause()

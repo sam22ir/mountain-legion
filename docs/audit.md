@@ -22,3 +22,17 @@ Measured by `tests/audit.tscn` and by the bot, not by people. Run again after an
 
 From reading the code: a grenade lands on the locked man or 11 m ahead, with no way to aim it; comrades take no orders and cannot die;
 soldiers differ only by gun, the sergeant by health; nothing is earned or kept between tries; no difficulty setting.
+
+## After the changes, version 0.7
+
+| What | Before | Now |
+|---|---|---|
+| Hits from men outside the screen | 54 of 95 | 0 of 420 |
+| Six soldiers against a man in a bush | he always won unhurt | as dangerous as standing in the open |
+| Crouched behind sandbags, shots that get over | 0 of 12 | 12 of 12 |
+| Loading after killing 6 of the outpost's 14 | all alive | 8 there |
+| Loading in the escape | 0 hunters | 4 |
+| Rolling again and again against four men | shorter life than sprinting | about the same; bullets pass during the roll |
+| Machine gunner: from the front / from the side with the knife | | 0 of 6 / 8 of 8 |
+| Dog 4 m from a man hidden in a bush | | finds him in 2 s |
+| Bot storms the outpost: Story / Fighter / Legend | | wins 6 / 1 / 0 of 6 |

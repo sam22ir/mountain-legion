@@ -48,7 +48,7 @@ func _ready() -> void:
 	add_to_group("shootable")
 	side = Side.REBEL
 	# A rifle round takes two fifths of him: three hits, not one.
-	armour = 0.40
+	armour = 0.40 * Gear.of("coat", [1.0, 0.87, 0.75])
 
 
 func give(kind: String, rounds: int) -> void:
@@ -116,7 +116,7 @@ func bandage() -> void:
 		await get_tree().create_timer(0.38, false).timeout
 		if not alive:
 			return
-		hp = minf(hp + 11.0, max_hp)
+		hp = minf(hp + Gear.of("medic", [11.0, 14.0, 18.0]), max_hp)
 
 
 ## Without a place it goes to the man the gun would take, or straight ahead.
@@ -194,7 +194,7 @@ func think(delta: float) -> void:
 	var speed := 0.0
 	if push > 0.12:
 		if low:
-			speed = CROUCH
+			speed = CROUCH * Gear.of("steps", [1.0, 1.2, 1.4])
 		elif aiming:
 			speed = AIM_WALK if push < 0.8 else 2.7
 			if gun == "smg":
@@ -235,6 +235,14 @@ func guess_dir() -> Vector2:
 
 func concealed() -> bool:
 	return exposed <= 0.0 and super()
+
+
+func pace_of(_what: String) -> float:
+	return Gear.of("bolt", [1.0, 0.86, 0.74])
+
+
+func nerve() -> float:
+	return Gear.of("steady", [1.0, 0.78, 0.60])
 
 
 func _power() -> float:

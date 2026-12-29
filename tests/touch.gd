@@ -56,6 +56,8 @@ func _ready() -> void:
 	await _wait(1.0)
 	var g: Game = main.game
 	var h: Hero = g.hero
+	# This test is about fingers, not about staying alive.
+	h.armour = 0.0
 	var s: Vector2 = g.hud.size
 	var from := h.global_position
 	_touch(0, Vector2(200, s.y - 180), true)
@@ -172,6 +174,61 @@ func _ready() -> void:
 			await _snap("knife_%d" % (i + 1))
 		await _wait(1.0)
 	_ok("and it is enough", not guard.alive)
+	# The grenade is dragged to where it should land; dragged back, it stays in the hand.
+	var gb: Vector2 = g.hud._buttons()["grenade"][0]
+	h.grenades = 3
+	h.low = false
+	_touch(2, gb, true)
+	_drag(2, gb + Vector2(-90, -60))
+	await _wait(0.3)
+	await _snap("grenade")
+	var aimed: Vector3 = g.hud._gren_to()
+	_drag(2, gb)
+	await _wait(0.1)
+	_touch(2, gb, false)
+	await _wait(0.2)
+	_ok("dragged back, the grenade is kept", h.grenades == 3)
+	_touch(2, gb, true)
+	_drag(2, gb + Vector2(-90, -60))
+	await _wait(0.1)
+	_touch(2, gb + Vector2(-90, -60), false)
+	await _wait(0.7)
+	_ok("let go, it flies to the ring", h.grenades == 2 and g.nades.size() == 1 and g.nades[0].at.distance_to(aimed) < 1.5)
+	await _wait(3.0)
+	# A comrade with orders.
+	g.companion = g.meziane
+	g._join_hero(g.meziane)
+	g.meziane.global_position = g.data.on_ground(h.global_position + Vector3(-2, 0, 1)) + Vector3(0, 0.1, 0)
+	await _wait(0.3)
+	for b: Array in [["ord_go", func() -> bool: return g.holding()], ["ord_go", func() -> bool: return not g.holding()]]:
+		var at: Vector2 = g.hud._buttons()[b[0]][0]
+		_touch(2, at, true)
+		_touch(2, at, false)
+		await _wait(0.2)
+		_ok("order button", b[1].call())
+	await _snap("orders")
+	g.companion = null
+	var mb: Vector2 = g.hud._buttons()["map"][0]
+	_touch(2, mb, true)
+	_touch(2, mb, false)
+	await _wait(0.4)
+	_ok("the map opens and the game waits", get_tree().paused)
+	await _snap("map")
+	Gear.set_block_signals(true)
+	var keep := [Gear.points, Gear.have.duplicate()]
+	Gear.points = 6
+	main._gear(main._map)
+	await _wait(0.3)
+	await _snap("gear")
+	Tr.set_lang("ar")
+	main._gear(main._map)
+	await _wait(0.3)
+	await _snap("gear_ar")
+	Tr.set_lang("en")
+	Gear.points = keep[0]
+	Gear.have = keep[1]
+	main._resume()
+	await _wait(0.3)
 	var p: Vector2 = g.hud._buttons()["pause"][0]
 	_touch(2, p, true)
 	_touch(2, p, false)

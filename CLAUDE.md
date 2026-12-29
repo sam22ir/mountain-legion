@@ -18,6 +18,11 @@
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
+- Rules he agreed to on 29 Dec 2026 ("do all what you said", after `docs/audit.md`): a shot gives a bush away; nobody off the screen shoots the hero (`Game.on_screen`);
+  crouched behind cover the hero rises to shoot (`Hero.over`, `Person.up`); the dead stay dead (`Game.fallen`); one enemy grenade at a time, with its ring shown.
+  Use `ducked()`, not `low`, wherever being hit or seen is meant. New enemy kinds: `Soldier.be()`; the dog is a `Soldier` without bones (`dog_figure.gd`).
+- `Gear` (user://gear.dat) stays when he dies or starts over; each find counts once (`Gear.claim`). `Game.DIFFICULTY` holds the three levels.
+- The map picture: `tools/godot/draw_map.tscn` in a window, then `python3 tools/make_map.py`; draw it again after moving places.
 - Every picture used in the world must be packed (ETC2) with mipmaps: `python3 tools/fix_textures.py --check` must say 0. Missing this cost 22 fps on his phone in 0.1 and 0.2,
   and nothing on a computer shows it.
 - Speed on the phone: `scripts/quality.gd` picks how many lines the 3D picture gets and lowers it by itself. Samir's phone: Snapdragon 6 Gen 1, 12 GB.

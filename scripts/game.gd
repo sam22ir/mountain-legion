@@ -45,6 +45,9 @@ var nades: Array[Dictionary] = []
 var whistled := false
 ## The comrade who came along, and Yanis once he is free, take orders.
 var companion: Comrade = null
+var side: Side
+## The freed farmer has told where the caches are.
+var known := false
 var _bomb_at := -99.0
 var _ask_t := 0.0
 var _naming := ""
@@ -109,6 +112,11 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	radio_done = saved.get("radio", false)
 	brother_done = saved.get("brother", false)
 	_people(saved)
+	side = Side.new()
+	side.name = "Side"
+	add_child(side)
+	side.setup(self, saved.get("side", {}))
+	known = side.all.prisoner.state == Side.DONE
 	_supply()
 	_cam_at = hero.global_position
 	stage.wake(self)
@@ -151,10 +159,13 @@ func _people(saved: Dictionary) -> void:
 	_add(hero, "idir", at, -0.6 if step == 0 else 0.3)
 	hero.name = "Hero"
 	hero.figure.hold.influence = 1.0
+	# What the pouch holds when a try begins.
+	hero.grenades = int(Gear.of("pouch", [0, 1, 2]))
+	hero.bandages = 1 + int(Gear.of("pouch", [0, 1, 1]))
 	if saved.has("guns"):
 		hero.guns = saved.guns.duplicate(true)
-		hero.grenades = saved.grenades
-		hero.bandages = saved.bandages
+		hero.grenades = maxi(saved.grenades, hero.grenades)
+		hero.bandages = maxi(saved.bandages, hero.bandages)
 		hero.hp = maxf(saved.hp, 60.0)
 		if hero.guns.size():
 			hero.equip(saved.gun)
@@ -325,6 +336,7 @@ func _begin(n: int, fresh := false) -> void:
 			lakhdar.look_at_yaw = PI
 			hint("h_aim")
 			_save()
+			get_tree().create_timer(14.0, false).timeout.connect(func() -> void: hint("h_map"))
 		2:
 			goal("g_ridge", RIDGE)
 			_save()
@@ -485,6 +497,7 @@ func _after_ambush() -> void:
 	hero.grenades += 1
 	hero.bandages += 1
 	hero.hp = hero.max_hp
+	_worth("ambush", 1)
 	_begin(5)
 
 
@@ -528,6 +541,7 @@ func _reinforce(n: int) -> void:
 
 func _blow() -> void:
 	radio_done = true
+	_worth("radio", 1)
 	var at := data.on_ground(RADIO)
 	blast(at + Vector3(0, 0.5, 0), 6.0, hero)
 	if _radio_noise:
@@ -571,6 +585,7 @@ func _ending() -> void:
 			p.set_physics_process(false)
 	await say([["lakhdar", "t_c_1"], ["idir", "t_c_2"], ["lakhdar", "t_c_3"]])
 	over = true
+	_worth("chapter", 2)
 	stats["shots"] = hero.shots + int(stats.get("shots", 0))
 	finished.emit(true, stats)
 
@@ -624,12 +639,25 @@ func _supply() -> void:
 		{"id": "l3", "at": Vector3(-76.0, 0, 31.0), "letter": "letter_3"}, {"id": "s6", "at": Vector3(25.0, 0, -67.8), "rounds": 10, "grenade": 2},
 		{"id": "l2", "at": Vector3(33.0, 0, -57.5), "letter": "letter_2"},
 	]
+	# Things people hid from the soldiers, far from the road.
+	var hid := [Vector3(-52, 0, 66), Vector3(40, 0, 72), Vector3(88, 0, 30), Vector3(-86, 0, 2), Vector3(-60, 0, -26), Vector3(-30, 0, -96), Vector3(66, 0, -92), Vector3(88, 0, -34)]
+	for i in hid.size():
+		var id := "c%d" % i
+		if not Gear.claimed.has(id):
+			var c := data.nearest_free(data.cell(hid[i]))
+			_supplies.append({"id": id, "at": Vector3(data.origin.x + c.x, 0, data.origin.y + c.y), "gear": 1, "rounds": 5})
 	for i in range(_supplies.size() - 1, -1, -1):
 		var s := _supplies[i]
 		if taken.has(s.id):
 			_supplies.remove_at(i)
 			continue
 		s.at = data.on_ground(s.at)
+		if s.has("gear"):
+			var box := (load("res://art/props/ammo_box.glb") as PackedScene).instantiate() as Node3D
+			add_child(box)
+			box.position = s.at
+			box.rotation.y = i * 0.9
+			s["node"] = box
 		if s.has("letter"):
 			var m := MeshInstance3D.new()
 			var q := BoxMesh.new()
@@ -660,9 +688,13 @@ func _find_action() -> void:
 	for p in people:
 		if p is Soldier and not (p is Dog) and p.alive and p.mood != Soldier.Mood.FIGHT and not p._held:
 			var to := h - p.global_position
-			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.75 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.25:
+			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.95 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.45:
 				action = {"key": "do_knife", "who": p}
 				return
+	if side:
+		action = side.action(h)
+		if not action.is_empty():
+			return
 	if step == 0 and h.distance_to(lakhdar.global_position) < 3.0:
 		action = {"key": "do_talk", "do": _talk_first}
 	elif step == 2 and h.distance_to(data.on_ground(RIDGE)) < 5.0:
@@ -784,6 +816,7 @@ func _free() -> void:
 		return
 	Sfx.at("lock", hero.global_position, 0.0)
 	brother_done = true
+	_worth("brother", 1)
 	create_tween().tween_property(_cell_door, "rotation:y", _cell_door.rotation.y - 1.9, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	yanis.figure.stay("")
 	await _wait(0.5)
@@ -798,6 +831,13 @@ func _free() -> void:
 		_hunt()
 
 
+## Something that counts towards better gear, once.
+func _worth(id: String, n: int) -> void:
+	var got := Gear.claim(id, n)
+	if got:
+		hud.toast(Tr.t("got_gear") % got)
+
+
 func _take(s: Dictionary) -> void:
 	_supplies.erase(s)
 	taken.append(s.id)
@@ -805,9 +845,13 @@ func _take(s: Dictionary) -> void:
 	hero.figure.play_upper("interact", 1.6)
 	if s.has("letter"):
 		stats.letters.append(s.letter)
+		_worth(s.letter, 1)
 		s.node.queue_free()
 		hud.letter(s.letter)
 		return
+	if s.has("gear"):
+		s.node.queue_free()
+		_worth(s.id, 1)
 	if s.has("rounds"):
 		hero.add_rounds("rifle", s.rounds)
 		if hero.gun == "":
@@ -877,7 +921,7 @@ func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
 
 
 func step_noise(p: Person, loud: float) -> float:
-	return clampf(loud * 1.55, 0.0, 10.0)
+	return clampf(loud * 1.55, 0.0, 10.0) * (Gear.of("steps", [1.0, 0.7, 0.45]) if p == hero else 1.0)
 
 
 func footstep(p: Person, loud: float) -> void:
@@ -1066,8 +1110,9 @@ func _loot() -> void:
 				continue
 			var kind: String = b.ammo
 			if kind == "rifle" or hero.guns.has(kind):
-				hero.add_rounds(kind, b.rounds)
-				hud.toast(Tr.t("got_ammo") % b.rounds)
+				var many := int(b.rounds * Gear.of("pouch", [1.0, 1.5, 2.0]))
+				hero.add_rounds(kind, many)
+				hud.toast(Tr.t("got_ammo") % many)
 				Sfx.ui("take")
 				b.rounds = 0
 				if b.bomb:
@@ -1193,7 +1238,7 @@ func _save() -> void:
 	var s := stats.duplicate(true)
 	s["shots"] = hero.shots + int(stats.get("shots", 0))
 	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
-		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "side": side.states(), "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
 	var f := FileAccess.open("user://save.dat", FileAccess.WRITE)
 	f.store_var(d)
 	hud.toast(Tr.t("checkpoint"))

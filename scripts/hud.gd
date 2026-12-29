@@ -5,6 +5,7 @@ extends Control
 ## second one on the left for a finger that is free while both thumbs are busy.
 
 signal pause_pressed
+signal map_pressed
 
 const INK := Color(0.06, 0.05, 0.04)
 const PAPER := Color(0.94, 0.89, 0.78)
@@ -114,7 +115,7 @@ func _fit() -> void:
 
 func _buttons() -> Dictionary:
 	var e := _safe.end
-	var b := {"pause": [Vector2(e.x - 28, _safe.position.y + 28), 27.0]}
+	var b := {"pause": [Vector2(e.x - 28, _safe.position.y + 28), 27.0], "map": [Vector2(e.x - 94, _safe.position.y + 28), 27.0]}
 	if touch:
 		b["fire"] = [Vector2(e.x - 292, e.y - 150), 54.0]
 		b["fire_l"] = [Vector2(_safe.position.x + 168, e.y - 318), 42.0]
@@ -124,9 +125,9 @@ func _buttons() -> Dictionary:
 		b["grenade"] = [Vector2(e.x - 146, e.y - 322), 36.0]
 		b["bandage"] = [Vector2(_safe.position.x + 52, e.y - 330), 38.0]
 	if game and game.hero and touch and game.followers().size():
-		b["ord_go"] = [Vector2(_safe.position.x + 34, _safe.position.y + 96), 32.0]
+		b["ord_go"] = [Vector2(_safe.position.x + 34, _safe.position.y + 128), 32.0]
 		if game.companion:
-			b["ord_hit"] = [Vector2(_safe.position.x + 112, _safe.position.y + 96), 32.0]
+			b["ord_hit"] = [Vector2(_safe.position.x + 112, _safe.position.y + 128), 32.0]
 	if game and game.hero and game.hero.guns.size() > 1:
 		b["swap"] = [Vector2(e.x - 48, e.y - 392), 36.0] if touch else [Vector2(e.x - 60, e.y - 40), 34.0]
 	if game and not game.action.is_empty():
@@ -168,6 +169,9 @@ func _do(n: String) -> void:
 	var h := game.hero
 	if n == "pause":
 		pause_pressed.emit()
+		return
+	if n == "map":
+		map_pressed.emit()
 		return
 	if not h.alive or game.talking:
 		return
@@ -262,7 +266,7 @@ func _input(event: InputEvent) -> void:
 				game.skip_line()
 			else:
 				var b := _hit(event.position)
-				if b == "pause" or b == "swap":
+				if b == "pause" or b == "swap" or b == "map":
 					_do(b)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		touch = false
@@ -282,6 +286,7 @@ func _input(event: InputEvent) -> void:
 			KEY_E, KEY_F:
 				if not game.action.is_empty():
 					_do("act")
+			KEY_M, KEY_TAB: _do("map")
 			KEY_X: game.order("go")
 			KEY_V: game.order("hit")
 			KEY_ESCAPE: _do("pause")
@@ -477,7 +482,7 @@ func _refresh() -> void:
 	var keys := {
 		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
 		"pad": [show, btn, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
-		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, _goal, _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
+		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, _goal, game.side.line() if game.side else "", _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
 		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
@@ -506,7 +511,7 @@ func _draw_part(n: String, node: Control) -> void:
 			_status()
 			_goal_text()
 			if Quality.show_fps:
-				_text(Vector2(_safe.end.x - 66, _safe.position.y + 35), str(p.key[-1]), 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+				_text(Vector2(_safe.end.x - 132, _safe.position.y + 35), str(p.key[-1]), 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 		"ring":
 			_ring(p.key[1] if p.key[1] != Vector2.INF else _rest_l(), p.key[3], p.key[5])
 			if game.hero.gun != "":
@@ -611,7 +616,7 @@ func _grenades() -> void:
 
 func _cycle() -> float:
 	var h := game.hero
-	return maxf(Person.GUNS[h.gun].cycle, 0.3) if h.gun != "" else 1.0
+	return maxf(Person.GUNS[h.gun].cycle * h.pace_of("bolt"), 0.3) if h.gun != "" else 1.0
 
 
 ## The gun has just taken hold of someone.
@@ -765,6 +770,12 @@ func _goal_text() -> void:
 	_on.draw_rect(Rect2(p.x, p.y, w + 38.0, px + 22.0), Color(INK, 0.50 * k))
 	_on.draw_rect(Rect2(p.x, p.y, 4.0, px + 22.0), Color(SAND, k))
 	_text(Vector2(x, p.y + px + 5.0), t, px, Color(PAPER, k))
+	var more := game.side.line() if game.side else ""
+	if more != "":
+		var w2 := _medium.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		_on.draw_rect(Rect2(p.x, p.y + px + 26.0, w2 + 32.0, 30.0), Color(INK, 0.42))
+		_on.draw_rect(Rect2(p.x, p.y + px + 26.0, 4.0, 30.0), BLOOD)
+		_text(Vector2(x, p.y + px + 47.0), more, 18, PAPER)
 
 
 func _status() -> void:
@@ -789,7 +800,7 @@ func _status() -> void:
 			_text(Vector2(mid.x - 4.0, y + 5.0), str(h.in_mag), 28, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, true)
 		_text(Vector2(mid.x + 16.0, y + 4.0), "/ %d" % h.spare, 21, Color(PAPER, 0.8))
 		if h.reloading > 0.0:
-			var k: float = 1.0 - h.reloading / Person.GUNS[h.gun].reload
+			var k: float = 1.0 - h.reloading / (Person.GUNS[h.gun].reload * h.pace_of("load"))
 			_on.draw_rect(Rect2(mid.x - 60, y + 10.0, 120.0 * k, 3.0), SAND)
 	if h.hidden:
 		_text(Vector2(mid.x, mid.y - 62.0), Tr.t("quiet"), 19, Color(0.70, 0.86, 0.58), HORIZONTAL_ALIGNMENT_CENTER)
@@ -865,6 +876,10 @@ func _draw_buttons() -> void:
 				_on.draw_colored_polygon([at + Vector2(-8, -6) * k, at + Vector2(-6, -18) * k, at + Vector2(0, -28) * k, at + Vector2(6, -18) * k, at + Vector2(8, -6) * k], c)
 				_on.draw_rect(Rect2(at + Vector2(-9, -2) * k, Vector2(18, 24) * k), c)
 				_on.draw_rect(Rect2(at + Vector2(-11, 24) * k, Vector2(22, 4) * k), c)
+			"map":
+				_on.draw_polyline([at + Vector2(-13, -8), at + Vector2(-4, -12), at + Vector2(5, -8), at + Vector2(14, -12), at + Vector2(14, 8), at + Vector2(5, 12), at + Vector2(-4, 8), at + Vector2(-13, 12), at + Vector2(-13, -8)], c, 2.5, true)
+				_on.draw_line(at + Vector2(-4, -12), at + Vector2(-4, 8), c, 2.0, true)
+				_on.draw_line(at + Vector2(5, -8), at + Vector2(5, 12), c, 2.0, true)
 			"ord_go":
 				if game.holding():
 					_icon_walk(at, c)

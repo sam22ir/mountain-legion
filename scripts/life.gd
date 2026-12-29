@@ -329,7 +329,8 @@ func _air_moves(delta: float) -> void:
 		_level = Quality.step
 		for i in _wisps.size():
 			_wisps[i].visible = i < [6, 5, 3, 0][_level]
-		_shafts.visible = _level < 3
+		# From the low camera of the title they would only be scratches in the sky.
+		_shafts.visible = _level < 3 and game != null
 		var mist := stage.get_node("Valley/Mist") as Node3D
 		mist.visible = _level < 3
 	_wisp_mat.set_shader_parameter("middle", centre)

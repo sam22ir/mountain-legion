@@ -178,7 +178,7 @@ func _sight(p: Person) -> float:
 	if kind == "gunner":
 		# He watches what lies before his barrel.
 		cone = 0.8
-	if angle > cone and d > 1.6:
+	if angle > cone and d > 1.15:
 		return 0.0
 	if not game.seen(eye(), p):
 		return 0.0
@@ -266,7 +266,7 @@ func _do_post(delta: float) -> void:
 		_scan(delta)
 		return
 	if beat.size() == 1:
-		if walk_to(beat[0], 1.35, delta, 0.5):
+		if walk_to(beat[0], pace, delta, 0.5):
 			_scan(delta)
 		return
 	if _wait > 0.0:

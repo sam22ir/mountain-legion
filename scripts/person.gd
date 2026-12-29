@@ -74,6 +74,16 @@ func setup(g: Game, person: String, at: Vector3, yaw: float) -> void:
 	game.people.append(self)
 
 
+## How long he takes over the bolt and the magazine; 1 is an ordinary soldier.
+func pace_of(_what: String) -> float:
+	return 1.0
+
+
+## How fast his aim settles.
+func nerve() -> float:
+	return 1.0
+
+
 func _body(person: String) -> Figure:
 	return Figure.make(person)
 
@@ -163,7 +173,7 @@ func _physics_process(delta: float) -> void:
 	var g: Dictionary = GUNS.get(gun, {})
 	if not g.is_empty():
 		var steady := 1.0 - clampf(speed_flat() / 3.2, 0.0, 1.0) * 0.75
-		focus = move_toward(focus, steady if aiming and reloading <= 0.0 else 0.0, delta / (g.focus if focus < steady else 0.25))
+		focus = move_toward(focus, steady if aiming and reloading <= 0.0 else 0.0, delta / (g.focus * nerve() if focus < steady else 0.25))
 
 
 ## Filled in by hero, soldiers and comrades: decide where to go and what to aim at.
@@ -213,14 +223,14 @@ func _steps(delta: float) -> void:
 func _work_gun(delta: float) -> void:
 	var h := figure.hold
 	if _bolt_t >= 0.0:
-		_bolt_t += delta / (GUNS[gun].cycle * 0.86)
+		_bolt_t += delta / (GUNS[gun].cycle * pace_of("bolt") * 0.86)
 		h.bolt = clampf(_bolt_t, 0.0, 1.0)
 		if _bolt_t >= 1.0:
 			_bolt_t = -1.0
 			h.bolt = -1.0
 	if reloading > 0.0:
 		reloading -= delta
-		h.load = clampf(1.0 - reloading / GUNS[gun].reload, 0.0, 1.0)
+		h.load = clampf(1.0 - reloading / (GUNS[gun].reload * pace_of("load")), 0.0, 1.0)
 		if reloading <= 0.0:
 			var take: int = mini(GUNS[gun].mag - in_mag, spare)
 			in_mag += take
@@ -238,7 +248,7 @@ func reload() -> void:
 		return
 	_bolt_t = -1.0
 	figure.hold.bolt = -1.0
-	reloading = GUNS[gun].reload
+	reloading = GUNS[gun].reload * pace_of("load")
 	Sfx.at("reload" if gun == "rifle" else "reload_smg", global_position, -4.0)
 
 
@@ -259,7 +269,7 @@ func shoot_at(point: Vector3, extra_spread := 0.0) -> bool:
 		return false
 	var g: Dictionary = GUNS[gun]
 	in_mag -= 1
-	cool = g.cycle
+	cool = g.cycle * (pace_of("bolt") if g.bolt else 1.0)
 	var from := figure.hold.muzzle_position()
 	# The barrel may poke through a wall: then the round starts behind it.
 	var inner := chest() + Vector3(0, 0.12, 0)

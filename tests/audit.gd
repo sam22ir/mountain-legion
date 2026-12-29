@@ -42,6 +42,11 @@ func man(at: Vector3, gun := "rifle", who := "soldier") -> Soldier:
 
 func _ready() -> void:
 	seed(11)
+	# Never touch what a player has earned.
+	Gear.set_block_signals(true)
+	Gear.points = 0
+	Gear.have = {}
+	Gear.claimed = {}
 	Quality.aim = "lock"
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -64,6 +69,9 @@ func _ready() -> void:
 	await rolling()
 	await off_screen()
 	await kinds()
+	await sides()
+	await gear()
+	await hard()
 	get_tree().quit()
 
 func accuracy() -> void:
@@ -335,6 +343,7 @@ func kinds() -> void:
 			time += 1.0 / 60.0
 		var bites := h.hp
 		await ticks(240)
+		print("LOG   dog is %.1f m away, sniff %.2f mood %d" % [dog.global_position.distance_to(h.global_position), dog._sniff, dog.mood])
 		print("LOG dog %2.0f m from a man in a bush (hidden=%s): finds him after %s, then bites %.0f in 4 s" % [d, h.hidden, "%.1f s" % time if time < 20.0 else "never", bites - h.hp])
 	# Walking into the machine gun, and round it.
 	for way: String in ["front", "side"]:
@@ -416,6 +425,152 @@ func kinds() -> void:
 		await get_tree().physics_frame
 		time3 += 1.0 / 60.0
 	print("LOG attack: his man is %s after %.0f s" % ["dead" if not foe.alive else "still alive", time3])
+
+## Each side mission done the way a player would, by force; and the farm left alone.
+func sides() -> void:
+	for k: String in ["truck", "prisoner", "farm"]:
+		for help: bool in ([true, false] if k == "farm" else [true]):
+			await start(1, g.data.on_ground(Vector3(-15, 0, 80)) if g else Vector3(-15, 0, 80))
+			var m: Dictionary = g.side.all[k]
+			var c := g.data.nearest_free(g.data.cell(m.at + Vector3(-14 if k != "farm" else 9, 0, 9)))
+			h.global_position = Vector3(g.data.origin.x + c.x, 0, g.data.origin.y + c.y)
+			h.global_position = g.data.on_ground(h.global_position) + Vector3(0, 0.1, 0)
+			h.armour = 0.0
+			h.spare = 500
+			var before := [h.grenades, h.bandages, Gear.points]
+			await ticks(60)
+			var men: int = g.side._men(k)
+			print("LOG side %s: state=%d, %d men, line: %s" % [k, m.state, men, g.side.line()])
+			var time := 0.0
+			while m.state == Side.OPEN and time < 150.0:
+				await get_tree().physics_frame
+				time += 1.0 / 60.0
+				if not help and fmod(time, 20.0) < 0.02:
+					for s in m.men:
+						print("LOG   raider %s mood=%d want=%.1f beat=%s phys=%s" % [s.global_position.round(), s.mood, s.want.length(), s.beat, s.is_physics_processing()])
+				if not help:
+					h.global_position = g.data.on_ground(m.at + Vector3(14, 0, 42)) + Vector3(0, 0.1, 0)
+					continue
+				if k == "truck" and int(time) == 2 and m.men.size() and g.side._charge < 0.0 and h.busy <= 0.0:
+					h.global_position = g.data.on_ground(Side.TRUCK + Vector3(0, 0, -4.0)) + Vector3(0, 0.1, 0)
+					await ticks(3)
+					print("LOG   offered at the truck: ", g.action.get("key", "nothing"))
+					g.act()
+					await ticks(100)
+					h.global_position = g.data.on_ground(Side.TRUCK + Vector3(-22, 0, -6)) + Vector3(0, 0.1, 0)
+				if k == "prisoner" and int(time) == 2 and h.busy <= 0.0:
+					h.global_position = g.side._farmer.global_position + Vector3(1.2, 0.1, 0.6)
+					await ticks(3)
+					print("LOG   offered at the farmer: ", g.action.get("key", "nothing"))
+					g.act()
+					await ticks(90)
+				if k == "farm" and fmod(time, 1.0) < 0.02:
+					for s in m.men:
+						if is_instance_valid(s) and s.alive:
+							s.take_hit(999, h.global_position, h)
+							break
+			await ticks(30)
+			print("LOG   %s after %.0f s: state=%d (2 done, 3 lost) burnt=%.0f%% grenades +%d bandages +%d supplies +%d guns=%s" % [k, time, m.state, g.side.burnt * 100, h.grenades - before[0], h.bandages - before[1], Gear.points - before[2], h.guns.keys()])
+	# Everything saved comes back.
+	var v: Dictionary = main._saved()
+	print("LOG saved side states: ", v.get("side", {}))
+
+## What the gear does, step by step.
+func gear() -> void:
+	Gear.points = 99
+	for n: String in Gear.LIST:
+		for st in 3:
+			Gear.have = {n: st}
+			await start(5, Vector3(31, 0, -46))
+			match n:
+				"steady": print("LOG gear steady %d: focus takes %.2f s" % [st, Person.GUNS.rifle.focus * h.nerve()])
+				"bolt": print("LOG gear bolt %d: %.2f s between shots, reload %.2f s" % [st, Person.GUNS.rifle.cycle * h.pace_of("bolt"), Person.GUNS.rifle.reload * h.pace_of("load")])
+				"coat": print("LOG gear coat %d: a rifle hit takes %.0f of 100" % [st, 100.0 * h.armour])
+				"steps": print("LOG gear steps %d: running is heard at %.1f m" % [st, g.step_noise(h, 4.3)])
+				"medic":
+					await clear()
+					h.hp = 10.0
+					h.bandage()
+					await ticks(160)
+					print("LOG gear medic %d: a bandage heals %.0f" % [st, h.hp - 10.0])
+				"pouch": print("LOG gear pouch %d: starts with %d grenades, %d bandages" % [st, h.grenades, h.bandages])
+	Gear.have = {}
+
+## The same fight on the three levels.
+func hard() -> void:
+	for lv in 3:
+		Quality.hard = lv
+		var total := 0.0
+		for t in 16:
+			await start(5, Vector3(31, 0, -58))
+			await clear()
+			for i in 4:
+				var a := TAU * i / 4 + 0.4
+				var s := man(Vector3(31, 0, -58) + Vector3(cos(a), 0, sin(a)) * 13.0)
+				s.alert(h.global_position, h)
+			var time := 0.0
+			while h.alive and time < 60.0:
+				await get_tree().physics_frame
+				time += 1.0 / 60.0
+				h.stick = Vector2.from_angle(time * 0.9) * 0.9
+			total += time
+		print("LOG level %d: four men, hero runs about: lives %.1f s" % [lv, total / 16.0])
+	Quality.hard = 1
+
+func again() -> void:
+	for t in 8:
+		await start(5, Vector3(44, 0, -54.4))
+		await clear()
+		var s := man(Vector3(30.5, 0, -54.4), "lmg", "gunner")
+		s.look_yaw_now(PI)
+		var time := 0.0
+		var when := -1.0
+		while h.alive and s.alive and time < 25.0:
+			await get_tree().physics_frame
+			time += 1.0 / 60.0
+			var to := s.global_position - h.global_position
+			h.low = true
+			h.stick = Vector2(to.x, to.z).normalized() if to.length() > 1.5 else Vector2.ZERO
+			if when < 0.0 and s.mood != Soldier.Mood.POST:
+				when = to.length()
+			if not g.action.is_empty() and g.action.has("who"):
+				g.act()
+		print("LOG gunner try %d: %s after %.1f s, hero alive=%s at %s, noticed at %.1f m (yaw %.1f)" % [t, "dead" if not s.alive else "alive", time, h.alive, h.global_position.round(), when, s._yaw])
+	for t in 8:
+		await start(5, [Vector3(-6, 0, -50), Vector3(20, 0, -28), Vector3(62, 0, -60), Vector3(44, 0, -30)][t % 4], {"along": true})
+		h.armour = 0.0
+		g.meziane.global_position = h.global_position + Vector3(1, 0.1, 1)
+		await ticks(30)
+		var foe: Soldier = null
+		for p in g.people:
+			if p is Soldier and not (p is Dog) and (foe == null or p.global_position.distance_to(h.global_position) < foe.global_position.distance_to(h.global_position)):
+				foe = p
+		var d := foe.global_position.distance_to(h.global_position)
+		h.mark = foe
+		g.order("hit")
+		var time := 0.0
+		while foe.alive and time < 40.0:
+			await get_tree().physics_frame
+			time += 1.0 / 60.0
+		var c := g.meziane
+		print("LOG attack try %d from %.0f m: %s after %.0f s; he is %.1f m from him, low=%s down=%.1f sees=%s mag=%d want=%.1f fixed=%s" % [t, d, "dead" if not foe.alive else "ALIVE", time, c.global_position.distance_to(foe.global_position), c.low, c._down, g.seen(c.eye(), foe), c.in_mag, c.want.length(), foe.fixed])
+	# The dead stay dead.
+	await start(5, Vector3(31, 0, -46))
+	h.armour = 0.0
+	var n := 0
+	for p in g.people.duplicate():
+		if p is Soldier and p.id != "" and n < 6:
+			p.take_hit(9999, h.global_position, h)
+			n += 1
+	await ticks(30)
+	g._save()
+	await main.play(main._saved())
+	g = main.game
+	var left := 0
+	for p in g.people:
+		if p is Soldier and p.id != "":
+			left += 1
+	print("LOG killed %d, saved, loaded: %d of the outpost are there" % [n, left])
 
 func rolling() -> void:
 	for roll: bool in [false, true]:

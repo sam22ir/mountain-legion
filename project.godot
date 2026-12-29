@@ -17,6 +17,7 @@ config/quit_on_go_back=false
 Tr="*res://scripts/tr.gd"
 Sfx="*res://scripts/sfx.gd"
 Quality="*res://scripts/quality.gd"
+Gear="*res://scripts/gear.gd"
 
 [display]
 

@@ -41,7 +41,6 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("stride", _stride)
 		m.set_shader_parameter("walk", clampf(v * 0.45, 0.0, 2.1))
 		m.set_shader_parameter("graze", -0.35 * sin(_snap * PI))
-	position.z = 0.0
 
 
 func snap() -> void:
