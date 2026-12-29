@@ -14,6 +14,7 @@ static func make() -> Stage:
 		s.data.prepare()
 	s.add_child((load("res://world/valley.scn") as PackedScene).instantiate())
 	s._plant()
+	s._spare_shadows()
 	s._light()
 	return s
 
@@ -38,6 +39,13 @@ func _plant() -> void:
 	add_child(green)
 
 
+## The hills and the small things on the ground cast no shadow anyone would miss.
+func _spare_shadows() -> void:
+	for m: MeshInstance3D in get_node("Valley").find_children("*", "MeshInstance3D", true, false):
+		if m.get_parent().name == "Ground" or m.get_aabb().size.y * m.scale.y < 0.3:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _light() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -46,7 +54,7 @@ func _light() -> void:
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 46.0
+	sun.directional_shadow_max_distance = 40.0
 	sun.directional_shadow_fade_start = 0.9
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.2

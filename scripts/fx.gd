@@ -119,11 +119,38 @@ func _make(name: String, copies: int, amount: int, life: float, colour: Color, s
 	_next[name] = 0
 
 
+func show_all(at: Vector3) -> void:
+	for n: String in _sets:
+		puff(n, at)
+	stain(at)
+	_star.global_position = at
+	_star.visible = true
+	for l in _flash:
+		l.global_position = at
+		l.omni_range = 40.0
+		l.light_energy = 0.4
+		l.visible = true
+
+
+func hide_all() -> void:
+	_star.visible = false
+	for l in _flash:
+		l.visible = false
+	for n: String in _sets:
+		for p: CPUParticles3D in _sets[n]:
+			p.emitting = false
+			# Out of sight until the next puff, which starts it afresh.
+			p.visible = false
+	while _pools.size():
+		_pools.pop_back().queue_free()
+
+
 func puff(name: String, at: Vector3, dir := Vector3.UP) -> void:
 	var list: Array = _sets[name]
 	var p: CPUParticles3D = list[_next[name]]
 	_next[name] = (_next[name] + 1) % list.size()
 	p.look_at_from_position(at, at + dir, Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.RIGHT)
+	p.visible = true
 	p.restart()
 
 

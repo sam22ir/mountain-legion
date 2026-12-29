@@ -25,6 +25,10 @@ var _stay := 0.0
 var _stay_target := 0.0
 var _time := 0.0
 var _dead := false
+## Bones are worked out every so many frames: 1 for whoever is close, more for a man nobody can see.
+var every := 1
+var _owed := 0.0
+var _count := randi() % 4
 
 
 static func make(who: String) -> Figure:
@@ -55,6 +59,8 @@ func _build(body: Node3D) -> void:
 	body.add_child(tree)
 	tree.anim_player = NodePath("../Moves")
 	tree.active = true
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	hold = WeaponHold.new()
 	hold.name = "Hold"
 	skeleton.add_child(hold)
@@ -139,6 +145,12 @@ func _tree() -> AnimationNodeBlendTree:
 func _process(delta: float) -> void:
 	if _dead:
 		return
+	_owed += delta
+	_count += 1
+	if _count % every != 0:
+		return
+	delta = _owed
+	_owed = 0.0
 	_time += delta
 	_shown = _shown.lerp(velocity, 1.0 - exp(-10.0 * delta))
 	_crouch = lerpf(_crouch, crouch, 1.0 - exp(-9.0 * delta))
@@ -167,6 +179,8 @@ func _process(delta: float) -> void:
 	hold.crouch = _crouch
 	hold.sprint = lerpf(hold.sprint, smoothstep(JOG + 0.4, SPRINT - 0.3, speed) if dir.y > 0.7 else 0.0, 1.0 - exp(-10.0 * delta))
 	hold.stride = lerpf(hold.stride, clampf(speed / JOG, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
+	tree.advance(delta)
+	skeleton.advance(delta)
 
 
 func length_of(clip: String) -> float:

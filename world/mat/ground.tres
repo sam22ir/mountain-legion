@@ -3,7 +3,6 @@
 [ext_resource type="Shader" path="res://shaders/ground.gdshader" id="1_614qm"]
 [ext_resource type="Texture2D" path="res://world/blotch.png" id="2_8aqgr"]
 [ext_resource type="Texture2D" path="res://art/surfaces/burnt.jpg" id="3_6n04s"]
-[ext_resource type="Texture2D" path="res://art/surfaces/cliff_n.jpg" id="4_6ndlq"]
 [ext_resource type="Texture2D" path="res://art/surfaces/cliff.jpg" id="5_7m4h4"]
 [ext_resource type="Texture2D" path="res://art/surfaces/dirt_n.jpg" id="6_3y52q"]
 [ext_resource type="Texture2D" path="res://art/surfaces/dirt.jpg" id="7_cxe13"]
@@ -20,7 +19,6 @@ shader_parameter/path_tex = ExtResource("9_tpy8t")
 shader_parameter/cliff_tex = ExtResource("5_7m4h4")
 shader_parameter/burnt_tex = ExtResource("3_6n04s")
 shader_parameter/dirt_n = ExtResource("6_3y52q")
-shader_parameter/cliff_n = ExtResource("4_6ndlq")
 shader_parameter/splat = ExtResource("10_7i46c")
 shader_parameter/blotch = ExtResource("2_8aqgr")
 shader_parameter/origin = Vector2(-110.25, -130.25)

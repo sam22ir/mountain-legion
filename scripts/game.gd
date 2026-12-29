@@ -284,6 +284,7 @@ func _physics_process(delta: float) -> void:
 		_sleepers()
 	_story(delta)
 	_find_action()
+	_pace()
 	var fight := false
 	for p in people:
 		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
@@ -333,6 +334,11 @@ func _story(delta: float) -> void:
 func _send_patrol() -> void:
 	var road: Array[Vector3] = [Vector3(25, 0, 4), Vector3(-9, 0, 4.2), Vector3(-15, 0, 0), Vector3(-20, 0, -10), Vector3(-10, 0, -22), Vector3(8, 0, -30), Vector3(26, 0, -35)]
 	for i in 6:
+		# One at a time: six men in one picture would be felt.
+		if i > 0:
+			await _wait(0.05)
+			if hero == null or not is_inside_tree():
+				return
 		var side := 1.1 if i % 2 else -1.1
 		var pts: Array[Vector3] = []
 		for r in road:
@@ -395,6 +401,10 @@ func _outpost(delta: float) -> void:
 
 func _reinforce(n: int) -> void:
 	for i in n:
+		if i > 0:
+			await _wait(0.05)
+			if over or not is_inside_tree():
+				return
 		var at := Vector3(29.0 + i * 1.5, 0, -31.0 + i)
 		var s := _soldier(at, [Vector3(30.5, 0, -50)] as Array[Vector3], PI, "smg" if i == 0 else "rifle")
 		s.alert(hero.global_position, hero)
@@ -662,6 +672,18 @@ func ray(a: Vector3, b: Vector3, mask: int) -> Dictionary:
 	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask))
 
 
+## At most two men work out a way in the same moment; the rest a blink later.
+var _turn_at := -1
+var _turns := 0
+func path_turn() -> bool:
+	var now := Engine.get_physics_frames()
+	if now != _turn_at:
+		_turn_at = now
+		_turns = 0
+	_turns += 1
+	return _turns <= 2
+
+
 func seen(from: Vector3, p: Person) -> bool:
 	return ray(from, p.chest(), 1).is_empty() or ray(from, p.eye(), 1).is_empty()
 
@@ -857,6 +879,42 @@ func _sleepers() -> void:
 	for b in bodies:
 		if is_instance_valid(b.who):
 			b.who.visible = b.at.distance_to(h) < 48.0
+
+
+## Whoever is on the screen moves at full rate; the others only as often as their aim needs.
+func _pace() -> void:
+	var n := Engine.get_physics_frames()
+	for i in people.size():
+		if (n + i) % 6 == 0 and people[i] != hero:
+			var p := people[i]
+			var at := p.global_position + Vector3(0, 1, 0)
+			var near := camera.is_position_in_frustum(at) or camera.is_position_in_frustum(at + (_cam_at - at).normalized() * 2.5)
+			p.figure.every = 1 if near else 4
+
+
+## Shows every person, puff, flash and picture once behind the loading screen. The phone prepares
+## each of them the first time it is drawn; without this the first shot of a game would stutter.
+func warm_up() -> void:
+	var at := hero.global_position + Vector3(0, 1.0, 0)
+	var shown: Array[Node3D] = []
+	var x := -3.0
+	for f: String in ["soldier", "sergeant", "meziane", "yanis"]:
+		var b: Node3D = load("res://art/people/%s.glb" % f).instantiate()
+		shown.append(b)
+	for f: String in ["rifle", "smg", "grenade", "knife"]:
+		shown.append((load("res://art/props/%s.glb" % f) as PackedScene).instantiate())
+	for n in shown:
+		add_child(n)
+		n.global_position = at + Vector3(x, 0, 0)
+		x += 0.8
+	fx.show_all(at)
+	bullets.show_one(at)
+	_camera(1.0)
+	for i in 6:
+		await get_tree().process_frame
+	for n in shown:
+		n.queue_free()
+	fx.hide_all()
 
 
 func _camera(delta: float) -> void:

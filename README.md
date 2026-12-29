@@ -10,7 +10,7 @@ A top-down tactical shooter for Android, made in Godot 4.7. A young shepherd in 
 
 ## Play
 
-- **Phone:** left thumb moves (a small push walks, past the ring sprints), right thumb aims, and pushing it to the edge fires.
+- **Phone:** left thumb moves (a small push walks, past the ring sprints), right stick only aims. The red buttons fire: one by the right thumb (hold and drag it to steer the gun too), one on the left for a free finger.
 - **PC:** WASD, Shift sprint, C crouch, Space roll, hold right mouse to aim, left to fire, R reload, G grenade, H bandage, Q change gun, E act.
 
 ## Build
@@ -19,7 +19,7 @@ Open the folder in Godot 4.7.2, or:
 
 ```
 godot --headless --import
-godot --headless --export-debug Android build/mountain-legion.apk
+godot --headless --export-release Android build/mountain-legion.apk   # signing: see CLAUDE.md
 ```
 
 The Android export signs with `tools/android/debug.keystore` (alias `androiddebugkey`, password `android`) so that a

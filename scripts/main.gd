@@ -116,6 +116,17 @@ func _settings(box: Control, again: Callable) -> void:
 		Sfx.set_on(not Sfx.on)
 		again.call())
 	s.custom_minimum_size.x = 145
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 10)
+	box.add_child(row2)
+	var p := _button(row2, Tr.t("picture") + ": " + Tr.t(Quality.mode), func() -> void:
+		Quality.set_mode(Quality.MODES[(Quality.MODES.find(Quality.mode) + 1) % Quality.MODES.size()])
+		again.call())
+	p.custom_minimum_size.x = 145
+	var f := _button(row2, "FPS: " + Tr.t("on" if Quality.show_fps else "off"), func() -> void:
+		Quality.set_fps(not Quality.show_fps)
+		again.call())
+	f.custom_minimum_size.x = 145
 
 
 func _saved() -> Dictionary:
@@ -159,12 +170,26 @@ func _clear() -> void:
 
 
 func play(saved: Dictionary) -> void:
+	if _screen == "loading":
+		return
 	_clear()
+	_screen = "loading"
+	var cover := ColorRect.new()
+	cover.color = INK
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.z_index = 10
+	var l := _label(Tr.t("loading"), 30, SAND)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cover.add_child(l)
+	layer.add_child(cover)
+	# Two pictures, so the word is really on the glass before the work starts.
+	await get_tree().process_frame
 	await get_tree().process_frame
 	if menu:
 		menu.queue_free()
 		menu = null
-	_screen = ""
 	# Put the radio mast back if an earlier try felled it.
 	var mast: Node3D = stage.get_node("Valley/mast")
 	if mast.has_meta("up"):
@@ -179,6 +204,9 @@ func play(saved: Dictionary) -> void:
 	add_child(game)
 	game.finished.connect(_end)
 	game.start(stage, hud, saved)
+	await game.warm_up()
+	_screen = ""
+	cover.queue_free()
 
 
 func _pause() -> void:
@@ -230,6 +258,7 @@ func _end(won: bool, stats: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	Quality.watching = _screen == "" and game != null and not game.talking and not game.over and game.stats.time > 3.0
 	if _screen == "title":
 		# A slow look over the burnt village.
 		var a := sin(_t * 0.06) * 0.35 + 0.35

@@ -313,7 +313,7 @@ func walk_to(goal: Vector3, speed: float, delta: float, near := 0.6) -> bool:
 	if flat < near:
 		want = Vector3.ZERO
 		return true
-	if goal.distance_to(_path_goal) > 1.2 or (_path_wait <= 0.0 and speed_flat() < 0.2):
+	if (goal.distance_to(_path_goal) > 1.2 or (_path_wait <= 0.0 and speed_flat() < 0.2)) and game.path_turn():
 		_path_goal = goal
 		_path = game.data.path(global_position, goal)
 		_path_i = 0

@@ -1,0 +1,122 @@
+extends Node
+## How finely the valley is drawn. On Auto it starts at a size most phones hold at 60 pictures
+## a second, and goes a step lower when this one does not keep up. Words and buttons stay sharp.
+
+## Lines the 3D picture is drawn with, edge smoothing, shadow size, soft shadow edges, how coarse far shapes may be.
+const STEPS := [
+	{"lines": 1080, "msaa": Viewport.MSAA_2X, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 1.0},
+	{"lines": 760, "msaa": Viewport.MSAA_2X, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 2.0},
+	{"lines": 620, "msaa": Viewport.MSAA_2X, "shadow": 1536, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 2.5},
+	{"lines": 520, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 3.0},
+]
+const MODES := ["auto", "sharp", "fast"]
+
+var mode := "auto"
+var show_fps := false
+var step := 1
+## Set by the game while someone is really playing: only then the speed counts.
+var watching := false
+var fps := 60.0
+var _last := 0
+var _spent := 0.0
+var _frames := 0
+var _slow := 0
+var _before := 0.0
+var _settled := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.has_feature("mobile"):
+		# A 120 Hz screen would only make the phone hot.
+		Engine.max_fps = 60
+	var c := ConfigFile.new()
+	if c.load("user://settings.cfg") == OK:
+		mode = c.get_value("game", "picture", "auto")
+		show_fps = c.get_value("game", "fps", false)
+		step = clampi(c.get_value("game", "picture_step", 1), 0, STEPS.size() - 1)
+	get_viewport().size_changed.connect(_apply)
+	set_mode(mode, false)
+
+
+func set_mode(m: String, keep := true) -> void:
+	mode = m if MODES.has(m) else "auto"
+	if mode == "sharp":
+		step = 0
+	elif mode == "fast":
+		step = 3
+	elif keep:
+		step = 1
+	_settled = false
+	_before = 0.0
+	_apply()
+	if keep:
+		_save()
+
+
+func set_fps(on: bool) -> void:
+	show_fps = on
+	_save()
+
+
+func _save() -> void:
+	var c := ConfigFile.new()
+	c.load("user://settings.cfg")
+	c.set_value("game", "picture", mode)
+	c.set_value("game", "picture_step", step)
+	c.set_value("game", "fps", show_fps)
+	c.save("user://settings.cfg")
+
+
+func scale_now() -> float:
+	var high := float(mini(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y))
+	return clampf(STEPS[step].lines / maxf(high, 1.0), 0.35, 1.0)
+
+
+func _apply() -> void:
+	var s: Dictionary = STEPS[step]
+	var v := get_viewport()
+	v.scaling_3d_scale = scale_now()
+	v.msaa_3d = s.msaa
+	v.mesh_lod_threshold = s.lod
+	RenderingServer.directional_shadow_atlas_set_size(s.shadow, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(s.soft)
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _last) / 1000.0
+	_last = now
+	if ms > 0.0 and ms < 1000.0:
+		fps = lerpf(fps, 1000.0 / ms, 0.05)
+	if mode != "auto" or not watching or get_tree().paused or _settled or not OS.has_feature("mobile"):
+		_spent = 0.0
+		_frames = 0
+		_slow = 0
+		return
+	if ms > 250.0:
+		return
+	_spent += ms
+	_frames += 1
+	if ms > 20.0:
+		_slow += 1
+	if _spent < 2500.0:
+		return
+	var mean := _spent / _frames
+	var bad := _slow > _frames * 0.2
+	_spent = 0.0
+	_frames = 0
+	_slow = 0
+	if _before > 0.0 and mean > _before * 0.95:
+		# Fewer dots did not help, so dots are not the trouble: keep the better picture.
+		step -= 1
+		_settled = true
+		_apply()
+		_save()
+		return
+	_before = 0.0
+	if bad and step < STEPS.size() - 1:
+		_before = mean
+		step += 1
+		_apply()
+		_save()

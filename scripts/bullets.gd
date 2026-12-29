@@ -35,6 +35,15 @@ func fire(by: Person, from: Vector3, dir: Vector3, damage: float) -> void:
 	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "gone": 0.0, "t": t, "near": {}})
 
 
+## Draws one round for a moment, so the phone knows how before the first real one.
+func show_one(at: Vector3) -> void:
+	var t := MeshInstance3D.new()
+	t.mesh = _mesh
+	add_child(t)
+	t.global_position = at
+	get_tree().create_timer(0.3).timeout.connect(t.queue_free)
+
+
 func _physics_process(delta: float) -> void:
 	for i in range(_live.size() - 1, -1, -1):
 		var b := _live[i]

@@ -12,12 +12,24 @@
   spoken in Algerian Darija (`audio/voice/<text key>.ogg`) whatever the text language; the Arabic subtitles are the spoken words.
   The Darija was written by Claude and needs Samir's ear.
 
+- Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
+- Speed on the phone: `scripts/quality.gd` picks how many lines the 3D picture gets and lowers it by itself. Samir's phone: Snapdragon 6 Gen 1, 12 GB.
+  Anything new that is drawn or loaded for the first time in a fight goes into `Game.warm_up()`. `Hud` redraws a part only when its key changes.
+  Give him the release build (below), never the debug one: it is slower.
+
 ## Check
 
 ```
 godot --headless --import
 godot --headless --fixed-fps 60 res://tests/bot.tscn -- god until=600      # must end with won=true
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
+```
+
+`tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
+
+```
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$PWD/tools/android/debug.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+godot --headless --export-release Android build/mountain-legion.apk      # raise version/code in export_presets.cfg first
 ```
 
 `touch.tscn` needs a window. The bot takes `step=N`, `at=x,z`, `seed=N`, `quiet`, `shots=folder every=seconds`.

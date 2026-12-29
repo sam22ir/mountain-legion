@@ -34,6 +34,10 @@ func _ready() -> void:
 		p.panning_strength = 0.8
 		add_child(p)
 		_pool.append(p)
+	# Read from the disk now, not in the middle of a fight.
+	for n: String in SETS:
+		for i in int(SETS[n]):
+			_streams["%s_%d" % [n, i]] = load("res://audio/%s_%d.wav" % [n, i])
 	_ui = AudioStreamPlayer.new()
 	_ui.max_polyphony = 4
 	add_child(_ui)

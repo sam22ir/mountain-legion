@@ -297,7 +297,6 @@ func _ground() -> void:
 	for t in ["grass", "dirt", "path", "cliff", "burnt"]:
 		m.set_shader_parameter(t + "_tex", _tex("surfaces/%s.jpg" % t))
 	m.set_shader_parameter("dirt_n", _tex("surfaces/dirt_n.jpg"))
-	m.set_shader_parameter("cliff_n", _tex("surfaces/cliff_n.jpg"))
 	m.set_shader_parameter("splat", load("res://world/splat.png"))
 	m.set_shader_parameter("blotch", load("res://world/blotch.png"))
 	m.set_shader_parameter("origin", Vector2(X0, Z0) - Vector2(0.25, 0.25))

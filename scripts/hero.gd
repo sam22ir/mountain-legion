@@ -180,6 +180,22 @@ func think(delta: float) -> void:
 		_pull()
 
 
+## Where he would point the gun by himself: at the nearest man in front of him, or straight ahead.
+func guess_dir() -> Vector2:
+	var f := look_dir()
+	var best := 26.0
+	for p in game.people:
+		if not p.alive or p.side == side or not p.is_in_group("shootable"):
+			continue
+		var to := p.global_position - global_position
+		to.y = 0
+		var d := to.length()
+		if d < best and rad_to_deg(forward().angle_to(to)) < 60.0 and game.seen(eye(), p):
+			best = d
+			f = to
+	return Vector2(f.x, f.z).normalized()
+
+
 func _aim(mouse: bool) -> void:
 	target = null
 	if not aiming:
