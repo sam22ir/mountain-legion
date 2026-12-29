@@ -901,6 +901,7 @@ func warm_up() -> void:
 	for f: String in ["soldier", "sergeant", "meziane", "yanis"]:
 		var b: Node3D = load("res://art/people/%s.glb" % f).instantiate()
 		shown.append(b)
+		(b.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_overlay = Hero.RIM
 	for f: String in ["rifle", "smg", "grenade", "knife"]:
 		shown.append((load("res://art/props/%s.glb" % f) as PackedScene).instantiate())
 	for n in shown:

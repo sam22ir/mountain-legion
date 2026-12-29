@@ -10,9 +10,12 @@ const STEPS := [
 	{"lines": 520, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "soft": RenderingServer.SHADOW_QUALITY_HARD, "lod": 3.0},
 ]
 const MODES := ["auto", "sharp", "fast"]
+## "lock": the gun finds its man. "free": it points where the thumb points.
+const AIMS := ["lock", "free"]
 
 var mode := "auto"
 var show_fps := false
+var aim := "lock"
 var step := 1
 ## Set by the game while someone is really playing: only then the speed counts.
 var watching := false
@@ -34,9 +37,12 @@ func _ready() -> void:
 	if c.load("user://settings.cfg") == OK:
 		mode = c.get_value("game", "picture", "auto")
 		show_fps = c.get_value("game", "fps", false)
-		step = clampi(c.get_value("game", "picture_step", 1), 0, STEPS.size() - 1)
+		aim = c.get_value("game", "aim", "lock")
+		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
+		step = clampi(c.get_value("game", "picture_step_3", 1), 0, STEPS.size() - 1)
 	get_viewport().size_changed.connect(_apply)
 	set_mode(mode, false)
+	_measure()
 
 
 func set_mode(m: String, keep := true) -> void:
@@ -56,14 +62,33 @@ func set_mode(m: String, keep := true) -> void:
 
 func set_fps(on: bool) -> void:
 	show_fps = on
+	_measure()
 	_save()
+
+
+func set_aim(a: String) -> void:
+	aim = a
+	_save()
+
+
+func _measure() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), show_fps)
+
+
+## What a picture costs, for tracking down slowness: script and physics, then handing it to the graphics chip.
+func report() -> String:
+	var v := get_viewport().get_viewport_rid()
+	return "%d fps  %d%%  %d+%d ms" % [roundi(fps), roundi(scale_now() * 100.0),
+		roundi((Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0),
+		roundi(RenderingServer.viewport_get_measured_render_time_cpu(v) + RenderingServer.get_frame_setup_time_cpu())]
 
 
 func _save() -> void:
 	var c := ConfigFile.new()
 	c.load("user://settings.cfg")
 	c.set_value("game", "picture", mode)
-	c.set_value("game", "picture_step", step)
+	c.set_value("game", "picture_step_3", step)
+	c.set_value("game", "aim", aim)
 	c.set_value("game", "fps", show_fps)
 	c.save("user://settings.cfg")
 

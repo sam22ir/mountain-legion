@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cn5k6jbhkvduk"
-path="res://.godot/imported/lantern_Lantern_01_brass_diff_1k_2.png-318f4932fcd1aaadf9cfc8794629901b.ctex"
+path.s3tc="res://.godot/imported/lantern_Lantern_01_brass_diff_1k_2.png-318f4932fcd1aaadf9cfc8794629901b.s3tc.ctex"
+path.etc2="res://.godot/imported/lantern_Lantern_01_brass_diff_1k_2.png-318f4932fcd1aaadf9cfc8794629901b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "48a50fc8f0461975bf20e8970d040289"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://art/props/lantern_Lantern_01_brass_diff_1k_2.png"
-dest_files=["res://.godot/imported/lantern_Lantern_01_brass_diff_1k_2.png-318f4932fcd1aaadf9cfc8794629901b.ctex"]
+dest_files=["res://.godot/imported/lantern_Lantern_01_brass_diff_1k_2.png-318f4932fcd1aaadf9cfc8794629901b.s3tc.ctex", "res://.godot/imported/lantern_Lantern_01_brass_diff_1k_2.png-318f4932fcd1aaadf9cfc8794629901b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

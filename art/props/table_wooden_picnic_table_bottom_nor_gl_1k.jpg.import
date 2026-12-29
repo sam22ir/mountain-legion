@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xx14l4du6d04"
-path="res://.godot/imported/table_wooden_picnic_table_bottom_nor_gl_1k.jpg-0788bdd80fb40cbc37bf24d0dd08c3a0.ctex"
+path.s3tc="res://.godot/imported/table_wooden_picnic_table_bottom_nor_gl_1k.jpg-0788bdd80fb40cbc37bf24d0dd08c3a0.s3tc.ctex"
+path.etc2="res://.godot/imported/table_wooden_picnic_table_bottom_nor_gl_1k.jpg-0788bdd80fb40cbc37bf24d0dd08c3a0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "506d1f7573506b216a43fd2c2773bada"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://art/props/table_wooden_picnic_table_bottom_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/table_wooden_picnic_table_bottom_nor_gl_1k.jpg-0788bdd80fb40cbc37bf24d0dd08c3a0.ctex"]
+dest_files=["res://.godot/imported/table_wooden_picnic_table_bottom_nor_gl_1k.jpg-0788bdd80fb40cbc37bf24d0dd08c3a0.s3tc.ctex", "res://.godot/imported/table_wooden_picnic_table_bottom_nor_gl_1k.jpg-0788bdd80fb40cbc37bf24d0dd08c3a0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

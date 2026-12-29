@@ -30,7 +30,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 t = texture(albedo_tex, UV);
+	// Thin leaves melt into blobs in the smaller copies, so a slightly bigger one is taken.
+	vec4 t = texture(albedo_tex, UV, grass ? -1.6 : -0.8);
 	if (t.a < cut) {
 		discard;
 	}

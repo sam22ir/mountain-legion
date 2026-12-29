@@ -10,6 +10,7 @@ const INK := Color(0.06, 0.05, 0.04)
 const PAPER := Color(0.94, 0.89, 0.78)
 const SAND := Color(0.86, 0.66, 0.36)
 const BLOOD := Color(0.80, 0.20, 0.13)
+const GOLD := Color(1.0, 0.80, 0.36)
 const RING := 78.0
 ## The gun stays up this long after the aiming thumb lifts, so the same thumb can go and fire.
 const AIM_STAYS := 1.6
@@ -37,6 +38,7 @@ var _due := 0.0
 var _due_shots := 0
 var _aim_dir := Vector2.ZERO
 var _aim_keep := 0.0
+var _lock_t := 9.0
 var _on: CanvasItem
 ## Parts that seldom change are drawn once and left alone.
 var _parts := {}
@@ -65,7 +67,7 @@ func _ready() -> void:
 	_label = _text_box(24)
 	_letter_label = _text_box(26)
 	_letter_label.add_theme_color_override("font_color", Color(0.20, 0.15, 0.10))
-	for n: String in ["state", "pad", "stick_r", "stick_l", "ring"]:
+	for n: String in ["state", "pad", "stick_r", "stick_l", "arc", "ring"]:
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(c)
@@ -279,6 +281,10 @@ func _controls(delta: float) -> void:
 		elif _right >= 0:
 			_aim_keep = maxf(_aim_keep, 0.1) if _aim_keep > 0.0 else 0.0
 		var f := (_fire_now - _fire_at) / RING if _fire >= 0 else Vector2.ZERO
+		h.steer = r.length() > 0.22 or _right < 0 and f.length() > 0.5
+		if not h.steer and h.locked:
+			var to := h.locked.global_position - h.global_position
+			_aim_dir = Vector2(to.x, to.z).normalized()
 		if _fire >= 0:
 			_aim_keep = maxf(_aim_keep, 0.9)
 			# The finger that fires can steer too, when no thumb is aiming.
@@ -297,6 +303,7 @@ func _controls(delta: float) -> void:
 	else:
 		h.stick = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).limit_length(1.0)
 		h.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
+		h.steer = true
 		h.trigger = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not game.talking
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or h.trigger:
 			var m := get_viewport().get_mouse_position()
@@ -354,6 +361,7 @@ func _process(delta: float) -> void:
 	_goal_t += delta
 	_hint_t = maxf(_hint_t - delta, 0.0)
 	_line_t += delta
+	_lock_t += delta
 	_talk_k = move_toward(_talk_k, 1.0 if game.talking else 0.0, delta * 3.5)
 	for q in _toasts:
 		q.t += delta
@@ -421,9 +429,10 @@ func _refresh() -> void:
 		ll = _left_now - _left_at if _left >= 0 else Vector2.ZERO
 		rr = _right_now - _right_at if _right >= 0 else Vector2.ZERO
 	var keys := {
-		"pad": [show, btn, h.low, h.grenades, h.bandages, _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
+		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
+		"pad": [show, btn, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
 		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, _goal, _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
-			roundi(Quality.fps) if Quality.show_fps else 0],
+			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
 		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
 		"stick_r": [show and touch and h.gun != "", _right >= 0 or rr != Vector2.ZERO],
@@ -435,6 +444,8 @@ func _refresh() -> void:
 			p.node.queue_redraw()
 	# The two knobs only move.
 	_parts["stick_l"].node.position = (_left_at if _left >= 0 and not bot else _rest_l()) + ll.limit_length(RING)
+	_parts["arc"].node.position = _right_at if _right >= 0 and not bot else _rest_r()
+	_parts["arc"].node.rotation = rr.angle()
 	_parts["stick_r"].node.position = (_right_at if _right >= 0 and not bot else _rest_r()) + rr.limit_length(RING)
 
 
@@ -449,11 +460,15 @@ func _draw_part(n: String, node: Control) -> void:
 			_status()
 			_goal_text()
 			if Quality.show_fps:
-				_text(Vector2(_safe.end.x - 66, _safe.position.y + 35), "%d fps  %d%%" % [roundi(Quality.fps), roundi(Quality.scale_now() * 100.0)], 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+				_text(Vector2(_safe.end.x - 66, _safe.position.y + 35), str(p.key[-1]), 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 		"ring":
 			_ring(p.key[1] if p.key[1] != Vector2.INF else _rest_l(), p.key[3], p.key[5])
 			if game.hero.gun != "":
 				_ring(p.key[2] if p.key[2] != Vector2.INF else _rest_r(), p.key[4], false)
+		"arc":
+			var ac := BLOOD.lightened(0.15) if p.key[1] else PAPER
+			_on.draw_arc(Vector2.ZERO, RING, -0.42, 0.42, 16, Color(ac, 0.95), 6.0, true)
+			_on.draw_colored_polygon([Vector2(RING + 16, 0), Vector2(RING + 5, -8), Vector2(RING + 5, 8)], Color(ac, 0.95))
 		"stick_l": _knob(p.key[1], false)
 		"stick_r": _knob(p.key[1], true)
 	_on = self
@@ -465,7 +480,7 @@ func _draw() -> void:
 		return
 	_vignette()
 	if not game.talking and game.hero.alive:
-		_aim_lines()
+		_aim_marks()
 		_marks()
 		_warnings()
 		_goal_arrow()
@@ -519,27 +534,76 @@ func _to_screen(p: Vector3) -> Vector2:
 	return game.camera.unproject_position(p)
 
 
-func _aim_lines() -> void:
+func _cycle() -> float:
 	var h := game.hero
-	if not h.aiming or h.gun == "" or h.figure.hold._aim < 0.4:
+	return maxf(Person.GUNS[h.gun].cycle, 0.3) if h.gun != "" else 1.0
+
+
+## The gun has just taken hold of someone.
+func locked_on() -> void:
+	_lock_t = 0.0
+	if touch and not has_meta("bot"):
+		Input.vibrate_handheld(14)
+
+
+## Four corners around a man, wide or tight.
+func _corners(p: Person, wide: float, c: Color, thick: float) -> Rect2:
+	var foot := _to_screen(p.global_position)
+	var head := _to_screen(p.global_position + Vector3(0, 1.15 if p.low else 1.8, 0))
+	var mid := (foot + head) * 0.5
+	var hh := maxf(foot.distance_to(head) * 0.5 + 9.0, 24.0) * wide
+	var hw := maxf(hh * 0.78, 22.0 * wide)
+	var arm := minf(hh, hw) * 0.42
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			var q := mid + Vector2(hw * x, hh * y)
+			var line := PackedVector2Array([q - Vector2(arm * x, 0), q, q - Vector2(0, arm * y)])
+			_on.draw_polyline(line, Color(INK, c.a * 0.55), thick + 2.5, true)
+			_on.draw_polyline(line, c, thick, true)
+	return Rect2(mid - Vector2(hw, hh), Vector2(hw, hh) * 2.0)
+
+
+## A beam from the barrel to what the round would hit, and corners that close on the man as the gun steadies.
+func _aim_marks() -> void:
+	var h := game.hero
+	if h.gun == "":
+		return
+	if not h.aiming or h.figure.hold._aim < 0.4:
+		if Quality.aim == "lock" and touch and h._good(h.mark) and h.mark.figure.visible:
+			_corners(h.mark, 1.12, Color(PAPER, 0.65), 2.0)
 		return
 	var from := h.figure.hold.muzzle_position()
 	var to := h.aim_point
-	var d := to - from
-	var flat := Vector3(d.x, 0, d.z)
-	var s := deg_to_rad(h.spread_now()) * 0.9
+	var man := h.target
+	var wall := game.ray(from, to, 1)
+	var shut: bool = not wall.is_empty() and (man == null or wall.position.distance_to(to) > 0.7)
+	if not wall.is_empty() and shut:
+		to = wall.position
 	var ready := h.cool <= 0.0 and h.reloading <= 0.0 and h.in_mag > 0
-	var c := (BLOOD.lightened(0.15) if h.target else PAPER) if ready else Color(0.6, 0.6, 0.6)
+	var steady := h.focus > 0.9 and ready
+	var c := PAPER
+	if man:
+		c = GOLD if steady else Color(1.0, 0.27, 0.17)
+	if shut or h.in_mag <= 0 or h.reloading > 0.0:
+		c = Color(0.72, 0.70, 0.66)
 	var a := _to_screen(from)
-	for k: float in [-1.0, 1.0]:
-		var e := from + flat.rotated(Vector3.UP, s * k) + Vector3(0, d.y, 0)
-		_on.draw_polyline_colors([a, a.lerp(_to_screen(e), 0.5), _to_screen(e)], [Color(c, 0.0), Color(c, 0.62), Color(c, 0.16)], 2.0, true)
-	var at := _to_screen(to)
-	var gap := maxf(flat.length() * tan(s) * 34.0, 7.0)
-	for i in 4:
-		var v := Vector2.from_angle(PI * 0.5 * i + PI * 0.25)
-		_on.draw_line(at + v * gap, at + v * (gap + 9.0), Color(INK, 0.6), 4.0, true)
-		_on.draw_line(at + v * gap, at + v * (gap + 9.0), Color(c, 0.95), 2.2, true)
+	var e := _to_screen(to)
+	var near := a.lerp(e, 0.16)
+	_on.draw_polyline_colors([a, near, e], [Color(c, 0.0), Color(c, 0.16), Color(c, 0.28)], 10.0, true)
+	_on.draw_polyline_colors([a, near, e], [Color(c, 0.0), Color(c, 0.70), Color(c, 1.0)], 2.6, true)
+	if shut:
+		for k: float in [-1.0, 1.0]:
+			_on.draw_line(e + Vector2(-7, -7 * k), e + Vector2(7, 7 * k), Color(c, 0.95), 3.0, true)
+		if man == null:
+			return
+	if man and man.alive:
+		var land := 1.0 - pow(1.0 - clampf(_lock_t / 0.22, 0.0, 1.0), 3.0)
+		var r := _corners(man, lerpf(2.2, lerpf(1.4, 1.0, h.focus), land), Color(c, land), 3.2 if steady else 2.4)
+		_on.draw_circle(_to_screen(man.chest()), 3.4, Color(c, 0.95))
+		_text(Vector2(r.end.x + 8.0, r.position.y + 14.0), "%d m" % roundi(man.global_position.distance_to(h.global_position)), 16, Color(c, 0.95))
+	elif not shut:
+		_on.draw_circle(e, 3.6, c)
+		_on.draw_arc(e, lerpf(26.0, 11.0, h.focus), 0, TAU, 32, Color(c, 0.75), 2.0, true)
 
 
 func _marks() -> void:
@@ -702,6 +766,13 @@ func _draw_buttons() -> void:
 		var hot := shot and h.trigger and (n == _fire_name or _fire < 0 and n == "fire")
 		_on.draw_circle(at, r, Color(BLOOD, 0.75 if hot else 0.42) if shot else (Color(SAND.darkened(0.35), 0.80) if lit else Color(INK, 0.46)))
 		_on.draw_arc(at, r, 0, TAU, 40, Color(PAPER, 0.85 if lit or hot else 0.45), 2.0, true)
+		if shot and h.gun != "":
+			# The rim fills again while the bolt is worked, and is gold when the gun is steady on a man.
+			var wait := clampf(h.cool / _cycle(), 0.0, 1.0)
+			if wait > 0.02:
+				_on.draw_arc(at, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - wait), 40, Color(PAPER, 0.9), 4.0, true)
+			elif h.locked and h.focus > 0.9:
+				_on.draw_arc(at, r + 5.0, 0, TAU, 40, GOLD, 4.0, true)
 		var c := Color(PAPER, 0.95)
 		match n:
 			"fire", "fire_l":

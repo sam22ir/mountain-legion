@@ -63,3 +63,11 @@ hero_at={
 "type": "vec3",
 "value": Vector3(0, -1000, 0)
 }
+
+[importer_defaults]
+
+texture={
+"compress/mode": 2,
+"detect_3d/compress_to": 0,
+"mipmaps/generate": true
+}

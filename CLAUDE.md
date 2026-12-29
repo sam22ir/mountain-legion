@@ -13,6 +13,9 @@
   The Darija was written by Claude and needs Samir's ear.
 
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
+- Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
+- Every picture used in the world must be packed (ETC2) with mipmaps: `python3 tools/fix_textures.py --check` must say 0. Missing this cost 22 fps on his phone in 0.1 and 0.2,
+  and nothing on a computer shows it.
 - Speed on the phone: `scripts/quality.gd` picks how many lines the 3D picture gets and lowers it by itself. Samir's phone: Snapdragon 6 Gen 1, 12 GB.
   Anything new that is drawn or loaded for the first time in a fight goes into `Game.warm_up()`. `Hud` redraws a part only when its key changes.
   Give him the release build (below), never the debug one: it is slower.

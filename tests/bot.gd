@@ -144,6 +144,7 @@ func _physics_process(delta: float) -> void:
 		var to := foe.global_position - h.global_position
 		var dir := Vector2(to.x, to.z).normalized()
 		h.aim_stick = dir
+		h.steer = true
 		h.low = best > 7.0 and h.cool > 0.2
 		h.trigger = h.focus > 0.6 or h.gun == "smg"
 		if h.hp < 50.0 and h.bandages > 0 and h.busy <= 0.0:

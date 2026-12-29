@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7vxael0h5dh7"
-path="res://.godot/imported/jerrycan_metal_jerrycan_green_diff_1k.jpg-db4c4d08e02988fb7bed4b4dfc2505dc.ctex"
+path.s3tc="res://.godot/imported/jerrycan_metal_jerrycan_green_diff_1k.jpg-db4c4d08e02988fb7bed4b4dfc2505dc.s3tc.ctex"
+path.etc2="res://.godot/imported/jerrycan_metal_jerrycan_green_diff_1k.jpg-db4c4d08e02988fb7bed4b4dfc2505dc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ae60a48b71c6936c0f40be600b456eb7"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://art/props/jerrycan_metal_jerrycan_green_diff_1k.jpg"
-dest_files=["res://.godot/imported/jerrycan_metal_jerrycan_green_diff_1k.jpg-db4c4d08e02988fb7bed4b4dfc2505dc.ctex"]
+dest_files=["res://.godot/imported/jerrycan_metal_jerrycan_green_diff_1k.jpg-db4c4d08e02988fb7bed4b4dfc2505dc.s3tc.ctex", "res://.godot/imported/jerrycan_metal_jerrycan_green_diff_1k.jpg-db4c4d08e02988fb7bed4b4dfc2505dc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

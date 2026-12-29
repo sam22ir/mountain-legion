@@ -51,6 +51,7 @@ func _ready() -> void:
 		main._title()
 		await _wait(0.4)
 		await _snap("title_" + l)
+	Quality.aim = "free"
 	main.play({"step": 1, "at": Vector3(-15, 0, 80), "guns": {"rifle": {"mag": 5, "spare": 5}, "smg": {"mag": 32, "spare": 32}}, "gun": "rifle", "grenades": 2, "bandages": 1, "hp": 70.0})
 	await _wait(1.0)
 	var g: Game = main.game
@@ -122,9 +123,38 @@ func _ready() -> void:
 		_ok("button " + b[0], b[1].call())
 		await _wait(2.6)
 	_ok("the bandage healed him (%.0f)" % h.hp, h.hp > 95.0)
+	# Lock-on: nobody steers, the red button finds the man.
+	Quality.aim = "lock"
+	h.swap()
+	await _wait(1.0)
+	h.in_mag = 5
+	var one: Soldier = g._guards[0]
+	var here := h.global_position
+	for a in 24:
+		var spot := g.data.on_ground(here + Vector3(cos(a * TAU / 24), 0, sin(a * TAU / 24)) * 9.0)
+		one.global_position = spot + Vector3(0, 0.1, 0)
+		await get_tree().physics_frame
+		if g.data.is_free(spot) and g.seen(h.eye(), one):
+			break
+	one.set_physics_process(false)
+	one.figure.visible = true
+	await _wait(0.4)
+	_ok("the nearest enemy is marked by itself", h.mark == one)
+	await _snap("lock_mark")
+	_touch(1, fire, true)
+	await _wait(0.03)
+	await _snap("lock_0")
+	_touch(1, fire, false)
+	await _wait(0.12)
+	_ok("one tap takes hold of him", h.locked == one)
+	await _wait(0.5)
+	_ok("and the round finds him (%.0f)" % one.hp, not one.alive or one.hp < 100.0)
+	await _wait(0.6)
+	_ok("a dead man is let go", h.locked != one)
 	# Behind a guard, the knife.
 	var guard: Soldier = g._guards[1]
 	guard.set_physics_process(true)
+	await _wait(1.5)
 	guard._change(Soldier.Mood.POST)
 	guard.notice = 0.0
 	guard.global_position = g.data.on_ground(Vector3(9.5, 0, 38)) + Vector3(0, 0.1, 0)

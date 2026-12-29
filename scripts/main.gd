@@ -116,6 +116,10 @@ func _settings(box: Control, again: Callable) -> void:
 		Sfx.set_on(not Sfx.on)
 		again.call())
 	s.custom_minimum_size.x = 145
+	var a := _button(row, Tr.t("aim") + ": " + Tr.t("aim_" + Quality.aim), func() -> void:
+		Quality.set_aim(Quality.AIMS[(Quality.AIMS.find(Quality.aim) + 1) % Quality.AIMS.size()])
+		again.call())
+	a.custom_minimum_size.x = 145
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 10)
 	box.add_child(row2)

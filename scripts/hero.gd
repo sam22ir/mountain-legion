@@ -7,6 +7,7 @@ const RUN := 4.3
 const SPRINT := 6.1
 const CROUCH := 1.75
 const AIM_WALK := 2.1
+const RIM: ShaderMaterial = preload("res://world/mat/rim.tres")
 
 ## Filled by the screen, the keyboard, or a test.
 var stick := Vector2.ZERO
@@ -26,6 +27,12 @@ var _calm := 0.0
 var _roll := 0.0
 var _roll_dir := Vector3.ZERO
 var _dry := 0.0
+## True while a thumb is really pointing somewhere; false when the gun only stays up.
+var steer := true
+## The man the gun follows, and the one it would take if you fired now.
+var locked: Person = null
+var mark: Person = null
+var _unseen := 0.0
 
 
 func _ready() -> void:
@@ -175,13 +182,16 @@ func think(delta: float) -> void:
 	if busy > 0.0:
 		speed = minf(speed, 1.2)
 	want = Vector3(stick.x, 0, stick.y).normalized() * speed if speed > 0.0 else Vector3.ZERO
-	_aim(mouse)
+	_aim(mouse, delta)
 	if trigger and aiming:
 		_pull()
 
 
 ## Where he would point the gun by himself: at the nearest man in front of him, or straight ahead.
 func guess_dir() -> Vector2:
+	if Quality.aim == "lock" and _good(mark):
+		var m := mark.global_position - global_position
+		return Vector2(m.x, m.z).normalized()
 	var f := look_dir()
 	var best := 26.0
 	for p in game.people:
@@ -196,9 +206,37 @@ func guess_dir() -> Vector2:
 	return Vector2(f.x, f.z).normalized()
 
 
-func _aim(mouse: bool) -> void:
+func _good(p: Person) -> bool:
+	return p != null and is_instance_valid(p) and p.alive and p.is_inside_tree()
+
+
+## Who would be shot if the button were pressed now: near, in sight and on the screen.
+func _find_mark() -> void:
+	var best := INF
+	var was := mark
+	mark = null
+	if gun == "" or game.talking:
+		return
+	for p in game.people:
+		if not p.alive or p.side == side or not p.is_in_group("shootable"):
+			continue
+		var to := p.global_position - global_position
+		to.y = 0
+		var d := to.length()
+		if d > 30.0 or not game.camera.is_position_in_frustum(p.chest()):
+			continue
+		var k := d + rad_to_deg(forward().angle_to(to)) * 0.06 - (3.0 if p == was else 0.0)
+		if k < best and game.seen(eye(), p):
+			best = k
+			mark = p
+
+
+func _aim(mouse: bool, delta: float) -> void:
 	target = null
+	if (Engine.get_physics_frames() % 6) == 0:
+		_find_mark()
 	if not aiming:
+		_lock(null)
 		return
 	var dir := Vector3(aim_stick.x, 0, aim_stick.y).normalized()
 	if mouse:
@@ -207,25 +245,42 @@ func _aim(mouse: bool) -> void:
 		dir = dir.normalized()
 	if dir.length() < 0.1:
 		dir = look_dir()
-	# A little help: the man nearest the line of the barrel is the one you meant.
-	var best := 1.0
-	for p in game.people:
-		if not p.alive or p.side == side or not p.is_in_group("shootable"):
-			continue
-		var to := p.global_position - global_position
-		to.y = 0
-		var d := to.length()
-		if d > 34.0 or d < 0.3:
-			continue
-		var off := rad_to_deg(dir.angle_to(to))
-		var room := 4.0 + 26.0 / maxf(d, 3.0) if not mouse else 2.0 + 18.0 / maxf(d, 3.0)
-		if off < room and off / room + d * 0.01 < best and game.seen(eye(), p):
-			best = off / room + d * 0.01
-			target = p
+	var lock := Quality.aim == "lock" and not mouse
+	if lock and not steer and _good(locked):
+		# Nobody is steering: stay on him, even for a moment behind a wall.
+		_unseen = 0.0 if game.seen(eye(), locked) else _unseen + delta
+		if _unseen < 0.8:
+			target = locked
+	if target == null:
+		# The man nearest the line of the barrel is the one you meant; the one already held is let go last.
+		var best := 1.0
+		for p in game.people:
+			if not p.alive or p.side == side or not p.is_in_group("shootable"):
+				continue
+			var to := p.global_position - global_position
+			to.y = 0
+			var d := to.length()
+			if d > 34.0 or d < 0.3:
+				continue
+			var off := rad_to_deg(dir.angle_to(to))
+			var room := 4.0 + 26.0 / maxf(d, 3.0)
+			if mouse:
+				room = 2.0 + 18.0 / maxf(d, 3.0)
+			elif lock:
+				room = 17.0 + 45.0 / maxf(d, 3.0)
+			var k := off / room + d * 0.01 - (0.25 if lock and p == locked else 0.0)
+			if off < room and k < best and game.seen(eye(), p):
+				best = k
+				target = p
+		_unseen = 0.0
+	_lock(target if lock else null)
 	if target:
 		aim_point = target.chest()
 		if low and not game.ray(eye(), target.chest(), 1).is_empty():
 			aim_point = target.eye()
+		if lock:
+			# A little ahead of a man who runs.
+			aim_point += Vector3(target.velocity.x, 0, target.velocity.z) * (global_position.distance_to(target.global_position) / Bullets.SPEED)
 	else:
 		var far := 20.0 if not mouse else clampf(Vector2(mouse_point.x - global_position.x, mouse_point.z - global_position.z).length(), 3.0, 34.0)
 		var e := global_position + dir * far
@@ -233,6 +288,18 @@ func _aim(mouse: bool) -> void:
 	var to2 := aim_point - (global_position + Vector3(0, 1.4 if not low else 0.8, 0))
 	aim_yaw = yaw_of(to2)
 	aim_pitch = clampf(atan2(to2.y, Vector2(to2.x, to2.z).length()), -0.6, 0.6)
+
+
+func _lock(p: Person) -> void:
+	if p == locked:
+		return
+	if locked != null and is_instance_valid(locked):
+		locked.figure.mesh.material_overlay = null
+	locked = p
+	if p:
+		p.figure.mesh.material_overlay = RIM
+		focus = minf(focus, 0.35)
+		game.hud.locked_on()
 
 
 func _pull() -> void:

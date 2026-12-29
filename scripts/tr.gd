@@ -12,6 +12,7 @@ const TEXT := {
 	"play": ["Begin", "ابدأ", "Commencer"], "continue": ["Continue", "متابعة", "Continuer"], "again": ["Try again", "أعد المحاولة", "Réessayer"],
 	"restart": ["Start over", "من البداية", "Recommencer"], "resume": ["Resume", "العودة للعبة", "Reprendre"], "pause": ["Paused", "توقف", "Pause"],
 	"sound": ["Sound", "الصوت", "Son"], "picture": ["Graphics", "الرسوم", "Image"], "auto": ["Auto", "تلقائي", "Auto"], "sharp": ["Sharp", "دقيقة", "Nette"], "fast": ["Fast", "سريعة", "Rapide"],
+	"aim": ["Aim", "التصويب", "Visée"], "aim_lock": ["Lock-on", "تلقائي", "Verrouillée"], "aim_free": ["Manual", "يدوي", "Manuelle"],
 	"loading": ["Loading", "جارٍ التحميل", "Chargement"], "language": ["Language", "اللغة", "Langue"], "on": ["On", "يعمل", "Oui"], "off": ["Off", "مغلق", "Non"], "skip": ["Skip", "تخطّ", "Passer"],
 	"dead": ["Idir has fallen", "سقط إيدير", "Idir est tombé"], "dead_sub": ["The mountain remembers.", "الجبل لا ينسى.", "La montagne se souvient."],
 	"won": ["You reached the mountain", "وصلت إلى الجبل", "Tu as atteint la montagne"],
@@ -39,7 +40,7 @@ const TEXT := {
 	# Hints
 	"h_move_touch": ["Left thumb to move. A small push walks quietly", "الإبهام الأيسر للحركة. الدفع الخفيف مشي بهدوء", "Pouce gauche pour bouger. Doucement, tu marches sans bruit"],
 	"h_move_pc": ["WASD to move, Shift to sprint, C to crouch", "WASD للحركة، Shift للركض، C للانحناء", "WASD pour bouger, Maj pour courir, C pour s'accroupir"],
-	"h_aim_touch": ["Right stick to aim. Red button to fire", "العصا اليمنى للتصويب. الزر الأحمر للإطلاق", "Stick droit pour viser. Bouton rouge pour tirer"],
+	"h_aim_touch": ["The nearest enemy is marked. Red button to shoot, right stick to pick another", "أقرب عدو عليه علامة. الزر الأحمر للإطلاق، والعصا اليمنى لاختيار غيره", "L'ennemi le plus proche est marqué. Bouton rouge pour tirer, stick droit pour en choisir un autre"],
 	"h_aim_pc": ["Mouse to aim, left button to fire, R to reload", "الفأرة للتصويب، الزر الأيسر للإطلاق، R للتلقيم", "Souris pour viser, clic gauche pour tirer, R pour recharger"],
 	"h_hide": ["Crouch in bushes and tall grass: they will not see you", "انحنِ بين الشجيرات والعشب العالي ولن يروك", "Accroupis-toi dans les buissons et l'herbe haute : ils ne te verront pas"],
 	"h_knife": ["Come up behind a guard, crouched, and use the knife", "اقترب من الحارس من الخلف منحنيًا واستعمل السكين", "Approche un garde par-derrière, accroupi, et sers-toi du couteau"],
