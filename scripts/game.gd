@@ -838,7 +838,9 @@ func on_spotted(s: Soldier) -> void:
 func _on_died(p: Person) -> void:
 	fx.stain(p.global_position + p.forward() * -0.2)
 	Sfx.at("death", p.global_position, -4.0)
-	get_tree().create_timer(0.55, false).timeout.connect(func() -> void: Sfx.at("fall", p.global_position, -5.0))
+	get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			Sfx.at("fall", p.global_position, -5.0))
 	if p == hero:
 		over = true
 		Sfx.tension(0.0)

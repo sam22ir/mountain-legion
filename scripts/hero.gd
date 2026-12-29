@@ -206,8 +206,8 @@ func guess_dir() -> Vector2:
 	return Vector2(f.x, f.z).normalized()
 
 
-func _good(p: Person) -> bool:
-	return p != null and is_instance_valid(p) and p.alive and p.is_inside_tree()
+func _good(p: Variant) -> bool:
+	return is_instance_valid(p) and p.alive and p.is_inside_tree()
 
 
 ## Who would be shot if the button were pressed now: near, in sight and on the screen.
