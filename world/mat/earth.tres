@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_heqw7"]
+[ext_resource type="Texture2D" path="res://art/surfaces/dirt.jpg" id="2_f4sg4"]
+[ext_resource type="Texture2D" path="res://art/surfaces/dirt_n.jpg" id="3_fkqhr"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_heqw7")
+shader_parameter/albedo_tex = ExtResource("2_f4sg4")
+shader_parameter/normal_tex = ExtResource("3_fkqhr")
+shader_parameter/tint = Color(0.95, 0.82, 0.7, 1)
+shader_parameter/tile = 0.5
+shader_parameter/roughness = 0.95
+shader_parameter/metallic = null
+shader_parameter/bump = 1.4
+shader_parameter/dust = 0.0
+shader_parameter/fades = null

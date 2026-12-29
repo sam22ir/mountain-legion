@@ -44,6 +44,7 @@ const PROPS := [
 const FOOT := {
 	"house_ruin_a": [3.9, 3.2], "house_ruin_b": [3.1, 2.9], "house_ruin_c": [4.4, 2.9], "house_a": [3.4, 2.9], "well": [1.1, 1.1], "wall_a": [2.1, 0.4], "wall_b": [2.1, 0.4],
 	"bags_a": [1.5, 0.45], "tower": [1.6, 1.6], "tent_a": [1.9, 2.6], "tent_b": [2.4, 3.3], "mast": [0.5, 0.5], "cell": [2.0, 1.8], "flag": [0.6, 0.6], "truck": [1.3, 3.5], "wire": [2.1, 0.7],
+	"haystack": [1.3, 1.3], "woodpile": [0.95, 0.65], "washing": [2.3, 0.2], "cart": [1.2, 1.7], "grave": [0.6, 1.2], "cairn": [0.45, 0.45], "pen": [2.1, 0.2],
 }
 const LOW := ["wall_a", "wall_b", "bags_a", "well"]
 const ROAD := [Vector2(118, 14), Vector2(80, 12), Vector2(50, 7), Vector2(25, 4), Vector2(0, 5.5), Vector2(-14, 2), Vector2(-20, -10), Vector2(-10, -22), Vector2(8, -30), Vector2(26, -35), Vector2(30.5, -44), Vector2(30.5, -58), Vector2(34, -68)]
@@ -83,6 +84,9 @@ func _initialize() -> void:
 	_props()
 	_cave()
 	_nature()
+	_fill()
+	_stream()
+	_mist()
 	_marks()
 	_own(root_node)
 	var scene := PackedScene.new()
@@ -215,7 +219,7 @@ func _materials() -> void:
 		m.set_shader_parameter("dust", dust)
 		m.set_shader_parameter("bump", bump)
 		_keep(name, m)
-	add.call("stone", "surfaces/stone_wall.jpg", "surfaces/stone_wall_n.jpg", Color(0.80, 0.74, 0.66), 0.42, 0.95, 0.30, 1.6)
+	add.call("stone", "surfaces/stone_wall.jpg", "surfaces/stone_wall_n.jpg", Color(0.84, 0.82, 0.80), 0.42, 0.95, 0.16, 1.8)
 	add.call("clay", "surfaces/clay.jpg", "surfaces/clay_n.jpg", Color(1.5, 1.3, 1.1), 0.5)
 	add.call("wood", "surfaces/planks.jpg", "surfaces/planks_n.jpg", Color(1.05, 0.95, 0.82), 0.7)
 	add.call("charred", "surfaces/planks.jpg", "surfaces/planks_n.jpg", Color(0.16, 0.14, 0.13), 0.7, 0.9, 0.05)
@@ -230,6 +234,13 @@ func _materials() -> void:
 	add.call("tyre", "", "", Color(0.05, 0.05, 0.05), 1.0, 0.95, 0.15)
 	add.call("glass", "", "", Color(0.10, 0.13, 0.15), 1.0, 0.15, 0.10)
 	add.call("flag", "surfaces/flag.jpg", "", Color(1, 1, 1), 1.0, 0.95, 0.0)
+	add.call("cactus", "surfaces/clay.jpg", "", Color(0.62, 0.80, 0.50), 1.4, 0.75, 0.10)
+	add.call("fruit", "", "", Color(0.62, 0.13, 0.10), 1.0, 0.6, 0.0)
+	add.call("straw", "surfaces/straw.jpg", "surfaces/straw_n.jpg", Color(1.22, 1.14, 0.92), 0.8, 0.95, 0.05, 1.3)
+	add.call("earth", "surfaces/dirt.jpg", "surfaces/dirt_n.jpg", Color(0.95, 0.82, 0.70), 0.5, 0.95, 0.0, 1.4)
+	add.call("cloth_white", "", "", Color(0.80, 0.77, 0.69), 1.0, 0.95, 0.05)
+	add.call("cloth_red", "", "", Color(0.50, 0.36, 0.13), 1.0, 0.95, 0.05)
+	add.call("cloth_blue", "", "", Color(0.15, 0.25, 0.40), 1.0, 0.95, 0.05)
 	var leaf_add := func(name: String, tex: String, tint: Color, dry: Color, sway: float, grass := false) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = leaf
@@ -248,6 +259,10 @@ func _materials() -> void:
 	leaf_add.call("leaf_bush_b", "bush_b", Color(0.95, 0.98, 0.88), Color(1.12, 1.04, 0.84), 0.018)
 	leaf_add.call("leaf_tuft_a", "tuft_a", Color(2.3, 1.85, 1.05), Color(3.2, 2.5, 1.45), 0.16, true)
 	leaf_add.call("leaf_tuft_b", "tuft_b", Color(1.35, 1.4, 0.72), Color(2.5, 2.05, 1.2), 0.12, true)
+	leaf_add.call("leaf_flower", "flower", Color(1.0, 1.0, 1.0), Color(0.9, 0.88, 0.84), 0.12)
+	mats["leaf_flower"].set_shader_parameter("fades", false)
+	mats["leaf_flower"].set_shader_parameter("cut", 0.35)
+	_keep("leaf_flower", mats["leaf_flower"])
 	noise = null
 
 
@@ -408,7 +423,7 @@ func _place(what: String, x: float, z: float, deg: float, lift := 0.0) -> MeshIn
 	mi.position = Vector3(x, y + lift, z)
 	mi.rotation.y = turn
 	# Long low walls lean with the slope they stand on.
-	if what in ["wall_a", "wall_b", "bags_a", "wire"]:
+	if what in ["wall_a", "wall_b", "bags_a", "wire", "pen", "washing"]:
 		var half: float = FOOT[what][0]
 		var d := Vector3(cos(turn), 0, -sin(turn)) * half
 		var rise := data.height(x + d.x, z + d.z) - data.height(x - d.x, z - d.z)
@@ -420,10 +435,11 @@ func _place(what: String, x: float, z: float, deg: float, lift := 0.0) -> MeshIn
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	cs.name = "Shape"
-	if what in ["tent_a", "tent_b", "truck", "well", "bags_a", "wire", "wall_a", "wall_b", "mast", "flag"]:
+	if what in ["tent_a", "tent_b", "truck", "well", "bags_a", "wire", "wall_a", "wall_b", "mast", "flag", "haystack", "woodpile", "washing", "cart", "grave", "cairn", "pen"]:
 		var box := BoxShape3D.new()
 		var f: Array = FOOT[what]
-		var high: float = {"tent_a": 2.0, "tent_b": 2.4, "truck": 2.5, "well": 0.85, "bags_a": 1.0, "wire": 1.1, "wall_a": 1.02, "wall_b": 0.9, "mast": 3.0, "flag": 1.0}[what]
+		var high: float = {"tent_a": 2.0, "tent_b": 2.4, "truck": 2.5, "well": 0.85, "bags_a": 1.0, "wire": 1.1, "wall_a": 1.02, "wall_b": 0.9, "mast": 3.0, "flag": 1.0,
+			"haystack": 1.6, "woodpile": 0.8, "washing": 0.3, "cart": 0.9, "grave": 0.4, "cairn": 1.1, "pen": 0.4}[what]
 		box.size = Vector3(f[0] * 2.0 - 0.1, high, f[1] * 2.0 - 0.1)
 		cs.position.y = high / 2.0
 		cs.shape = box
@@ -608,16 +624,230 @@ func _nature() -> void:
 		if BASE.has_point(p) or _near_place(p, 0.0):
 			continue
 		put.call("props/" + ["rock_a", "rock_b"].pick_random(), p, rng.randf_range(0.8, 2.4), 0.5, 0.02)
+	_batches(sets)
+	print("LOG trees ", trunks.size(), " boulders ", big, " groups ", sets.size())
+	_shafts(trunks)
+
+
+func _batches(sets: Dictionary) -> void:
 	for k: String in sets:
 		var key := k.get_slice("|", 0)
 		var list: Array = sets[k]
 		# Kept as plain numbers: the engine fills the real batches when the valley loads.
-		var buf := PackedFloat32Array()
+		var buf: PackedFloat32Array = data.plants.get(k, PackedFloat32Array())
 		for t: Transform3D in list:
 			buf.append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z])
 		data.plants[k] = buf
 		_mesh("res://art/%s.glb" % key)
-	print("LOG trees ", trunks.size(), " boulders ", big, " groups ", sets.size())
+
+
+## Where the low sun gets through between the trees.
+func _shafts(trunks: Array[Vector2]) -> void:
+	var out := PackedVector3Array()
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	for i in trunks.size() * 2:
+		# In little bundles on the shaded side of the trees.
+		var p: Vector2 = trunks[i / 2] + Vector2(-2.2, -1.7) + Vector2(r.randfn(0, 1.3), r.randfn(0, 1.3))
+		out.append(Vector3(p.x, data.height(clampf(p.x, X0 + 1, X0 + W - 3), clampf(p.y, Z0 + 1, Z0 + D - 3)), p.y))
+	data.marks["shafts"] = out
+
+
+## Everything that was added later so the valley does not feel empty. Its own dice: what stood before stays where it was.
+const KEEP_CLEAR := [Vector2(-42.5, 26.5), Vector2(-14.5, 16.4), Vector2(-22.2, 15.4), Vector2(-26.8, 14.0), Vector2(8, 42), Vector2(-27.5, 97.5), Vector2(-21, 85), Vector2(-15, 80), Vector2(-37, -36), Vector2(-33.5, -39),
+	Vector2(-24, -14), Vector2(-22, -40), Vector2(-10, -60), Vector2(2, -70), Vector2(-74, -95), Vector2(-34, 27), Vector2(5.6, 37.6), Vector2(-74.2, 38.4), Vector2(-76, 31), Vector2(-29, 85.6), Vector2(70.5, -7.5), Vector2(77, 61)]
+const FILL := [
+	["haystack", -35.0, 69.0, 0.0], ["haystack", -38.6, 65.6, 40.0], ["haystack", 13.5, 71.5, 0.0], ["haystack", -69.0, 25.0, 0.0], ["haystack", -65.4, 22.6, 80.0], ["haystack", 29.0, 29.0, 0.0], ["haystack", 32.6, 32.0, 20.0], ["haystack", 68.0, 53.0, 0.0], ["haystack", -46.0, 74.0, 0.0],
+	["woodpile", -29.3, 92.5, 98.0], ["woodpile", -82.6, 32.0, 100.0], ["woodpile", 24.6, -74.4, 30.0], ["woodpile", -13.0, 89.5, 60.0],
+	["washing", -5.4, 92.3, 18.0], ["washing", -78.0, 27.5, 10.0], ["washing", -33.5, 84.6, 100.0],
+	["cart", -3.0, 83.4, 35.0], ["cart", 21.0, 11.5, 110.0], ["cart", -69.0, 31.0, 160.0],
+	["cairn", -31.5, -24.5, 0.0], ["cairn", -46.8, -51.0, 0.0], ["cairn", -57.0, -76.5, 0.0], ["cairn", -21.0, 30.2, 0.0], ["cairn", -52.0, 33.5, 0.0], ["cairn", 0.5, 26.5, 0.0], ["cairn", -24.5, -11.5, 0.0],
+	["pen", -72.0, 51.5, 0.0], ["pen", -68.0, 51.5, 0.0], ["pen", -72.0, 59.5, 0.0], ["pen", -68.0, 59.5, 0.0], ["pen", -74.0, 53.5, 90.0], ["pen", -74.0, 57.5, 90.0], ["pen", -66.0, 57.5, 90.0],
+]
+func _fill() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1955
+	var sets := {}
+	var put := func(key: String, p: Vector2, scale: float, tilt := 0.0) -> void:
+		var b := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-tilt, tilt))
+		var k := "%s|%d|%d" % [key, floori((p.x - X0) / 40.0), floori((p.y - Z0) / 40.0)]
+		if not sets.has(k):
+			sets[k] = []
+		sets[k].append(Transform3D(b.scaled(Vector3.ONE * scale), Vector3(p.x, data.height(p.x, p.y), p.y)))
+	for f: Array in FILL:
+		_place(f[0], f[1], f[2], f[3])
+	# The new graves above the village: two rows, all of the same week.
+	for i in 9:
+		_place("grave", -37.5 + (i % 5) * 2.0 + r.randf_range(-0.2, 0.2), 107.5 + (i / 5) * 3.4, 90.0 + r.randf_range(-6, 6) - 90.0)
+	var free := func(p: Vector2, gap: float) -> bool:
+		if p.x < X0 + 6 or p.y < Z0 + 6 or p.x > X0 + W - 7 or p.y > Z0 + D - 7 or data.blocked[roundi(p.y - Z0) * W + roundi(p.x - X0)] == 1:
+			return false
+		for q: Vector2 in KEEP_CLEAR:
+			if q.distance_to(p) < 3.0 + gap:
+				return false
+		for q: Array in FILL:
+			if Vector2(q[1], q[2]).distance_to(p) < 2.2 + gap * 0.5:
+				return false
+		return _along(ROAD, p) > 3.6 + gap and _along(TRACK, p) > 1.8 + gap and _along(TRAIL, p) > 1.5 + gap and _along(TRAIL_CAVE, p) > 1.5 + gap and not BASE.grow(3.0).has_point(p) and not _near_place(p, 0.6 + gap)
+	# Old terraces: dry walls that follow the slope, the way every hillside was farmed.
+	var made := 0
+	var tries := 0
+	while made < 11 and tries < 900:
+		tries += 1
+		var p := Vector2(r.randf_range(-70, 70), r.randf_range(-35, 104))
+		var row: Array[Vector3] = []
+		for i in r.randi_range(3, 5):
+			var n := _normal(roundi(p.x - X0), roundi(p.y - Z0))
+			if n.y > 0.992 or n.y < 0.90 or not free.call(p, 3.0) or absf(p.y - _river(p.x)) < 9.0:
+				break
+			var along := Vector2(-n.z, n.x).normalized()
+			if row.size() and along.dot(Vector2(p.x - row[-1].x, p.y - row[-1].y)) < 0.0:
+				along = -along
+			row.append(Vector3(p.x, p.y, rad_to_deg(atan2(-along.y, along.x))))
+			p += along * 4.05
+		if row.size() >= 3:
+			made += 1
+			for i in row.size():
+				_place("wall_b" if (i + made) % 3 else "wall_a", row[i].x, row[i].y, row[i].z, -0.12)
+	# Prickly pear: hedges round the village and the farms, single ones by the paths.
+	var pears := 0
+	for c: Array in [[-40, 94, 9], [-34, 100, 7], [-2, 104, 8], [2, 90, 8], [-24, 70, 6], [-42, 82, 7], [5, 74, 6], [-66, 34, 7], [-84, 44, 6], [66, 60, 6], [18, 24, 5], [-12, 32, 5], [-50, 30, 5], [28, 16, 5], [-30, 4, 5], [2, -14, 5], [-16, -30, 5], [-44, -44, 4], [58, 6, 5], [-6, 60, 5]]:
+		var a := r.randf() * TAU
+		for i in int(c[2]):
+			var p: Vector2 = Vector2(c[0], c[1]) + Vector2.from_angle(a) * (i - c[2] * 0.5) * 1.5 + Vector2(r.randfn(0, 0.45), r.randfn(0, 0.45))
+			if free.call(p, 0.4) and absf(p.y - _river(p.x)) > 5.0:
+				put.call("places/" + ("cactus_a" if r.randf() < 0.45 else "cactus_b"), p, r.randf_range(0.85, 1.3), 0.06)
+				_block(p.x, p.y, 0.45, 0.45, 0.0, 0.2)
+				pears += 1
+	# Fallen trees and stumps in the woods.
+	var logs := 0
+	for i in 400:
+		if logs >= 22:
+			break
+		var p := Vector2(r.randf_range(-95, 95), r.randf_range(-110, 100))
+		if free.call(p, 1.6) and absf(p.y - _river(p.x)) > 6.0 and _normal(roundi(p.x - X0), roundi(p.y - Z0)).y > 0.93:
+			logs += 1
+			if logs % 2:
+				_prop("dead_trunk", p.x, p.y, r.randf() * 360.0, 0.12, 0.0)
+				_block(p.x, p.y, 0.5, 0.5, 0.0, 0.2)
+			else:
+				_prop("stump", p.x, p.y, r.randf() * 360.0, 0.0, 0.7, r.randf_range(0.7, 1.0))
+	# Low scrub, too small to hide a man, and spring flowers in drifts.
+	var small := 0
+	for i in 2600:
+		var p := Vector2(r.randf_range(X0 + 6, X0 + W - 7), r.randf_range(Z0 + 6, Z0 + D - 7))
+		if free.call(p, -0.4) and absf(p.y - _river(p.x)) > 4.0:
+			put.call("places/bush_b", p, r.randf_range(0.30, 0.52), 0.2)
+			small += 1
+	for i in 85:
+		var c := Vector2(r.randf_range(-85, 85), r.randf_range(-70, 112))
+		for j in r.randi_range(14, 34):
+			var p := c + Vector2(r.randfn(0, 2.0), r.randfn(0, 1.5))
+			if free.call(p, -1.2) and absf(p.y - _river(p.x)) > 4.0:
+				put.call("places/flower", p, r.randf_range(0.5, 0.95), 0.12)
+	_batches(sets)
+	print("LOG filled: terraces ", made, " prickly pears ", pears, " logs ", logs, " scrub ", small)
+
+
+func _strip(name: String, mat: String, v: PackedVector3Array, uv: PackedVector2Array, col: PackedColorArray, idx: PackedInt32Array, to: Node) -> void:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var up := PackedVector3Array()
+	up.resize(v.size())
+	up.fill(Vector3.UP)
+	arr[Mesh.ARRAY_NORMAL] = up
+	if uv.size():
+		arr[Mesh.ARRAY_TEX_UV] = uv
+	if col.size():
+		arr[Mesh.ARRAY_COLOR] = col
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.surface_set_material(0, mats[mat])
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(mi, true)
+
+
+## A thin run of water in the middle of the river bed.
+func _stream() -> void:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/stream.gdshader")
+	m.set_shader_parameter("noise", load("res://world/blotch.png"))
+	m.render_priority = -3
+	_keep("stream", m)
+	var x := X0 + 6
+	while x < X0 + W - 8:
+		var v := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var idx := PackedInt32Array()
+		for i in 41:
+			var px := minf(x + i, X0 + W - 7.0)
+			var mid := _river(px) + sin(px * 0.33) * 0.9 + sin(px * 0.11 + 2.0) * 0.8
+			var wide := 1.35 + 0.55 * sin(px * 0.21 + 1.0) + 0.3 * sin(px * 0.67)
+			for j in 7:
+				var z := mid + (j - 3) / 3.0 * wide
+				v.append(Vector3(px, data.height(px, z) + 0.09, z))
+				uv.append(Vector2(px, j / 6.0))
+			if i < 40:
+				for j in 6:
+					var a := i * 7 + j
+					idx.append_array([a, a + 7, a + 1, a + 1, a + 7, a + 8])
+		_strip("Stream", "stream", v, uv, PackedColorArray(), idx, root_node)
+		x += 40.0
+
+
+## The cloth the fog is made of: thick where cold air would gather, thin in the outpost where you need your eyes.
+func _mist() -> void:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/mist.gdshader")
+	m.set_shader_parameter("noise", load("res://world/blotch.png"))
+	m.render_priority = -2
+	_keep("mist", m)
+	var holder := Node3D.new()
+	holder.name = "Mist"
+	root_node.add_child(holder)
+	var deep := func(x: float, z: float) -> float:
+		var h := data.height(x, z)
+		var around := 0.0
+		for i in 8:
+			var o := Vector2.from_angle(i * TAU / 8.0) * 11.0
+			around += data.height(clampf(x + o.x, X0, X0 + W - 2), clampf(z + o.y, Z0, Z0 + D - 2)) / 8.0
+		var d := 0.16 + smoothstep(0.1, 1.5, around - h) * 0.75
+		d = maxf(d, smoothstep(12.0, 4.0, absf(z - _river(x))) * 0.95)
+		d = maxf(d, smoothstep(30.0, 12.0, Vector2(x + 20, z - 90).length()) * 0.42)
+		if x < -24.0 and z < -16.0:
+			d = maxf(d, 0.60 + hill.get_noise_2d(x * 2.0, z * 2.0) * 0.5)
+		d = maxf(d, smoothstep(72.0, 92.0, absf(x)) * 0.8)
+		d = maxf(d, smoothstep(98.0, 114.0, absf(z)) * 0.8)
+		var bd := maxf(maxf(BASE.position.x - x, x - BASE.end.x), maxf(BASE.position.y - z, z - BASE.end.y))
+		return clampf(d * lerpf(0.30, 1.0, smoothstep(-4.0, 9.0, bd)), 0.0, 1.0)
+	for cz in range(0, D - 1, 40):
+		for cx in range(0, W - 1, 40):
+			var nx := mini(20, (W - 1 - cx) / 2) + 1
+			var nz := mini(20, (D - 1 - cz) / 2) + 1
+			var v := PackedVector3Array()
+			var c := PackedColorArray()
+			var idx := PackedInt32Array()
+			for iz in nz:
+				for ix in nx:
+					var x := X0 + cx + ix * 2
+					var z := Z0 + cz + iz * 2
+					# Over the highest of its neighbours, so no hump sticks out of it.
+					var top := data.height(x, z)
+					for o: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+						top = maxf(top, data.height(x + o.x, z + o.y) - 0.15)
+					v.append(Vector3(x, top, z))
+					c.append(Color(1, 1, 1, deep.call(x, z)))
+			for iz in nz - 1:
+				for ix in nx - 1:
+					var a := iz * nx + ix
+					idx.append_array([a, a + 1, a + nx, a + 1, a + nx + 1, a + nx])
+			_strip("M", "mist", v, PackedVector2Array(), c, idx, holder)
+
 
 
 func _bush(put: Callable, p: Vector2, s: float) -> void:
@@ -646,4 +876,4 @@ func _marks() -> void:
 	for z in range(42, 55):
 		for x in [7, 8, 9]:
 			data.blocked[(z - int(Z0)) * W + x - int(X0)] = 0
-	data.marks = {"road": PackedVector2Array(ROAD), "cave": CAVE, "base": BASE}
+	data.marks.merge({"road": PackedVector2Array(ROAD), "cave": CAVE, "base": BASE}, true)

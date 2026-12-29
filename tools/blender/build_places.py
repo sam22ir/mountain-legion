@@ -94,7 +94,7 @@ class Kit:
         g = [[self.bm.verts.new(f(u / nu, v / nv)) for u in range(nu + 1)] for v in range(nv + 1)]
         for v in range(nv):
             for u in range(nu):
-                if m in ("canvas", "flag"):
+                if m in ("canvas", "flag") or m.startswith("cloth"):
                     # Cloth is seen from both sides.
                     c = [g[v][u], g[v + 1][u], g[v + 1][u + 1], g[v][u + 1]]
                     self.face([self.bm.verts.new(q.co) for q in c], m,
@@ -505,7 +505,192 @@ def tuft(name, card, h, seed):
     k.save(name, soft_normals=(0, 0, -h * 4))
 
 
+def blob(k, at, size, m, turn=None, rows=4, n=8, shade=1.0, dark=0.0):
+    """A rounded lump: a pad of prickly pear, a stone, a goat's belly. dark: how much its underside sinks into shade."""
+    at, turn = Vector(at), turn or Matrix.Identity(3)
+    ring = []
+    for i in range(1, rows):
+        f = math.pi * i / rows
+        ring.append([k.bm.verts.new(at + turn @ Vector((math.sin(f) * math.cos(math.tau * j / n) * size[0], math.sin(f) * math.sin(math.tau * j / n) * size[1], -math.cos(f) * size[2]))) for j in range(n)])
+    lo, hi = k.bm.verts.new(at + turn @ Vector((0, 0, -size[2]))), k.bm.verts.new(at + turn @ Vector((0, 0, size[2])))
+    for j in range(n):
+        j2 = (j + 1) % n
+        k.face((lo, ring[0][j2], ring[0][j]), m, smooth=True, shade=shade * (1 - dark))
+        k.face((hi, ring[-1][j], ring[-1][j2]), m, smooth=True, shade=shade)
+        for i in range(len(ring) - 1):
+            k.face((ring[i][j], ring[i][j2], ring[i + 1][j2], ring[i + 1][j]), m, smooth=True, shade=shade * (1 - dark * (1 - (i + 1) / rows)))
+
+
+def cactus(name, pads, seed):
+    """Prickly pear, the hedge of every village here."""
+    k = Kit(seed)
+    r = k.r
+    tips = []
+    def pad(at, up, face, s, depth):
+        side = up.cross(face).normalized()
+        turn = Matrix((side, side.cross(up).normalized() * -1, up)).transposed()
+        blob(k, at + up * s * 0.92, (s * 0.72, s * 0.15, s), "cactus", turn, 3, 7, r.uniform(0.80, 1.12) * (0.72 + 0.10 * depth), 0.25)
+        tips.append((at + up * s * 1.85, up, side, s, depth))
+    for i in range(4):
+        a = math.tau * i / 4 + r.uniform(-0.5, 0.5)
+        up = Vector((math.cos(a) * 0.45, math.sin(a) * 0.45, 1)).normalized()
+        pad(Vector((math.cos(a) * 0.28, math.sin(a) * 0.28, -0.08)), up, Vector((-math.sin(a), math.cos(a), r.uniform(-0.3, 0.3))), r.uniform(0.28, 0.36), 0)
+    while len(tips) < pads:
+        at, up, side, s, depth = tips[r.randrange(max(0, len(tips) - 9), len(tips))]
+        if depth > 3:
+            continue
+        lean = (up * 0.8 + side * r.uniform(-0.9, 0.9) + Vector((r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), 0.5))).normalized()
+        pad(at - up * s * 0.12 + side * r.uniform(-0.3, 0.3) * s, lean, Vector((r.gauss(0, 1), r.gauss(0, 1), 0.2)), s * r.uniform(0.74, 0.95), depth + 1)
+    for at, up, side, s, depth in tips[4:]:
+        for i in range(r.choice((0, 1, 2, 3))):
+            blob(k, at - up * s * 0.06 + side * (i - 1) * s * 0.32, (0.035, 0.035, 0.055), "fruit", None, 2, 4, r.uniform(0.7, 1.2))
+    k.save(name)
+
+
+def haystack():
+    k = Kit(31)
+    prof = [(1.25, 0.0), (1.38, 0.35), (1.22, 0.85), (0.85, 1.35), (0.42, 1.75), (0.08, 1.98)]
+    rows = []
+    for i, (rad, z) in enumerate(prof):
+        rows.append([k.bm.verts.new(Vector((math.cos(math.tau * j / 14) * rad * k.r.uniform(0.94, 1.06), math.sin(math.tau * j / 14) * rad * k.r.uniform(0.94, 1.06), z - 0.05))) for j in range(14)])
+    for i in range(len(rows) - 1):
+        for j in range(14):
+            j2 = (j + 1) % 14
+            k.face((rows[i][j], rows[i][j2], rows[i + 1][j2], rows[i + 1][j]), "straw", [(j / 4, prof[i][1]), ((j + 1) / 4, prof[i][1]), ((j + 1) / 4, prof[i + 1][1]), (j / 4, prof[i + 1][1])], smooth=True, shade=k.r.uniform(0.82, 1.08) * (0.7 + 0.06 * i))
+    k.tube([(0, 0, 1.6), (0.04, 0.02, 2.5)], 0.045, "bark", 6, True)
+    for i in range(16):
+        a = k.r.uniform(0, math.tau)
+        k.box((0.6, 0.16, 0.03), (math.cos(a) * k.r.uniform(1.35, 1.9), math.sin(a) * k.r.uniform(1.35, 1.9), 0.03), "straw", (0, 0, k.r.uniform(0, 3)), 0.02, 0.8)
+    k.save("haystack")
+
+
+def woodpile():
+    k = Kit(17)
+    for row in range(4):
+        for i in range(8 - row):
+            x = (i - (7 - row) / 2) * 0.23
+            k.tube([(x, -0.55 + k.r.uniform(-0.08, 0.08), 0.10 + row * 0.19), (x, 0.55 + k.r.uniform(-0.08, 0.08), 0.10 + row * 0.19)], k.r.uniform(0.09, 0.115), "bark", 6, True, k.r.uniform(0.7, 1.1))
+    k.save("woodpile")
+
+
+def washing():
+    """A line between two posts with what was drying on it that morning."""
+    k = Kit(5)
+    for x in (-2.2, 2.2):
+        k.tube([(x, 0, -0.3), (x * 1.02, 0.03, 1.95)], 0.05, "bark", 6, True)
+    sag = lambda x: 1.88 - 0.20 * (1 - (x / 2.2) ** 2)
+    k.tube([(x, 0, sag(x)) for x in (-2.2, -1.1, 0, 1.1, 2.2)], 0.012, "rope", 4)
+    for x0, w, h, m in ((-1.75, 1.0, 1.15, "cloth_white"), (-0.45, 0.75, 0.85, "cloth_red"), (0.6, 1.15, 1.25, "cloth_blue")):
+        k.sheet(lambda u, v, x0=x0, w=w, h=h: Vector((x0 + u * w, 0.10 * math.sin(u * 7 + x0 * 3) * v + 0.16 * v * v, sag(x0 + u * w) - v * h)), 6, 4, m)
+    k.save("washing")
+
+
+def cart():
+    """A farm cart with one wheel off."""
+    k = Kit(9)
+    tilt = Matrix.Rotation(0.26, 3, "Y")
+    def b(size, at, rot=(0, 0, 0)):
+        k.box(size, tilt @ Vector(at) + Vector((0, 0, 0.62)), "wood", (rot[0], rot[1] + 0.26, rot[2]), 0.012, k.r.uniform(0.75, 1.05))
+    for i in range(6):
+        b((0.22, 2.3, 0.05), (-0.62 + i * 0.25, 0, 0))
+    for x in (-0.74, 0.74):
+        b((0.05, 2.3, 0.26), (x, 0, 0.17))
+        b((0.08, 4.0, 0.09), (x * 0.8, 0.85, -0.07))
+    b((1.5, 0.05, 0.26), (0, -1.15, 0.17))
+    k.tube([tilt @ Vector((-1.0, 0, -0.12)) + Vector((0, 0, 0.62)), tilt @ Vector((1.0, 0, -0.12)) + Vector((0, 0, 0.62))], 0.05, "bark", 6, True)
+    def wheel(M):
+        ring = [M @ Vector((0, math.cos(math.tau * i / 14) * 0.55, math.sin(math.tau * i / 14) * 0.55)) for i in range(15)]
+        k.tube(ring, 0.055, "wood", 5)
+        for i in range(8):
+            a = math.tau * i / 8
+            k.tube([M @ Vector((0, 0, 0)), M @ Vector((0, math.cos(a) * 0.55, math.sin(a) * 0.55))], 0.028, "wood", 4)
+    wheel(Matrix.Translation((-1.0, 0, 0.55)))
+    wheel(Matrix.Translation((1.5, -0.5, 0.06)) @ Matrix.Rotation(math.pi / 2 - 0.05, 4, "Y"))
+    k.save("cart")
+
+
+def grave():
+    k = Kit(23)
+    blob(k, (0, 0, -0.10), (0.48, 1.05, 0.32), "earth", None, 4, 10, 0.95)
+    for i in range(15):
+        a = math.tau * i / 15
+        k.box((0.24, 0.17, 0.17), (math.cos(a) * 0.52, math.sin(a) * 1.10, 0.05), "stone", (0, 0, a), 0.03, k.r.uniform(0.75, 1.1))
+    k.box((0.44, 0.10, 0.72), (0, 1.02, 0.28), "stone", (0.08, 0.04, 0), 0.03, 1.05, 0.8)
+    k.box((0.30, 0.09, 0.42), (0, -1.06, 0.16), "stone", (-0.06, 0, 0), 0.03, 0.95, 0.8)
+    k.save("grave")
+
+
+def cairn():
+    k = Kit(41)
+    z = 0.0
+    for i in range(9):
+        s = 0.62 - i * 0.055
+        k.box((s, s * 0.85, 0.17), (k.r.uniform(-0.05, 0.05), k.r.uniform(-0.05, 0.05), z + 0.07), "stone", (k.r.uniform(-0.05, 0.05), k.r.uniform(-0.05, 0.05), k.r.uniform(0, 3)), 0.05, k.r.uniform(0.75, 1.1))
+        z += 0.155
+    k.rubble((0, 0, 0), 0.8, 9, "stone", (0.1, 0.24))
+    k.save("cairn")
+
+
+def pen():
+    """Four metres of a fence made of branches."""
+    k = Kit(3)
+    for i in range(4):
+        x = -2 + i * 1.33
+        k.tube([(x, 0, -0.3), (x + k.r.uniform(-0.06, 0.06), k.r.uniform(-0.05, 0.05), 1.15)], 0.05, "bark", 6, True)
+    for z in (0.35, 0.68, 1.0):
+        k.tube([(-2.15, 0.05, z + k.r.uniform(-0.08, 0.08)), (0, k.r.uniform(-0.04, 0.08), z + k.r.uniform(-0.08, 0.08)), (2.15, 0.05, z + k.r.uniform(-0.08, 0.08))], 0.034, "bark", 5, True)
+    k.save("pen")
+
+
+def goat(name, coat, seed):
+    """Faces +Y here, which is -Z in the game. The legs and the neck are bent by its shader."""
+    k = Kit(seed)
+    blob(k, (0, 0, 0.62), (0.17, 0.42, 0.21), coat, None, 5, 9, 1.0, 0.35)
+    blob(k, (0, -0.26, 0.66), (0.16, 0.20, 0.19), coat, None, 4, 8, 0.95, 0.3)
+    k.tube([(0, 0.30, 0.68), (0, 0.46, 0.86), (0, 0.54, 0.98)], [0.13, 0.095, 0.075], coat, 7)
+    blob(k, (0, 0.63, 0.99), (0.065, 0.15, 0.075), coat, Matrix.Rotation(-0.45, 3, "X"), 4, 7, 1.05)
+    k.tube([(0, 0.70, 0.90), (0, 0.70, 0.78)], [0.03, 0.006], coat, 4, False, 0.8)
+    for s in (-1, 1):
+        k.tube([(s * 0.035, 0.55, 1.05), (s * 0.06, 0.48, 1.17), (s * 0.10, 0.38, 1.20)], [0.022, 0.016, 0.005], "horn", 5)
+        k.card((s * 0.06, 0.53, 1.00), (0, 0.035, 0.0), (s * 0.13, -0.02, -0.03), coat, shade=0.8)
+        k.card((s * 0.06, 0.53, 1.00), (0, -0.035, 0.0), (s * 0.13, -0.02, -0.03), coat, shade=0.8)
+        for y in (0.27, -0.30):
+            k.tube([(s * 0.10, y, 0.55), (s * 0.105, y + 0.01, 0.28), (s * 0.105, y, 0.0)], [0.06, 0.034, 0.03], coat, 5, False, 0.85)
+    k.tube([(0, -0.44, 0.76), (0, -0.54, 0.80)], [0.035, 0.012], coat, 5)
+    k.save(name)
+
+
+def crow(name, open_wings):
+    k = Kit(2)
+    blob(k, (0, 0, 0.12), (0.055, 0.16, 0.06), "feather", None, 4, 7)
+    blob(k, (0, 0.17, 0.165), (0.04, 0.05, 0.042), "feather", None, 3, 6)
+    k.tube([(0, 0.20, 0.165), (0, 0.27, 0.15)], [0.016, 0.004], "horn", 4)
+    def both(pts):
+        k.face([k.bm.verts.new(p) for p in pts], "feather", shade=0.9)
+        k.face([k.bm.verts.new(p) for p in pts[::-1]], "feather", shade=0.9)
+    both([Vector((-0.03, -0.12, 0.12)), Vector((-0.07, -0.30, 0.10)), Vector((0.07, -0.30, 0.10)), Vector((0.03, -0.12, 0.12))])
+    for s in (-1, 1):
+        if open_wings:
+            both([Vector((s * 0.04, 0.09, 0.15)), Vector((s * 0.22, 0.12, 0.15)), Vector((s * 0.22, -0.09, 0.15)), Vector((s * 0.04, -0.10, 0.15))][::s])
+            both([Vector((s * 0.22, 0.12, 0.15)), Vector((s * 0.47, 0.02, 0.15)), Vector((s * 0.45, -0.06, 0.15)), Vector((s * 0.22, -0.09, 0.15))][::s])
+        else:
+            blob(k, (s * 0.05, -0.05, 0.125), (0.018, 0.15, 0.045), "feather", None, 3, 6, 0.8)
+            k.tube([(s * 0.02, 0.0, 0.08), (s * 0.02, 0.01, 0.0)], 0.007, "horn", 3)
+    k.save(name)
+
+
+def flower():
+    k = Kit(6)
+    for i in range(3):
+        a = math.pi * i / 3 + 0.4
+        k.card((0, 0, -0.02), Vector((math.cos(a), math.sin(a), 0)) * 0.24, (0, 0, 0.42), "leaf_flower", cell=((i % 2) * 0.5, 0, (i % 2) * 0.5 + 0.5, 1))
+    k.save("flower", soft_normals=(0, 0, -2))
+
+
 ALL = {
+    "cactus_a": lambda n: cactus(n, 24, 3), "cactus_b": lambda n: cactus(n, 13, 8), "haystack": lambda n: haystack(), "woodpile": lambda n: woodpile(), "washing": lambda n: washing(),
+    "cart": lambda n: cart(), "grave": lambda n: grave(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
+    "goat_a": lambda n: goat(n, "goat_dark", 1), "goat_b": lambda n: goat(n, "goat_pale", 2), "crow_fly": lambda n: crow(n, True), "crow_sit": lambda n: crow(n, False),
     "house_ruin_a": lambda n: house(n, 7.0, 5.5, 2.7, 0.55, 11, "burnt"),
     "house_ruin_b": lambda n: house(n, 5.5, 5.0, 2.6, 0.80, 23, "burnt"),
     "house_ruin_c": lambda n: house(n, 8.0, 5.0, 2.8, 0.35, 37, "burnt"),

@@ -2,7 +2,7 @@ extends Node
 ## Sounds in the world and on the screen. Sfx.at("rifle", where, louder_by)
 
 const SETS := {"rifle": 3, "smg": 3, "far": 2, "bolt": 2, "step": 6, "step_wood": 5, "bush": 4, "dirt": 3, "stone": 3, "whiz": 3, "flesh": 2, "cloth": 2, "fall": 2, "blast": 2,
-	"shout": 4, "huh": 3, "pain": 3, "death": 4}
+	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3}
 const VOICES := 24
 
 var on := true
@@ -13,6 +13,7 @@ var _next := 0
 var _calm: AudioStreamPlayer
 var _hot: AudioStreamPlayer
 var _wind: AudioStreamPlayer
+var _songbirds: AudioStreamPlayer
 var _tension := 0.0
 var _voice: AudioStreamPlayer
 var _heart: AudioStreamPlayer
@@ -38,6 +39,8 @@ func _ready() -> void:
 	for n: String in SETS:
 		for i in int(SETS[n]):
 			_streams["%s_%d" % [n, i]] = load("res://audio/%s_%d.wav" % [n, i])
+	for n: String in ["wings", "eagle", "guns_far"]:
+		_streams[n] = load("res://audio/%s.wav" % n)
 	_ui = AudioStreamPlayer.new()
 	_ui.max_polyphony = 4
 	add_child(_ui)
@@ -46,6 +49,7 @@ func _ready() -> void:
 	add_child(_voice)
 	_heart = _loop("heart", -80.0)
 	_wind = _loop("wind", -13.0)
+	_songbirds = _loop("birds", -24.0)
 	_calm = _loop("music_calm", -80.0)
 	_hot = _loop("music_fight", -80.0)
 	var c := ConfigFile.new()
@@ -147,6 +151,8 @@ func tension(k: float) -> void:
 func _process(delta: float) -> void:
 	var s := 1.0 - exp(-1.6 * delta)
 	var under := -9.0 if _voice.playing else 0.0
+	# Birds fall silent when shooting starts and are slow to sing again.
+	_songbirds.volume_db = lerpf(_songbirds.volume_db, lerpf(-15.0, -60.0, clampf(_tension * 2.0, 0.0, 1.0)), s * (1.0 if _tension > 0.2 else 0.12))
 	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension) + under, s * 0.6)
 	_heart.volume_db = lerpf(_heart.volume_db, linear_to_db(maxf(_fear * 0.7, 0.0001)), s)
 	_hot.volume_db = lerpf(_hot.volume_db, linear_to_db(maxf(_tension * 0.36, 0.0001)), s)

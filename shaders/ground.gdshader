@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "sky.gdshaderinc"
 
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -13,10 +14,12 @@ uniform vec2 origin;
 uniform vec2 extent;
 varying vec3 world;
 varying vec3 wn;
+varying vec3 sunny;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = NORMAL;
+	sunny = cloud_light(world.xz, TIME);
 }
 
 vec3 grey(vec3 c, float k) {
@@ -57,7 +60,7 @@ void fragment() {
 		float strata = texture(blotch, vec2(world.y * 0.13, big * 0.4)).r;
 		c = mix(c, r * vec3(0.98, 0.86, 0.72) * mix(0.72, 1.08, strata), steep);
 	}
-	ALBEDO = c;
+	ALBEDO = c * sunny;
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.12;
 	NORMAL_MAP = texture(dirt_n, uv * 0.21).rgb;

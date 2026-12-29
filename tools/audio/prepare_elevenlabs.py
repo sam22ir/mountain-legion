@@ -79,6 +79,22 @@ def loop(name, x, peak, cross=0.6):
     print(f"{name:14} loop {len(y) / SR:.1f}s")
 
 
+def nature():
+    """Sounds of the living valley, added after the rest: python3 prepare_elevenlabs.py <folder> nature"""
+    for n, longest in (("crow", 0.7), ("goat", 1.3)):
+        cuts = slices(load(n + "_all_0"), 3, 0.14, longest)
+        for k, c in enumerate(cuts):
+            write(f"{n}_{k}", c, 0.6, 0.08, 200)
+        print(n, len(cuts))
+    write("wings", trim(load("wings_0")), 0.6, 0.4)
+    write("eagle", trim(load("eagle_0")), 0.5, 0.4)
+    write("guns_far", trim(load("guns_far_0")), 0.7, 0.8)
+    loop("birds", load("birds_0"), 0.5, 0.4)
+
+
+if len(sys.argv) > 2 and sys.argv[2] == "nature":
+    nature()
+    sys.exit()
 for n, count, peak in (("rifle", 3, 0.98), ("smg", 3, 0.9), ("far", 2, 0.8), ("bolt", 2, 0.6), ("dirt", 3, 0.7), ("stone", 3, 0.7), ("whiz", 3, 0.7),
                        ("flesh", 2, 0.8), ("cloth", 2, 0.45), ("fall", 2, 0.7), ("blast", 2, 0.98), ("shout", 4, 0.8), ("huh", 3, 0.6), ("pain", 3, 0.75), ("death", 4, 0.75)):
     for i in range(count):

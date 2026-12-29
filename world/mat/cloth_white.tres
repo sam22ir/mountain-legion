@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_41474"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_41474")
+shader_parameter/tint = Color(0.8, 0.77, 0.69, 1)
+shader_parameter/tile = 1.0
+shader_parameter/roughness = 0.95
+shader_parameter/metallic = null
+shader_parameter/bump = 1.0
+shader_parameter/dust = 0.05
+shader_parameter/fades = null

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/stream.gdshader" id="1_hvjqa"]
+[ext_resource type="Texture2D" path="res://world/blotch.png" id="2_jso0i"]
+
+[resource]
+render_priority = -3
+shader = ExtResource("1_hvjqa")
+shader_parameter/noise = ExtResource("2_jso0i")

@@ -12,6 +12,10 @@
   spoken in Algerian Darija (`audio/voice/<text key>.ogg`) whatever the text language; the Arabic subtitles are the spoken words.
   The Darija was written by Claude and needs Samir's ear.
 
+- The living valley (he said it felt empty, 29 Dec 2026): `scripts/life.gd` has fog wisps, light beams, dust, ash, crows, the flock, the eagle and the goats;
+  the ground mist, the stream and everything in `_fill()` are baked by `tools/godot/bake_world.gd`. Cloud shadows are in `shaders/sky.gdshaderinc`, per corner.
+  `Quality.step` turns the see-through layers down. `_fill()` has its own dice, so adding to it does not move the older map. No red, white and blue side by side: no real country.
+- Nature sounds: `prepare_elevenlabs.py <folder> nature`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
 - Every picture used in the world must be packed (ETC2) with mipmaps: `python3 tools/fix_textures.py --check` must say 0. Missing this cost 22 fps on his phone in 0.1 and 0.2,

@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/mist.gdshader" id="1_8eskk"]
+[ext_resource type="Texture2D" path="res://world/blotch.png" id="2_vix7o"]
+
+[resource]
+render_priority = -2
+shader = ExtResource("1_8eskk")
+shader_parameter/noise = ExtResource("2_vix7o")
+shader_parameter/tint = null
+shader_parameter/lift = null
+shader_parameter/thick = null
+shader_parameter/shift = null

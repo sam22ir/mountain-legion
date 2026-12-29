@@ -91,6 +91,7 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	_people(saved)
 	_supply()
 	_cam_at = hero.global_position
+	stage.wake(self)
 	_begin(step, true)
 
 
@@ -689,6 +690,8 @@ func seen(from: Vector3, p: Person) -> bool:
 
 
 func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
+	if loud and stage.life:
+		stage.life.scare(at, minf(radius, 45.0))
 	for p in people:
 		if p is Soldier and p.alive and p != by and (by == null or by.side != p.side):
 			if p.global_position.distance_to(at) < radius:
@@ -909,6 +912,7 @@ func warm_up() -> void:
 		n.global_position = at + Vector3(x, 0, 0)
 		x += 0.8
 	fx.show_all(at)
+	stage.life.show_all(at)
 	bullets.show_one(at)
 	_camera(1.0)
 	for i in 6:

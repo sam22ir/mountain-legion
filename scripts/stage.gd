@@ -4,6 +4,7 @@ extends Node3D
 
 var data: WorldData
 var sun: DirectionalLight3D
+var life: Life
 
 
 static func make() -> Stage:
@@ -19,6 +20,19 @@ static func make() -> Stage:
 	return s
 
 
+func _ready() -> void:
+	wake(null)
+
+
+## The animals and the weather begin anew with every game.
+func wake(g: Game) -> void:
+	if life:
+		life.queue_free()
+	life = Life.make(self)
+	life.game = g
+	add_child(life)
+
+
 func _plant() -> void:
 	var green := Node3D.new()
 	green.name = "Nature"
@@ -32,7 +46,7 @@ func _plant() -> void:
 		mm.buffer = buf
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		if key.contains("tuft") or key.contains("rock"):
+		if key.contains("tuft") or key.contains("rock") or key.contains("flower"):
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.visibility_range_end = 60.0
 		green.add_child(mmi)
@@ -72,10 +86,10 @@ func _light() -> void:
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = Color(0.72, 0.62, 0.48)
-	e.fog_depth_begin = 26.0
+	e.fog_depth_begin = 19.0
 	e.fog_depth_end = 95.0
 	e.fog_depth_curve = 1.2
-	e.fog_density = 0.75
+	e.fog_density = 0.85
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.06
 	e.adjustment_saturation = 0.9

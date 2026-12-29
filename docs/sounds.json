@@ -3,6 +3,10 @@
   "id": "diLuzD5QBBoUWON4B17z",
   "prompt": "Tearing and winding a cloth bandage around an arm, fabric rip then two wraps, close, dry"
  },
+ "birds_0": {
+  "id": "T69mvECwwsyzxa2Rvc42",
+  "prompt": "Mediterranean mountain hillside in late afternoon, a few small songbirds calling near and far, faint cicadas, sparse natural field recording, no music"
+ },
  "blast_0": {
   "id": "Q9QV8pR1bZ4X1BFNtVlu",
   "prompt": "Large explosion of dynamite outdoors in a mountain valley, huge deep boom, debris and dirt raining down, long rolling echo"
@@ -30,6 +34,10 @@
  "cloth_1": {
   "id": "hB1avAHegjiXPBX72Ecr",
   "prompt": "Heavy wool coat and leather belt gear moving as a man crouches down, short soft rustle, close, dry"
+ },
+ "crow_all_0": {
+  "id": "yrNGIa9fI2u7zw5NFe4W",
+  "prompt": "Crow cawing outdoors, three separate single caws with silence between them, slightly distant, dry"
  },
  "death_0": {
   "id": "WefJUVBxYy9jSNcLuWdu",
@@ -63,6 +71,10 @@
   "id": "h7reYHG2V9QsfJkFTFU5",
   "prompt": "Empty gun dry fire, one small metallic click, close, dry"
  },
+ "eagle_0": {
+  "id": "S0ysc9N75s2uW6MRZCLI",
+  "prompt": "Single eagle cry high above a mountain valley, distant, natural echo"
+ },
  "engine_0": {
   "id": "zbZgLJWbWDIw0Hs55rpf",
   "prompt": "Old diesel army generator running steadily outdoors, low rhythmic chugging hum, medium distance"
@@ -94,6 +106,14 @@
  "flesh_1": {
   "id": "44d5dkdFktM5mt6T5UlG",
   "prompt": "Bullet hitting a man in a thick coat, dull heavy thud, no voice, no gunshot"
+ },
+ "goat_all_0": {
+  "id": "VoJJZj9RjbmyefCBy8Ag",
+  "prompt": "Goats on a hillside: three separate short bleats, each with a small neck bell clank, silence between them, outdoors"
+ },
+ "guns_far_0": {
+  "id": "yn3kZO8NjUUEPgjcmLdZ",
+  "prompt": "Very distant artillery behind the mountains, two low muffled rumbles rolling through a valley, far away, no close explosion"
  },
  "heart_0": {
   "id": "ZHV4fPSNsOJOcF0HVavd",
@@ -354,5 +374,9 @@
  "wind_0": {
   "id": "cweCzoLZxtsI1hjiNGUo",
   "prompt": "Dry mountain valley in late afternoon, soft steady wind through pine trees, distant cicadas, a far bird now and then, calm natural ambience"
+ },
+ "wings_0": {
+  "id": "wmupfcP0k3HQfuRFZUQ0",
+  "prompt": "Small flock of birds startled from the ground, sudden burst of wing flapping that fades away as they fly off, close, dry"
  }
 }
