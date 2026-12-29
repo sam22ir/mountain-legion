@@ -94,6 +94,11 @@ class Kit:
         g = [[self.bm.verts.new(f(u / nu, v / nv)) for u in range(nu + 1)] for v in range(nv + 1)]
         for v in range(nv):
             for u in range(nu):
+                if m in ("canvas", "flag"):
+                    # Cloth is seen from both sides.
+                    c = [g[v][u], g[v + 1][u], g[v + 1][u + 1], g[v][u + 1]]
+                    self.face([self.bm.verts.new(q.co) for q in c], m,
+                              [(u / nu * scale, 1 - v / nv * scale), (u / nu * scale, 1 - (v + 1) / nv * scale), ((u + 1) / nu * scale, 1 - (v + 1) / nv * scale), ((u + 1) / nu * scale, 1 - v / nv * scale)], smooth=smooth, shade=0.8)
                 self.face((g[v][u], g[v][u + 1], g[v + 1][u + 1], g[v + 1][u]), m,
                           [(u / nu * scale, v / nv * scale), ((u + 1) / nu * scale, v / nv * scale), ((u + 1) / nu * scale, (v + 1) / nv * scale), (u / nu * scale, (v + 1) / nv * scale)], smooth=smooth)
 
@@ -277,6 +282,7 @@ def tent(name, w, d, h, side, seed):
             b = Vector((q * x, yy, 0))
             vs = [k.bm.verts.new(p) for p in (a, b, Vector((q * x, yy, side)), Vector((0, yy, h)))]
             k.face(vs, "canvas", [(0, 0), (1, 0), (1, 1), (0, 1.6)])
+            k.face([k.bm.verts.new(p.co) for p in vs[::-1]], "canvas", [(0, 0), (1, 0), (1, 1), (0, 1.6)], shade=0.8)
     if True:
         for s in (-1, 1):
             k.tube([(0, s * y, 0), (0, s * (y + 0.02), h + 0.25)], 0.04, "wood", 5)
@@ -335,7 +341,7 @@ def flag():
     for i in range(10):
         a = math.tau * i / 10
         k.box((0.28, 0.24, 0.2), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.06), "stone", (0, 0, a), 0.03)
-    k.sheet(lambda u, v: Vector((0.05 + u * 1.9, 0, 6.2 + v * 1.25)), 12, 6, "flag", 1.0)
+    k.sheet(lambda u, v: Vector((0.05 + u * 1.85, math.sin(u * 7.0 + v) * 0.13 * u, 6.2 + v * 1.25 - u * u * 0.16)), 12, 6, "flag", 1.0)
     k.save("flag")
 
 

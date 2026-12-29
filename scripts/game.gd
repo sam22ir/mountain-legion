@@ -34,6 +34,10 @@ var action := {}
 
 var _shake := 0.0
 var _look := Vector3.ZERO
+var _look_to := Vector3.ZERO
+var _dist_to := 17.0
+var _aim_hold := 0.0
+var _aim_at := Vector3.ZERO
 var _dist := 17.0
 var _cam_at := Vector3.ZERO
 var _supplies: Array[Dictionary] = []
@@ -566,9 +570,9 @@ func _talk_ridge() -> void:
 	for c: Comrade in [lakhdar, meziane]:
 		c.look_at_yaw = Person.yaw_of(hero.global_position - c.global_position)
 	await say([["meziane", "t_r_1"], ["lakhdar", "t_r_2"], ["lakhdar", "t_r_3"]])
-	hero.add_rounds("rifle", 5)
+	hero.add_rounds("rifle", 10)
 	hero.hp = hero.max_hp
-	hud.toast(Tr.t("got_ammo") % 5)
+	hud.toast(Tr.t("got_ammo") % 10)
 	_begin(3)
 
 
@@ -700,7 +704,7 @@ func grenade(by: Person, from: Vector3, to: Vector3) -> void:
 	g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(g)
 	var t := 0.75 + from.distance_to(to) * 0.028
-	var block := ray(from, from + (to - from) * 0.25, 1)
+	var block := ray(from, from + (to - from) * 0.25 + Vector3(0, 1.4, 0), 1)
 	if block:
 		to = data.on_ground(block.position)
 	var high := 2.2 + from.distance_to(to) * 0.12
@@ -762,6 +766,24 @@ func friend_in_way(s: Person, foe: Person) -> bool:
 	return false
 
 
+## However many they are, only a few rounds come at the hero at once: enough to pin him, not to erase him.
+var _volleys := {}
+func may_fire(s: Soldier, foe: Person) -> bool:
+	if foe != hero:
+		return true
+	var now: float = stats.time
+	var others := 0
+	for k: Soldier in _volleys.keys():
+		if not is_instance_valid(k) or now - _volleys[k] > 1.1:
+			_volleys.erase(k)
+		elif k != s:
+			others += 1
+	if others >= 2:
+		return false
+	_volleys[s] = now
+	return true
+
+
 func pass_word(s: Soldier, at: Vector3, by: Person) -> void:
 	for p in people:
 		if p is Soldier and p != s and p.alive and p.mood != Soldier.Mood.FIGHT and p.global_position.distance_to(s.global_position) < 20.0:
@@ -784,14 +806,14 @@ func _on_died(p: Person) -> void:
 		finished.emit(false, stats)
 		return
 	stats.kills += 1
-	var b := {"at": p.global_position, "gun": p.gun, "rounds": 4 if p.gun == "rifle" else 16, "who": p}
+	var b := {"at": p.global_position, "gun": p.gun, "rounds": 6 if p.gun == "rifle" else 20, "who": p}
 	bodies.append(b)
 	people.erase(p)
 
 
 func _loot() -> void:
 	for b in bodies:
-		if b.rounds > 0 and b.at.distance_to(hero.global_position) < 1.3 and hero.gun != "":
+		if b.rounds > 0 and b.at.distance_to(hero.global_position) < 1.7 and hero.gun != "":
 			if b.gun == "smg" and not hero.guns.has("smg"):
 				continue
 			var kind: String = b.gun if b.gun != "" else "smg"
@@ -824,21 +846,29 @@ func _camera(delta: float) -> void:
 	var at := hero.get_global_transform_interpolated().origin
 	var lead := Vector3.ZERO
 	var far := 17.5
+	# The eye keeps to the aim for a moment, so a thumb that lifts and lands does not swing it.
+	_aim_hold = 0.45 if hero.aiming else maxf(_aim_hold - delta, 0.0)
 	if hero.aiming:
-		var d := hero.aim_point - at
+		_aim_at = hero.aim_point
+	if _aim_hold > 0.0:
+		var d := _aim_at - at
 		d.y = 0
 		lead = d.limit_length(26.0) * 0.30
-		far = 21.5
+		lead.z = clampf(lead.z, -3.4, 3.2)
+		far = 22.5
 	elif hero.speed_flat() > 5.0:
 		far = 19.0
 	elif step == 3 and _patrol.size():
 		# Lying in wait: the eye goes to the road.
-		lead = Vector3(1.0, 0, -5.5)
+		lead = Vector3(1.0, 0, -3.2)
 		far = 22.0
 	if talking:
 		far = 10.5
-	_look = _look.lerp(lead, 1.0 - exp(-3.5 * delta))
-	_dist = lerpf(_dist, far, 1.0 - exp(-2.2 * delta))
+	# Smoothed twice: it sets off as gently as it arrives.
+	_look_to = _look_to.lerp(lead, 1.0 - exp(-6.0 * delta))
+	_look = _look.lerp(_look_to, 1.0 - exp(-6.0 * delta))
+	_dist_to = lerpf(_dist_to, far, 1.0 - exp(-4.0 * delta))
+	_dist = lerpf(_dist, _dist_to, 1.0 - exp(-4.0 * delta))
 	_cam_at = _cam_at.lerp(at, 1.0 - exp(-9.0 * delta))
 	_shake = maxf(_shake - delta * 1.9, 0.0)
 	var t := Time.get_ticks_msec() * 0.001

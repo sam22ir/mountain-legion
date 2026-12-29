@@ -1,0 +1,136 @@
+extends Node
+## Presses the real glass: touches, drags and buttons, in each language, with pictures.
+##   godot --fixed-fps 60 res://tests/touch.tscn -- shots=/tmp/t
+var main: Node
+var fails := 0
+var dir := ""
+
+
+func _touch(i: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = at
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _drag(i: int, at: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = at
+	Input.parse_input_event(e)
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func _ok(what: String, good: bool) -> void:
+	print("LOG ", "ok   " if good else "FAIL ", what)
+	if not good:
+		fails += 1
+
+
+func _snap(n: String) -> void:
+	if dir != "":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, n])
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("shots="):
+			dir = a.substr(6)
+	DirAccess.remove_absolute("user://save.dat")
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await _wait(1.0)
+	for l: String in ["fr", "ar", "en"]:
+		Tr.set_lang(l)
+		main._title()
+		await _wait(0.4)
+		await _snap("title_" + l)
+	main.play({"step": 1, "at": Vector3(-15, 0, 80), "guns": {"rifle": {"mag": 5, "spare": 5}, "smg": {"mag": 32, "spare": 32}}, "gun": "rifle", "grenades": 2, "bandages": 1, "hp": 70.0})
+	await _wait(1.0)
+	var g: Game = main.game
+	var h: Hero = g.hero
+	var s: Vector2 = g.hud.size
+	var from := h.global_position
+	_touch(0, Vector2(200, s.y - 180), true)
+	_drag(0, Vector2(200, s.y - 255))
+	await _wait(1.0)
+	_ok("left thumb walks north", h.global_position.z < from.z - 2.0)
+	_drag(0, Vector2(200, s.y - 330))
+	await _wait(0.8)
+	_ok("pushed further he sprints (%.1f m/s)" % h.speed_flat(), h.speed_flat() > 5.0)
+	_touch(0, Vector2(200, s.y - 330), false)
+	await _wait(0.5)
+	_ok("letting go stops him", h.speed_flat() < 0.3)
+	_touch(1, Vector2(s.x - 180, s.y - 180), true)
+	_drag(1, Vector2(s.x - 130, s.y - 180))
+	await _wait(0.9)
+	_ok("right thumb aims", h.aiming and absf(wrapf(h.aim_yaw + PI / 2, -PI, PI)) < 0.2 and h.in_mag == 5)
+	await _snap("aim")
+	_drag(1, Vector2(s.x - 90, s.y - 180))
+	await _wait(0.25)
+	_ok("at the edge he fires", h.in_mag == 4)
+	_touch(1, Vector2(s.x - 90, s.y - 180), false)
+	await _wait(1.2)
+	for b: Array in [["low", func() -> bool: return h.low], ["load", func() -> bool: return h.reloading > 0.0]]:
+		var at: Vector2 = g.hud._buttons()[b[0]][0]
+		_touch(2, at, true)
+		_touch(2, at, false)
+		await _wait(0.15)
+		_ok("button " + b[0], b[1].call())
+	await _wait(3.0)
+	for b: Array in [["bandage", func() -> bool: return h.bandages == 0], ["swap", func() -> bool: return h.gun == "smg"], ["grenade", func() -> bool: return h.grenades == 1]]:
+		var at: Vector2 = g.hud._buttons()[b[0]][0]
+		_touch(2, at, true)
+		_touch(2, at, false)
+		await _wait(0.2)
+		_ok("button " + b[0], b[1].call())
+		await _wait(2.6)
+	_ok("the bandage healed him (%.0f)" % h.hp, h.hp > 95.0)
+	# Behind a guard, the knife.
+	var guard: Soldier = g._guards[1]
+	guard.set_physics_process(true)
+	guard._change(Soldier.Mood.POST)
+	guard.notice = 0.0
+	guard.global_position = g.data.on_ground(Vector3(9.5, 0, 38)) + Vector3(0, 0.1, 0)
+	h.low = true
+	h.global_position = g.data.on_ground(guard.global_position - guard.forward() * 1.15) + Vector3(0, 0.1, 0)
+	await _wait(0.25)
+	_ok("behind a guard the knife is offered", g.action.get("key", "") == "do_knife")
+	await _snap("knife_0")
+	if g.action.has("key"):
+		var k: Vector2 = g.hud._buttons()["act"][0]
+		_touch(2, k, true)
+		_touch(2, k, false)
+		for i in 4:
+			await _wait(0.16)
+			await _snap("knife_%d" % (i + 1))
+		await _wait(1.0)
+	_ok("and it is enough", not guard.alive)
+	var p: Vector2 = g.hud._buttons()["pause"][0]
+	_touch(2, p, true)
+	_touch(2, p, false)
+	await _wait(0.3)
+	_ok("pause stops the game", get_tree().paused)
+	await _snap("pause")
+	main._resume()
+	await _wait(0.2)
+	_ok("and it goes on", not get_tree().paused)
+	Tr.set_lang("ar")
+	g.say([["lakhdar", "t_l_3"]])
+	await _wait(4.0)
+	await _snap("talk_ar")
+	Tr.set_lang("en")
+	await _wait(4.0)
+	g.stats = {"time": 754.0, "kills": 17, "seen": 0, "shots": 23, "letters": ["letter_1", "letter_2"]}
+	g.over = true
+	main._end(true, g.stats)
+	await _wait(0.4)
+	await _snap("won")
+	print("LOG touch test ", "PASSED" if fails == 0 else "FAILED %d" % fails)
+	get_tree().quit(fails)

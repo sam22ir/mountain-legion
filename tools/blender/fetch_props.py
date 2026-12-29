@@ -16,7 +16,6 @@ os.makedirs(OUT, exist_ok=True)
 # poly haven id: (our name, triangles, texture side, use normal map)
 PROPS = {
     "bolt_action_rifle_7_62": ("rifle_scan", 2600, 512, True),
-    "old_military_crate": ("crate_long", 900, 512, True),
     "wooden_military_crate": ("crate_ammo", 900, 512, True),
     "wooden_crate_01": ("crate_wood", 500, 512, True),
     "ammo_box": ("ammo_box", 700, 256, True),

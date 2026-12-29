@@ -7,7 +7,7 @@ bool hides_hero(vec3 world, vec3 cam, vec2 frag) {
 	vec3 dir = to_hero / far;
 	vec3 p = world - cam;
 	float along = dot(p, dir);
-	if (along > far - 0.9 || world.y < hero_at.y + 0.75) {
+	if (along > far - 0.9 || world.y < hero_at.y + 1.15) {
 		return false;
 	}
 	float off = length(p - dir * along);

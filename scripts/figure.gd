@@ -204,8 +204,9 @@ func stay(clip: String) -> void:
 
 func die(clip: String) -> void:
 	hold.release()
-	var t := play_full(clip)
-	await get_tree().create_timer(t - 0.06, false).timeout
+	((tree.tree_root as AnimationNodeBlendTree).get_node("full") as AnimationNodeOneShot).fadeout_time = 0.0
+	var t := play_full(clip, 1.15)
+	await get_tree().create_timer(t - 0.05, false).timeout
 	if not is_inside_tree():
 		return
 	# The last frame stays; a body on the ground costs nothing from here on.

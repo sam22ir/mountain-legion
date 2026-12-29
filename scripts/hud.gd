@@ -266,6 +266,8 @@ func toast(text: String) -> void:
 
 func hurt(from: Vector3) -> void:
 	_hurts.append({"from": from, "t": 1.0})
+	if touch:
+		Input.vibrate_handheld(45)
 
 
 func line(who: String, key: String) -> void:
@@ -307,7 +309,7 @@ func _boxes() -> void:
 	if _label.visible:
 		_label.text = _words
 		_label.size = Vector2(minf(820.0, s.x - 80.0), 84)
-		_label.position = Vector2((s.x - _label.size.x) * 0.5, s.y - 108)
+		_label.position = Vector2((s.x - _label.size.x) * 0.5, s.y - 100)
 		_label.visible_ratio = clampf(_line_t * 34.0 / maxf(_words.length(), 1.0), 0.0, 1.0)
 	_letter_label.visible = _letter != ""
 	if _letter_label.visible:
@@ -341,11 +343,11 @@ func _draw() -> void:
 		_warnings()
 		_goal_arrow()
 	if _talk_k > 0.01:
-		var hh := 118.0 * smoothstep(0.0, 1.0, _talk_k)
-		draw_rect(Rect2(0, 0, size.x, hh * 0.52), Color(INK, 0.92))
+		var hh := 138.0 * smoothstep(0.0, 1.0, _talk_k)
+		draw_rect(Rect2(0, 0, size.x, hh * 0.44), Color(INK, 0.92))
 		draw_rect(Rect2(0, size.y - hh, size.x, hh), Color(INK, 0.92))
 		if _speaker != "":
-			_text(Vector2(size.x * 0.5, size.y - hh - 12.0), _speaker, 24, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+			_text(Vector2(size.x * 0.5, size.y - hh + 34.0), _speaker, 24, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 	else:
 		_status()
 		_goal_text()
@@ -369,11 +371,11 @@ func _vignette() -> void:
 	var low := 1.0 - clampf(_hp_shown / 0.45, 0.0, 1.0)
 	var pulse := low * (0.75 + 0.25 * sin(_time * 5.0))
 	for q in _hurts:
-		pulse = maxf(pulse, q.t * 0.7)
+		pulse = maxf(pulse, q.t * 0.6)
 	if game.hero.hidden:
-		_edge(Color(0.02, 0.05, 0.02, 0.55), 120.0)
+		_edge(Color(0.02, 0.05, 0.02, 0.34), 90.0)
 	if pulse > 0.01:
-		_edge(Color(0.45, 0.03, 0.0, 0.55 * pulse), 150.0)
+		_edge(Color(0.45, 0.03, 0.0, 0.50 * pulse), 110.0)
 	var mid := size * 0.5
 	for q in _hurts:
 		var d: Vector3 = q.from - game.hero.global_position
@@ -408,7 +410,7 @@ func _aim_lines() -> void:
 	var a := _to_screen(from)
 	for k: float in [-1.0, 1.0]:
 		var e := from + flat.rotated(Vector3.UP, s * k) + Vector3(0, d.y, 0)
-		draw_polyline_colors([a, a.lerp(_to_screen(e), 0.5), _to_screen(e)], [Color(c, 0.0), Color(c, 0.34), Color(c, 0.10)], 1.6, true)
+		draw_polyline_colors([a, a.lerp(_to_screen(e), 0.5), _to_screen(e)], [Color(c, 0.0), Color(c, 0.62), Color(c, 0.16)], 2.0, true)
 	var at := _to_screen(to)
 	var gap := maxf(flat.length() * tan(s) * 34.0, 7.0)
 	for i in 4:
@@ -521,7 +523,7 @@ func _status() -> void:
 			draw_rect(Rect2(mid.x - 60, y + 10.0, 120.0 * k, 3.0), SAND)
 	if h.hidden:
 		_text(Vector2(mid.x, mid.y - 62.0), Tr.t("quiet"), 19, Color(0.70, 0.86, 0.58), HORIZONTAL_ALIGNMENT_CENTER)
-	var ty := 128.0
+	var ty := 150.0
 	for q in _toasts:
 		var a := clampf(q.t * 5.0, 0.0, 1.0) * clampf((3.0 - q.t) * 2.0, 0.0, 1.0)
 		_text(Vector2(size.x * 0.5, ty), q.text, 24, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
@@ -533,7 +535,7 @@ func _draw_hint() -> void:
 		return
 	var a := clampf(_hint_t, 0.0, 1.0) * clampf((7.5 - _hint_t) * 3.0, 0.0, 1.0)
 	var w := _medium.get_string_size(_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	var y := size.y - 146.0
+	var y := _safe.position.y + 76.0
 	draw_rect(Rect2(size.x * 0.5 - w * 0.5 - 18, y - 27, w + 36, 40), Color(INK, 0.62 * a))
 	_text(Vector2(size.x * 0.5, y), _hint, 21, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -541,6 +543,13 @@ func _draw_hint() -> void:
 func _sticks() -> void:
 	var rest_l := Vector2(_safe.position.x + 132, _safe.end.y - 132)
 	var rest_r := Vector2(_safe.end.x - 140, _safe.end.y - 140)
+	if has_meta("bot"):
+		# Films of the bot show what its thumbs do.
+		var h := game.hero
+		_stick(rest_l, h.stick * RING * (1.3 if h.sprint else 1.0), h.stick != Vector2.ZERO, false)
+		if h.gun != "":
+			_stick(rest_r, h.aim_stick * RING * (1.0 if h.trigger else 0.7), h.aim_stick != Vector2.ZERO, true)
+		return
 	_stick(_left_at if _left >= 0 else rest_l, (_left_now - _left_at) if _left >= 0 else Vector2.ZERO, _left >= 0, false)
 	if game.hero.gun != "":
 		_stick(_right_at if _right >= 0 else rest_r, (_right_now - _right_at) if _right >= 0 else Vector2.ZERO, _right >= 0, true)

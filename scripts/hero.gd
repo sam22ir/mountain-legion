@@ -126,6 +126,8 @@ func knife(v: Person) -> void:
 	k.position = Vector3(0, 0.09, 0.02)
 	k.rotation = Vector3(PI * 0.5, 0, 0)
 	hand.add_child(k)
+	if gun_node:
+		gun_node.visible = false
 	Sfx.at("cloth", global_position, -6.0)
 	v.call("grabbed")
 	await get_tree().create_timer(0.36, false).timeout
@@ -135,6 +137,8 @@ func knife(v: Person) -> void:
 		v.take_hit(999.0, global_position, self)
 	await get_tree().create_timer(0.5, false).timeout
 	hand.queue_free()
+	if gun_node:
+		gun_node.visible = true
 
 
 func think(delta: float) -> void:

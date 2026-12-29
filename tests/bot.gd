@@ -18,6 +18,10 @@ var shot_i := 0
 var next_shot := 2.0
 var side := 1.0
 var ended := false
+var _kept: Soldier
+var _kept_t := 0.0
+var way := 0
+const WEST := [Vector3(-24, 0, -14), Vector3(-22, 0, -40), Vector3(-10, 0, -60), Vector3(2, 0, -70), Vector3(10, 0, -70), Vector3(20, 0, -77)]
 
 
 func _ready() -> void:
@@ -57,6 +61,7 @@ func _snap(tag: String) -> void:
 	if opts.has("shots"):
 		get_viewport().get_texture().get_image().save_png("%s/%02d_%s.png" % [opts.shots, shot_i, tag])
 		shot_i += 1
+		print("LOG drawn t=%.0f calls=%d tris=%dk" % [t, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 
 
 func _go(to: Vector3, delta: float, push := 1.0) -> void:
@@ -96,8 +101,12 @@ func _physics_process(delta: float) -> void:
 		if fmod(t, 0.5) < delta:
 			g.skip_line()
 		return
+	if opts.has("log") and g.action.has("who"):
+		print("LOG knife chance t=%.1f" % t)
 	if not h.alive:
 		return
+	if opts.has("god") and h.gun != "":
+		h.spare = maxi(h.spare, 10)
 	# Nearest soldier in sight.
 	var foe: Soldier = null
 	var best := 27.0
@@ -107,20 +116,33 @@ func _physics_process(delta: float) -> void:
 			if d < best and g.seen(h.global_position + Vector3(0, 1.5, 0), p):
 				best = d
 				foe = p
+	# Eyes do not blink a man away.
+	if foe:
+		_kept = foe
+		_kept_t = 0.7
+	elif _kept_t > 0.0 and is_instance_valid(_kept) and _kept.alive:
+		_kept_t -= delta
+		foe = _kept
+		best = foe.global_position.distance_to(h.global_position)
 	if not g.action.is_empty() and (foe == null or g.action.has("who") or best > 14.0 or foe.mood != Soldier.Mood.FIGHT):
 		g.act()
 		return
-	var hold: bool = g.step == 3 and g._patrol.size() > 0 and (foe == null or best > 15.0) and h.global_position.distance_to(Game.WAIT_SPOT) < 6.0
+	var hold: bool = g.step == 3 and g._patrol.size() > 0 and (foe == null or best > 18.5) and h.global_position.distance_to(Game.WAIT_SPOT) < 6.0
 	if hold:
 		h.low = true
 		return
 	if foe and h.gun != "" and (h.in_mag + h.spare) > 0:
 		var to := foe.global_position - h.global_position
 		var dir := Vector2(to.x, to.z).normalized()
-		if opts.has("quiet") and foe.mood != Soldier.Mood.FIGHT and best < 16.0:
+		if opts.has("quiet") and foe.mood != Soldier.Mood.FIGHT and (best < 7.0 and not foe.fixed or best > 7.0 and g.step >= 5):
 			h.low = true
-			_go(foe.global_position - foe.forward() * 1.1, delta)
-			return
+			if best < 7.0:
+				_go(foe.global_position - foe.forward() * 1.1, delta)
+				return
+			foe = null
+	if foe and h.gun != "" and (h.in_mag + h.spare) > 0:
+		var to := foe.global_position - h.global_position
+		var dir := Vector2(to.x, to.z).normalized()
 		h.aim_stick = dir
 		h.low = best > 7.0 and h.cool > 0.2
 		h.trigger = h.focus > 0.6 or h.gun == "smg"
@@ -142,11 +164,19 @@ func _physics_process(delta: float) -> void:
 		for p in g.people:
 			if p is Soldier and p.alive and (to == Vector3.INF or p.global_position.distance_to(h.global_position) < to.distance_to(h.global_position)):
 				to = p.global_position
+	if opts.has("quiet") and g.step == 5 and not g.radio_done and way < WEST.size():
+		# Round the west side, low, through the gap in the wire.
+		to = g.data.on_ground(WEST[way])
+		if Vector2(to.x - h.global_position.x, to.z - h.global_position.z).length() < 1.5:
+			way += 1
+		h.low = h.global_position.z < -34.0
+	if opts.has("log") and g._charge_t >= 0.0 and fmod(g._charge_t, 1.0) < delta:
+		print("LOG charge t=%.1f left=%.0f" % [t, g._charge_t])
 	if g._charge_t >= 0.0:
 		to = Vector3(20, 0, -76)
 	if to != Vector3.INF:
 		_go(to, delta)
-		h.sprint = foe == null and g.step != 1
+		h.sprint = foe == null and g.step != 1 and not h.low
 	if h.global_position.distance_to(prev) < 0.4 * delta * 4.0:
 		stuck += delta
 		if stuck > 1.5:
@@ -160,6 +190,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if opts.has("cam") and g and t > float(opts.cam) and t < float(opts.cam) + 1.0:
+		print("LOG cam %.3f x=%.3f z=%.3f y=%.3f hero=%.3f shake=%.2f aim=%s look=%.2f dist=%.2f" % [t, g.camera.global_position.x, g.camera.global_position.z, g.camera.global_position.y, h.global_position.x, g._shake, h.aiming, g._look.x, g._dist])
 	if opts.has("from") and g:
 		# For films: nothing is drawn until the part that is wanted.
 		RenderingServer.render_loop_enabled = t > float(opts.from)

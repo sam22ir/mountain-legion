@@ -8,9 +8,9 @@ signal hurt(who: Person, from: Vector3)
 enum Side { REBEL, ARMY }
 
 const GUNS := {
-	"rifle": {"mag": 5, "cycle": 1.1, "bolt": true, "reload": 2.7, "damage": 100.0, "spread": 0.35, "loose": 6.0, "focus": 0.75, "noise": 58.0, "kick": 1.0,
+	"rifle": {"mag": 5, "cycle": 1.1, "bolt": true, "reload": 2.7, "damage": 100.0, "spread": 0.35, "loose": 6.0, "focus": 0.75, "noise": 36.0, "kick": 1.0,
 		"muzzle": Vector3(0, 0.045, -0.88), "left": Vector3(0, -0.005, -0.38), "right": Vector3(0, -0.035, 0.03), "butt": Vector3(0, -0.045, 0.345), "bolt_at": Vector3(0.05, 0.05, -0.02)},
-	"smg": {"mag": 32, "cycle": 0.11, "bolt": false, "reload": 2.2, "damage": 36.0, "spread": 1.6, "loose": 7.0, "focus": 0.5, "noise": 48.0, "kick": 0.32,
+	"smg": {"mag": 32, "cycle": 0.11, "bolt": false, "reload": 2.2, "damage": 36.0, "spread": 1.6, "loose": 7.0, "focus": 0.5, "noise": 32.0, "kick": 0.32,
 		"muzzle": Vector3(0, 0.04, -0.41), "left": Vector3(0, -0.07, -0.15), "right": Vector3(0, -0.03, 0.035), "butt": Vector3(0, 0.0, 0.28), "bolt_at": Vector3(0.0, -0.06, -0.15)},
 }
 const TURN := 11.0

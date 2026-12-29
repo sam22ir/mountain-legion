@@ -364,10 +364,10 @@ func _fire(d: float, _delta: float) -> void:
 		return
 	if absf(wrapf(aim_yaw - yaw_of(foe.global_position - global_position), -PI, PI)) > 0.12 or figure.hold._aim < 0.85:
 		return
-	if game.friend_in_way(self, foe):
+	if game.friend_in_way(self, foe) or not game.may_fire(self, foe):
 		return
 	# Never as good a shot as he thinks, worse at a runner, worse far off.
-	var miss := 1.6 + d * 0.10 + foe.speed_flat() * 0.75 + (1.6 if foe.low else 0.0)
+	var miss := 2.2 + d * 0.12 + foe.speed_flat() * 0.85 + (1.6 if foe.low else 0.0)
 	focus = 0.75
 	if shoot_at(foe.chest() + Vector3(0, 0.05, 0), miss):
 		if gun == "smg":

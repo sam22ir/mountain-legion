@@ -29,14 +29,14 @@ const PLACES := [
 ]
 ## name, x, z, turn, height above the ground, footprint radius (0: walk through)
 const PROPS := [
-	["crate_long", -27.4, 86.8, 20.0, 0.0, 0.0], ["jar", -16.4, 84.6, 0.0, 0.0, 0.0], ["jar", -16.0, 84.2, 70.0, 0.0, 0.0], ["basket", -22.2, 88.0, 0.0, 0.0, 0.0], ["bucket", -17.2, 82.4, 0.0, 0.0, 0.0],
+	["crate_ammo", -27.4, 86.8, 20.0, 0.0, 0.0], ["jar", -16.4, 84.6, 0.0, 0.0, 0.0], ["jar", -16.0, 84.2, 70.0, 0.0, 0.0], ["basket", -22.2, 88.0, 0.0, 0.0, 0.0], ["bucket", -17.2, 82.4, 0.0, 0.0, 0.0],
 	["fire_pit", -44.0, 24.0, 0.0, 0.0, 0.8], ["crate_ammo", -46.2, 25.4, 60.0, 0.0, 0.6], ["crate_wood", 5.6, 37.6, 14.0, 0.0, 0.5],
 	["barrel", 28.0, -54.4, 0.0, 0.0, 0.4], ["barrel", 28.7, -54.2, 40.0, 0.0, 0.4], ["barrel", 28.3, -55.1, 90.0, 0.0, 0.4], ["jerrycan", 34.0, -70.6, 20.0, 0.0, 0.0], ["jerrycan", 33.6, -70.9, 80.0, 0.0, 0.0],
-	["crate_ammo", 25.0, -67.8, 10.0, 0.0, 0.7], ["crate_wood", 25.2, -66.8, 45.0, 0.0, 0.5], ["crate_long", 26.0, -60.0, 95.0, 0.0, 0.8], ["crate_long", 26.0, -60.0, 100.0, 0.32, 0.0],
+	["crate_ammo", 25.0, -67.8, 10.0, 0.0, 0.7], ["crate_wood", 25.2, -66.8, 45.0, 0.0, 0.5], ["crate_ammo", 26.0, -60.0, 95.0, 0.0, 0.8], ["crate_ammo", 26.0, -60.0, 100.0, 0.32, 0.0],
 	["table", 34.6, -57.5, 90.0, 0.0, 1.2], ["compressor", 44.0, -72.6, 10.0, 0.0, 0.9], ["tyre", 38.8, -71.0, 0.0, 0.0, 0.0], ["fire_pit", 27.0, -70.5, 0.0, 0.0, 0.8],
 	["crate_wood", 42.0, -69.4, 0.0, 0.0, 0.5], ["radio", 42.0, -69.4, 180.0, 0.35, 0.0], ["crate_wood", -74.2, 38.4, 30.0, 0.0, 0.5], ["jar", -74.8, 33.0, 0.0, 0.0, 0.0],
 	["dead_trunk", -52.0, 60.0, 40.0, 0.12, 0.0], ["dead_trunk", 48.0, 24.0, 110.0, 0.12, 0.0], ["stump", -58.0, -30.0, 0.0, 0.0, 0.7], ["stump", -30.0, -74.0, 80.0, 0.0, 0.7],
-	["barrel", 39.6, -52.6, 0.0, 0.0, 0.4], ["barrel", 47.0, -58.0, 30.0, 0.0, 0.4], ["crate_long", 45.8, -52.4, 12.0, 0.0, 0.9], ["crate_wood", 18.6, -68.4, 10.0, 0.0, 0.5], ["crate_wood", 18.9, -67.4, 50.0, 0.0, 0.5], ["jerrycan", 26.2, -54.0, 10.0, 0.0, 0.0],
+	["barrel", 39.6, -52.6, 0.0, 0.0, 0.4], ["barrel", 47.0, -58.0, 30.0, 0.0, 0.4], ["crate_ammo", 45.8, -52.4, 12.0, 0.0, 0.9], ["crate_wood", 18.6, -68.4, 10.0, 0.0, 0.5], ["crate_wood", 18.9, -67.4, 50.0, 0.0, 0.5], ["jerrycan", 26.2, -54.0, 10.0, 0.0, 0.0],
 	["tyre", 39.6, -76.6, 60.0, 0.0, 0.0], ["tyre", 40.1, -76.2, 10.0, 0.0, 0.0], ["spade", 14.4, -58.2, 40.0, 0.0, 0.0], ["crate_ammo", 14.0, -46.4, 80.0, 0.0, 0.6], ["bucket", 28.8, -72.4, 0.0, 0.0, 0.0], ["medical_box", 36.2, -57.9, 20.0, 0.76, 0.0], ["lantern", 35.0, -56.8, 0.0, 0.76, 0.0],
 	["crate_ammo", 70.5, -7.5, 20.0, 0.0, 0.6], ["crate_ammo", 77.0, 61.0, 70.0, 0.0, 0.6],
 ]
@@ -229,7 +229,7 @@ func _materials() -> void:
 	add.call("rope", "", "", Color(0.45, 0.36, 0.24), 1.0)
 	add.call("tyre", "", "", Color(0.05, 0.05, 0.05), 1.0, 0.95, 0.15)
 	add.call("glass", "", "", Color(0.10, 0.13, 0.15), 1.0, 0.15, 0.10)
-	add.call("flag", "", "", Color(0.10, 0.17, 0.30), 1.0, 0.95, 0.0)
+	add.call("flag", "surfaces/flag.jpg", "", Color(1, 1, 1), 1.0, 0.95, 0.0)
 	var leaf_add := func(name: String, tex: String, tint: Color, dry: Color, sway: float, grass := false) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = leaf
@@ -281,6 +281,8 @@ func _ground() -> void:
 			for pl: Array in PLACES:
 				if String(pl[0]).begins_with("house_ruin") and pl[2] > 70.0:
 					burnt = maxf(burnt, smoothstep(8.0, 3.0, p.distance_to(Vector2(pl[1], pl[2])) + n * 3.0))
+			# Wheels have cut two dark lines along the road.
+			burnt = maxf(burnt, smoothstep(0.55, 0.1, absf(_along(ROAD, p) - 0.95)) * (0.42 + n * 0.25))
 			var bed := smoothstep(5.5, 3.2, absf(p.y - _river(p.x)) + n * 1.2)
 			if bed > 0.3:
 				road = 0.0 if absf(p.x - 8.0) > 2.2 else road * (1.0 - bed)
