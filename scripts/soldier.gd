@@ -40,6 +40,8 @@ var _cover_t := 0.0
 var _peek := 0.0
 var _burst := 0
 var _duck := 0.0
+## How long he has had a man in sight and a round in the barrel without being able to use it.
+var _balked := 0.0
 var _look_off := 0.0
 var _search_i := 0
 var _shouted := false
@@ -402,6 +404,18 @@ func _do_fight(delta: float) -> void:
 		low = false
 		var flank := last_seen + Vector3(to.z, 0, -to.x).normalized() * (4.0 if int(_sway * 10.0) % 2 else -4.0) * clampf(d / 14.0, 0.0, 1.0)
 		walk_to(flank if game.data.is_free(flank) else last_seen, 2.6, delta, 1.5)
+		return
+	# He sees him, but a swell of the ground is in the way of the barrel: he does not wait there for ever.
+	_balked = _balked + delta if _saw and cool <= 0.0 and reloading <= 0.0 and in_mag > 0 else 0.0
+	if _balked > 3.5:
+		low = false
+		var side_step := Vector3(to.z, 0, -to.x).normalized() * (5.0 if int(_sway * 10.0) % 2 else -5.0) + Vector3(to.x, 0, to.z).normalized() * 4.0
+		var there := global_position + side_step
+		walk_to(there if game.data.is_free(there) else last_seen, 3.4, delta, 1.0)
+		_fire(d, delta)
+		if _balked > 6.5:
+			_balked = 0.0
+			_cover_t = 0.0
 		return
 	if _cover != Vector3.INF and not at_cover:
 		low = false

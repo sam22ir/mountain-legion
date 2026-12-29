@@ -30,7 +30,8 @@ void fragment() {
 	}
 	vec2 uv = UV * tile;
 	vec3 c = seen(texture(albedo_tex, uv).rgb);
-	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), grey) * seen(tint.rgb) * COLOR.rgb;
+	c *= COLOR.rgb;
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), grey) * seen(tint.rgb);
 	// Dust settles on whatever faces the sky.
 	c = mix(c, vec3(0.40, 0.34, 0.255), dust * smoothstep(0.3, 1.0, world_n.y));
 	ALBEDO = shown(c * sunny);
