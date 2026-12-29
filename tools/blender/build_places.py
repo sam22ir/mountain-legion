@@ -660,6 +660,25 @@ def goat(name, coat, seed):
     k.save(name)
 
 
+def dog():
+    """The guard dog. Faces +Y; the same shader as the goats moves its legs."""
+    k = Kit(12)
+    c = "dog"
+    blob(k, (0, -0.08, 0.50), (0.115, 0.36, 0.145), c, None, 5, 9, 1.0, 0.35)
+    blob(k, (0, 0.17, 0.51), (0.135, 0.20, 0.175), c, None, 4, 8, 0.95, 0.35)
+    k.tube([(0, 0.27, 0.56), (0, 0.40, 0.69), (0, 0.45, 0.74)], [0.11, 0.085, 0.075], c, 7)
+    blob(k, (0, 0.49, 0.76), (0.075, 0.11, 0.075), c, None, 4, 8, 1.0)
+    k.tube([(0, 0.55, 0.745), (0, 0.70, 0.72)], [0.048, 0.028], "dog_dark", 6, True)
+    for s in (-1, 1):
+        k.card((s * 0.045, 0.44, 0.82), (0.030, 0, 0), (s * 0.012, -0.015, 0.10), "dog_dark", shade=1.0)
+        k.card((s * 0.045, 0.44, 0.82), (-0.030, 0, 0), (s * 0.012, -0.015, 0.10), "dog_dark", shade=1.0)
+        k.tube([(s * 0.085, 0.24, 0.46), (s * 0.085, 0.24, 0.22), (s * 0.085, 0.25, 0.0)], [0.055, 0.032, 0.030], c, 6, False, 0.85)
+        k.tube([(s * 0.085, -0.34, 0.48), (s * 0.085, -0.42, 0.24), (s * 0.085, -0.37, 0.0)], [0.075, 0.034, 0.028], c, 6, False, 0.85)
+    k.tube([(0, -0.42, 0.56), (0, -0.58, 0.50), (0, -0.70, 0.40)], [0.045, 0.036, 0.012], "dog_dark", 6)
+    blob(k, (0, -0.12, 0.60), (0.085, 0.28, 0.06), "dog_dark", None, 3, 8, 1.0)
+    k.save("dog")
+
+
 def crow(name, open_wings):
     k = Kit(2)
     blob(k, (0, 0, 0.12), (0.055, 0.16, 0.06), "feather", None, 4, 7)
@@ -690,6 +709,7 @@ def flower():
 ALL = {
     "cactus_a": lambda n: cactus(n, 24, 3), "cactus_b": lambda n: cactus(n, 13, 8), "haystack": lambda n: haystack(), "woodpile": lambda n: woodpile(), "washing": lambda n: washing(),
     "cart": lambda n: cart(), "grave": lambda n: grave(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
+    "dog": lambda n: dog(),
     "goat_a": lambda n: goat(n, "goat_dark", 1), "goat_b": lambda n: goat(n, "goat_pale", 2), "crow_fly": lambda n: crow(n, True), "crow_sit": lambda n: crow(n, False),
     "house_ruin_a": lambda n: house(n, 7.0, 5.5, 2.7, 0.55, 11, "burnt"),
     "house_ruin_b": lambda n: house(n, 5.5, 5.0, 2.6, 0.80, 23, "burnt"),

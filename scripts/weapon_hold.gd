@@ -36,6 +36,8 @@ var _sway := Vector2.ZERO
 
 func _ready() -> void:
 	var sk := get_skeleton()
+	if sk == null or sk.get_bone_count() == 0:
+		return
 	for n in ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "upperarm_l", "lowerarm_l", "hand_l",
 			"upperarm_r", "lowerarm_r", "hand_r", "middle_01_l", "middle_01_r", "index_01_l", "index_01_r", "pinky_01_l", "pinky_01_r"]:
 		_b[n] = sk.find_bone(n)

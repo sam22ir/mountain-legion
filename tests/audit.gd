@@ -63,6 +63,7 @@ func _ready() -> void:
 	await flood()
 	await rolling()
 	await off_screen()
+	await kinds()
 	get_tree().quit()
 
 func accuracy() -> void:
@@ -311,6 +312,110 @@ func off_screen() -> void:
 		hits += c.h
 		off += c.o
 	print("LOG off screen: %d hits, %d of them from men who cannot be seen" % [hits, off])
+
+func kinds() -> void:
+	# The dog and a man lying in a bush.
+	for d: float in [4.0, 7.0, 12.0]:
+		await start(5, Vector3(-16, 0, 18))
+		await clear()
+		var b := g.data.hides[0]
+		for v in g.data.hides:
+			if Vector2(v.x + 16, v.y - 18).length() < Vector2(b.x + 16, b.y - 18).length():
+				b = v
+		h.global_position = g.data.on_ground(Vector3(b.x, 0, b.y)) + Vector3(0, 0.1, 0)
+		h.low = true
+		await ticks(5)
+		var dog := g._dog(man(h.global_position + Vector3(d + 1.0, 0, 8.0)))
+		dog.master.set_physics_process(false)
+		dog.global_position = g.data.on_ground(h.global_position + Vector3(d, 0, 0)) + Vector3(0, 0.1, 0)
+		dog.master.global_position = dog.global_position + Vector3(0.5, 0, 0.5)
+		var time := 0.0
+		while dog.mood != Soldier.Mood.FIGHT and time < 20.0:
+			await get_tree().physics_frame
+			time += 1.0 / 60.0
+		var bites := h.hp
+		await ticks(240)
+		print("LOG dog %2.0f m from a man in a bush (hidden=%s): finds him after %s, then bites %.0f in 4 s" % [d, h.hidden, "%.1f s" % time if time < 20.0 else "never", bites - h.hp])
+	# Walking into the machine gun, and round it.
+	for way: String in ["front", "side"]:
+		var total := 0.0
+		var got := 0
+		for t in 6:
+			await start(5, Vector3(30.5, 0, -40) if way == "front" else Vector3(44, 0, -54.4))
+			await clear()
+			var s := man(Vector3(30.5, 0, -54.4), "lmg", "gunner")
+			s.look_yaw_now(PI)
+			s.id = ""
+			if way == "front":
+				s.alert(h.global_position, h)
+			var time := 0.0
+			while h.alive and s.alive and time < 25.0:
+				await get_tree().physics_frame
+				time += 1.0 / 60.0
+				var to := s.global_position - h.global_position
+				h.low = way == "side"
+				h.stick = Vector2(to.x, to.z).normalized() if to.length() > 1.5 else Vector2.ZERO
+				if not g.action.is_empty() and g.action.has("who"):
+					g.act()
+			total += time
+			got += 0 if s.alive else 1
+		print("LOG machine gun from the %s: got to him %d of 6 times, %.1f s" % [way, got, total / 6.0])
+	# A camper behind a wall against a grenadier.
+	var thrown := 0
+	var time2 := 0.0
+	await start(5, Vector3(30.5, 0, -51.8))
+	await clear()
+	h.armour = 0.01
+	var gr := man(Vector3(30.5, 0, -65.0), "rifle", "grenadier")
+	gr.alert(h.global_position, h)
+	h.low = true
+	while gr.bombs > 0 and time2 < 60.0:
+		await get_tree().physics_frame
+		time2 += 1.0 / 60.0
+		h.low = true
+	print("LOG grenadier: %d grenades at a man behind sandbags in %.0f s" % [3 - gr.bombs, time2])
+	# The whistle.
+	for kill: bool in [false, true]:
+		await start(5, Vector3(37, 0, -48))
+		var of: Soldier = null
+		for p in g.people:
+			if p is Soldier and p.kind == "officer":
+				of = p
+		h.armour = 0.0
+		of.alert(h.global_position, h)
+		await ticks(90)
+		if kill:
+			of.take_hit(999, h.global_position, h)
+		await ticks(240)
+		var hot := 0
+		for p in g.people:
+			if p is Soldier and p.mood == Soldier.Mood.FIGHT:
+				hot += 1
+		print("LOG officer %s: whistle blown=%s, %d men fighting" % ["shot in time" if kill else "left alone", g.whistled, hot])
+	# Orders.
+	await start(5, Vector3(-6, 0, -50), {"along": true})
+	await ticks(60)
+	var c := g.companion
+	var foe: Soldier = null
+	for p in g.people:
+		if p is Soldier and not (p is Dog) and (foe == null or p.global_position.distance_to(h.global_position) < foe.global_position.distance_to(h.global_position)):
+			foe = p
+	print("LOG comrade came along, %.1f m from the hero, silent=%s" % [c.global_position.distance_to(h.global_position), c.quiet])
+	g.order("go")
+	var stay := c.global_position
+	h.global_position = g.data.on_ground(Vector3(-16, 0, -44)) + Vector3(0, 0.1, 0)
+	await ticks(180)
+	print("LOG hold: moved %.1f m while the hero walked away" % c.global_position.distance_to(stay))
+	g.order("go")
+	await ticks(300)
+	print("LOG follow: %.1f m from the hero again" % c.global_position.distance_to(h.global_position))
+	h.mark = foe
+	g.order("hit")
+	var time3 := 0.0
+	while foe.alive and time3 < 40.0:
+		await get_tree().physics_frame
+		time3 += 1.0 / 60.0
+	print("LOG attack: his man is %s after %.0f s" % ["dead" if not foe.alive else "still alive", time3])
 
 func rolling() -> void:
 	for roll: bool in [false, true]:

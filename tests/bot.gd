@@ -83,6 +83,11 @@ func _physics_process(delta: float) -> void:
 	if g == null or h == null or ended:
 		return
 	t += delta
+	if opts.has("why") and fmod(t, 5.0) < delta and h.target is Soldier:
+		var w := h.target as Soldier
+		print("LOG him at=%s on=%s mood=%d want=%.1f v=%.1f low=%s cover=%s lost=%.1f saw=%s react=%.1f duck=%.1f gun=%s path=%d/%d cool=%.1f reload=%.1f mag=%d hp=%.0f" % [w.global_position, g.on_screen(w), w.mood, w.want.length(), w.speed_flat(), w.low, w._cover, w.lost, w._saw, w._react, w._duck, w.gun, w._path_i, w._path.size(), w.cool, w.reloading, w.in_mag, w.hp])
+	if opts.has("why") and fmod(t, 5.0) < delta:
+		print("LOG why t=%.0f at=%s low=%s over=%s tgt=%s mark=%s aim=%s trig=%s mag=%d/%d focus=%.1f kept=%s goal=%s busy=%.1f shots=%d" % [t, h.global_position.round(), h.low, h.over, h.target.kind + str(h.target.global_position.round()) if h.target else "-", h.mark != null, h.aiming, h.trigger, h.in_mag, h.spare, h.focus, _kept.global_position.round() if is_instance_valid(_kept) and _kept_t > 0.0 else "-", g.goal_at.round(), h.busy, h.shots])
 	if t > float(opts.get("until", "900")):
 		print("LOG TIMEOUT step=", g.step, " at=", h.global_position, " hp=", h.hp)
 		for p in g._patrol:

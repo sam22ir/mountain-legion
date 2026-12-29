@@ -4,6 +4,12 @@ extends Node3D
 
 signal finished(won: bool, stats: Dictionary)
 
+## Damage to the hero, how fast they notice, how badly they shoot, how many at once, seconds between grenades.
+const DIFFICULTY := [
+	{"hurt": 0.55, "eyes": 0.65, "miss": 3.4, "guns": 1, "bombs": 16.0},
+	{"hurt": 1.0, "eyes": 1.0, "miss": 2.2, "guns": 2, "bombs": 9.0},
+	{"hurt": 1.35, "eyes": 1.3, "miss": 1.6, "guns": 3, "bombs": 6.0},
+]
 const RIDGE := Vector3(-42.5, 0, 26.5)
 const WAIT_SPOT := Vector3(-14.5, 0, 16.4)
 const RADIO := Vector3(45.0, 0, -68.5)
@@ -35,6 +41,12 @@ var action := {}
 var fallen := []
 ## Grenades on their way: {at, left, reach}.
 var nades: Array[Dictionary] = []
+## The officer has called the others.
+var whistled := false
+## The comrade who came along, and Yanis once he is free, take orders.
+var companion: Comrade = null
+var _bomb_at := -99.0
+var _ask_t := 0.0
 var _naming := ""
 var _named := 0
 
@@ -124,6 +136,8 @@ func _soldier(at: Vector3, points: Array[Vector3], look: float, gun := "rifle", 
 	if pts.is_empty():
 		pts.append(data.on_ground(at))
 	s.post(pts, look, wait)
+	if who in ["grenadier", "gunner", "officer"]:
+		s.be(who)
 	if who == "sergeant":
 		s.hp = 160.0
 		s.max_hp = 160.0
@@ -153,7 +167,13 @@ func _people(saved: Dictionary) -> void:
 	meziane.hold_at = meziane.global_position
 	meziane.look_at_yaw = PI * 0.9
 	if step >= 5:
+		if saved.get("along", false):
+			companion = meziane
+			meziane.quiet = true
 		_send_to_forest(true)
+		if companion:
+			_join_hero(meziane)
+			meziane.global_position = data.on_ground(hero.global_position + Vector3(1.2, 0, 0.8)) + Vector3(0, 0.1, 0)
 	if step < 2:
 		_guards = [
 			_soldier(Vector3(5, 0, 58.5), [Vector3(4.5, 0, 58.3), Vector3(12.5, 0, 57.8)], PI, "rifle", "soldier", 4.5),
@@ -220,8 +240,11 @@ func _garrison() -> void:
 	var t2 := _soldier(Vector3(48.0, 4.42, -81.0), [], PI * 0.75)
 	t2.fixed = true
 	_soldier(n.call(11.5, -52), [n.call(11.5, -50), n.call(11.5, -84), n.call(27, -85.5), n.call(11.5, -84)] as Array[Vector3], 0.0, "rifle", "soldier", 2.5)
-	_soldier(n.call(50, -50), [n.call(50.5, -46), n.call(50.5, -76), n.call(37, -80), n.call(50.5, -76)] as Array[Vector3], 0.0, "smg", "soldier", 2.5)
-	_soldier(n.call(36, -46), [n.call(22, -48), n.call(38, -48)] as Array[Vector3], 0.0, "rifle", "soldier", 3.5)
+	var keeper := _soldier(n.call(50, -50), [n.call(50.5, -46), n.call(50.5, -76), n.call(37, -80), n.call(50.5, -76)] as Array[Vector3], 0.0, "smg", "soldier", 2.5)
+	_dog(keeper)
+	_soldier(n.call(36, -46), [n.call(22, -48), n.call(38, -48)] as Array[Vector3], 0.0, "rifle", "grenadier", 3.5)
+	# The gun behind the sandbags looks straight at the gate. Do not come that way.
+	_soldier(n.call(30.5, -54.4), [], PI, "lmg", "gunner")
 	_soldier(n.call(22.3, -79.0), [], PI * 0.9)
 	if not radio_done:
 		_soldier(n.call(42.4, -65.6), [n.call(42.4, -65.6), n.call(46.8, -71.6)] as Array[Vector3], 0.0, "smg", "soldier", 5.0)
@@ -231,13 +254,52 @@ func _garrison() -> void:
 	var b := _soldier(n.call(27.4, -72.2), [], 0.0)
 	b.look_yaw_now(PI)
 	b.settle("sit")
-	_soldier(n.call(37.0, -60.5), [n.call(37.0, -60.5), n.call(31.5, -65.0)] as Array[Vector3], 0.0, "smg", "sergeant", 7.0)
+	_soldier(n.call(37.0, -60.5), [n.call(37.0, -60.5), n.call(31.5, -65.0)] as Array[Vector3], 0.0, "smg", "officer", 7.0)
+
+
+func _dog(master: Soldier) -> Dog:
+	var d: Dog = _add(Dog.new(), "dog", master.global_position + Vector3(1.0, 0, 0.6), 0.0)
+	d.master = master
+	if _naming != "":
+		d.id = "%s%d" % [_naming, _named]
+		_named += 1
+	return d
+
+
+## How hard it is: see DIFFICULTY.
+func level(what: String) -> float:
+	return DIFFICULTY[Quality.hard][what]
+
+
+## The officer's whistle: every man who hears it comes.
+func alarm(by: Soldier) -> void:
+	if whistled:
+		return
+	whistled = true
+	Sfx.at("whistle", by.global_position, 5.0)
+	hud.toast(Tr.t("whistle"))
+	for p in people:
+		if p is Soldier and p != by and p.alive and p.global_position.distance_to(by.global_position) < 60.0:
+			p.alert(by.last_seen, by.foe)
+	if not radio_done:
+		_base_fight = maxf(_base_fight, 14.0)
+
+
+## One grenade at a time, and never without time to run.
+func may_bomb(s: Soldier) -> bool:
+	if stats.time - _bomb_at < level("bombs") or not on_screen(s, 1.15):
+		return false
+	_bomb_at = stats.time
+	hint("h_nade")
+	return true
 
 
 func _send_to_forest(now := false) -> void:
 	var spots := [Vector3(-37.0, 0, -36.0), Vector3(-33.5, 0, -39.0)]
 	for i in 2:
 		var c: Comrade = [lakhdar, meziane][i]
+		if c == companion:
+			continue
 		c.leader = null
 		c.hold_at = data.on_ground(spots[i])
 		c.look_at_yaw = -PI * 0.6
@@ -281,7 +343,12 @@ func _begin(n: int, fresh := false) -> void:
 			for c: Comrade in [lakhdar, meziane]:
 				c.join(true)
 		5:
+			# Meziane waits a moment: he would come along if he were asked.
 			_send_to_forest()
+			if fresh == false and companion == null:
+				meziane.hold_at = data.on_ground(hero.global_position + Vector3(-1.6, 0, 1.2))
+				_ask_t = 40.0
+				hint("h_come")
 			_goals_base()
 			_save()
 			if fresh == false:
@@ -324,6 +391,11 @@ func _physics_process(delta: float) -> void:
 	if _sleep_t <= 0.0:
 		_sleep_t = 0.4
 		_sleepers()
+	if _ask_t > 0.0:
+		_ask_t -= delta
+		if companion or _ask_t <= 0.0 or meziane.global_position.distance_to(hero.global_position) > 24.0:
+			_ask_t = 0.0
+			_send_to_forest()
 	_story(delta)
 	for n in nades:
 		n.left -= delta
@@ -387,7 +459,7 @@ func _send_patrol() -> void:
 		var pts: Array[Vector3] = []
 		for r in road:
 			pts.append(r + Vector3((i / 2) * 1.8 if r.x == -9.0 else 0.0, 0, side))
-		var s := _soldier(Vector3(33.0 + i * 1.7, 0, 5.2 + side), pts, PI * 0.5, "smg" if i == 3 else "rifle", "sergeant" if i == 2 else "soldier", 0.0)
+		var s := _soldier(Vector3(33.0 + i * 1.7, 0, 5.2 + side), pts, PI * 0.5, "smg" if i == 3 else "rifle", ["soldier", "soldier", "sergeant", "soldier", "grenadier", "soldier"][i], 0.0)
 		s.squad = "patrol"
 		s.pace = 1.7
 		# They stop to rest where the road bends, right under the ridge.
@@ -450,7 +522,7 @@ func _reinforce(n: int) -> void:
 			if over or not is_inside_tree():
 				return
 		var at := Vector3(29.0 + i * 1.5, 0, -31.0 + i)
-		var s := _soldier(at, [Vector3(30.5, 0, -50)] as Array[Vector3], PI, "smg" if i == 0 else "rifle")
+		var s := _soldier(at, [Vector3(30.5, 0, -50)] as Array[Vector3], PI, "smg" if i == 0 else "rifle", "grenadier" if i == 1 else "soldier")
 		s.alert(hero.global_position, hero)
 
 
@@ -586,7 +658,7 @@ func _find_action() -> void:
 		return
 	var h := hero.global_position
 	for p in people:
-		if p is Soldier and p.alive and p.mood != Soldier.Mood.FIGHT and not p._held:
+		if p is Soldier and not (p is Dog) and p.alive and p.mood != Soldier.Mood.FIGHT and not p._held:
 			var to := h - p.global_position
 			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.75 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.25:
 				action = {"key": "do_knife", "who": p}
@@ -595,6 +667,8 @@ func _find_action() -> void:
 		action = {"key": "do_talk", "do": _talk_first}
 	elif step == 2 and h.distance_to(data.on_ground(RIDGE)) < 5.0:
 		action = {"key": "do_talk", "do": _talk_ridge}
+	elif step == 5 and companion == null and not radio_done and is_instance_valid(meziane) and h.distance_to(meziane.global_position) < 2.8:
+		action = {"key": "do_come", "do": _take_along}
 	elif (step == 5 or step == 7) and not radio_done and _charge_t < 0.0 and Vector2(h.x - RADIO.x, h.z - RADIO.z).length() < 3.2:
 		action = {"key": "do_charge", "do": _place_charge}
 	elif step >= 5 and not brother_done and h.distance_to(data.on_ground(CELL + Vector3(0.95, 0, 2.2))) < 2.4:
@@ -608,6 +682,53 @@ func _find_action() -> void:
 			if b.gun != "" and b.gun != "rifle" and not hero.guns.has(b.gun) and hero.gun != "" and b.at.distance_to(h) < 1.8:
 				action = {"key": "do_swap", "do": _take_gun.bind(b)}
 				return
+
+
+func _take_along() -> void:
+	companion = meziane
+	_join_hero(meziane)
+	meziane.quiet = true
+	hud.toast(Tr.t("comes") % Tr.t("meziane"))
+	hint("h_orders")
+
+
+func _join_hero(c: Comrade) -> void:
+	c.leader = hero
+	c.hold_at = Vector3.INF
+	if c.gun != "":
+		c.join(true)
+
+
+## Those who listen to the hero.
+func followers() -> Array[Comrade]:
+	var out: Array[Comrade] = []
+	if companion:
+		out.append(companion)
+	if brother_done and yanis.leader:
+		out.append(yanis)
+	return out
+
+
+func holding() -> bool:
+	var f := followers()
+	return f.size() > 0 and f[0].hold_at != Vector3.INF
+
+
+func order(what: String) -> void:
+	var f := followers()
+	if f.is_empty():
+		return
+	Sfx.ui("tap")
+	if what == "go":
+		var stay := not holding()
+		for c in f:
+			c.prey = null
+			c.hold_at = data.on_ground(c.global_position) if stay else Vector3.INF
+			c.look_at_yaw = hero._yaw
+		hud.toast(Tr.t("ord_stay" if stay else "ord_follow"))
+	elif what == "hit" and companion and hero._good(hero.mark):
+		companion.prey = hero.mark
+		hud.toast(Tr.t("ord_hit"))
 
 
 func act() -> void:
@@ -718,7 +839,11 @@ func ray(a: Vector3, b: Vector3, mask: int) -> Dictionary:
 
 ## What the player can see of the valley right now.
 func on_screen(p: Person, spare := 0.97) -> bool:
-	var c := camera.global_transform.affine_inverse() * p.chest()
+	return in_view(p.chest(), spare)
+
+
+func in_view(at: Vector3, spare := 0.97) -> bool:
+	var c := camera.global_transform.affine_inverse() * at
 	if c.z > -1.0:
 		return false
 	var t := tan(deg_to_rad(camera.fov * 0.5)) * spare
@@ -771,7 +896,7 @@ func footstep(p: Person, loud: float) -> void:
 func muzzle(p: Person, at: Vector3, dir: Vector3, g: Dictionary) -> void:
 	fx.muzzle(at, dir)
 	var d := at.distance_to(_cam_at)
-	Sfx.at("far" if d > 34.0 else ("rifle" if g.bolt else "smg"), at, 2.0 if g.bolt else -2.0)
+	Sfx.at("far" if d > 34.0 and p.gun != "lmg" else ("rifle" if g.bolt else ("mg" if p.gun == "lmg" else "smg")), at, 2.0 if g.bolt else -2.0)
 	noise(p.global_position, g.noise, p, true)
 	if p == hero:
 		for q in people:
@@ -847,6 +972,9 @@ func find_cover(s: Soldier, from: Vector3) -> Vector3:
 			spot = data.on_ground(at + away * (out + 1.3))
 			if not data.is_free(spot):
 				continue
+		if s.foe == hero and not in_view(spot + Vector3.UP, 0.92):
+			# Cover from which he may not shoot is no use to him.
+			continue
 		var crowd := 0.0
 		for p in people:
 			if p != s and p is Soldier and p.alive and (p.global_position.distance_to(spot) < 1.6 or p._cover.distance_to(spot) < 1.2):
@@ -882,7 +1010,7 @@ func may_fire(s: Soldier, foe: Person) -> bool:
 			_volleys.erase(k)
 		elif k != s:
 			others += 1
-	if others >= 2:
+	if others >= int(level("guns")) and s.kind != "gunner":
 		return false
 	_volleys[s] = now
 	return true
@@ -892,6 +1020,8 @@ func pass_word(s: Soldier, at: Vector3, by: Person) -> void:
 	for p in people:
 		if p is Soldier and p != s and p.alive and p.mood != Soldier.Mood.FIGHT and p.global_position.distance_to(s.global_position) < 20.0:
 			p.alert(at, by)
+			# He was told; he does not tell the next one. For that they have an officer.
+			p._shouted = true
 
 
 func on_spotted(s: Soldier) -> void:
@@ -917,7 +1047,14 @@ func _on_died(p: Person) -> void:
 	stats.kills += 1
 	if p is Soldier and p.id != "":
 		fallen.append(p.id)
-	var b := {"at": p.global_position, "gun": p.gun, "rounds": 6 if p.gun == "rifle" else 20, "who": p}
+	if p is Soldier and p.kind == "officer":
+		p.whistle = -1.0
+		hud.toast(Tr.t("officer_down"))
+		for q in people:
+			if q is Soldier and q != p and q.alive and not (q is Dog) and q.global_position.distance_to(p.global_position) < 26.0:
+				q.waver(randf_range(1.6, 3.2))
+	var b := {"at": p.global_position, "gun": p.gun if p.gun != "lmg" else "", "ammo": "smg" if p.gun == "smg" else "rifle",
+		"rounds": 0 if p is Dog else {"rifle": 6, "smg": 20, "lmg": 15}.get(p.gun, 0), "who": p, "bomb": p is Soldier and p.bombs > 0 and p.kind == "grenadier"}
 	bodies.append(b)
 	people.erase(p)
 
@@ -925,14 +1062,18 @@ func _on_died(p: Person) -> void:
 func _loot() -> void:
 	for b in bodies:
 		if b.rounds > 0 and b.at.distance_to(hero.global_position) < 1.7 and hero.gun != "":
-			if b.gun == "smg" and not hero.guns.has("smg"):
+			if b.ammo == "smg" and not hero.guns.has("smg"):
 				continue
-			var kind: String = b.gun if b.gun != "" else "smg"
+			var kind: String = b.ammo
 			if kind == "rifle" or hero.guns.has(kind):
 				hero.add_rounds(kind, b.rounds)
 				hud.toast(Tr.t("got_ammo") % b.rounds)
 				Sfx.ui("take")
 				b.rounds = 0
+				if b.bomb:
+					b.bomb = false
+					hero.grenades += 1
+					hud.toast(Tr.t("got_grenade") % 1)
 
 
 ## People far from the hero stand still and cost nothing.
@@ -970,11 +1111,11 @@ func warm_up() -> void:
 	var at := hero.global_position + Vector3(0, 1.0, 0)
 	var shown: Array[Node3D] = []
 	var x := -3.0
-	for f: String in ["soldier", "sergeant", "meziane", "yanis"]:
+	for f: String in ["soldier", "sergeant", "meziane", "yanis", "officer", "gunner", "grenadier", "farmer"]:
 		var b: Node3D = load("res://art/people/%s.glb" % f).instantiate()
 		shown.append(b)
 		(b.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_overlay = Hero.RIM
-	for f: String in ["rifle", "smg", "grenade", "knife"]:
+	for f: String in ["rifle", "smg", "lmg", "grenade", "knife"]:
 		shown.append((load("res://art/props/%s.glb" % f) as PackedScene).instantiate())
 	for n in shown:
 		add_child(n)
@@ -1052,7 +1193,7 @@ func _save() -> void:
 	var s := stats.duplicate(true)
 	s["shots"] = hero.shots + int(stats.get("shots", 0))
 	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
-		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
 	var f := FileAccess.open("user://save.dat", FileAccess.WRITE)
 	f.store_var(d)
 	hud.toast(Tr.t("checkpoint"))

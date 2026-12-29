@@ -115,6 +115,25 @@ def smg():
     save("smg")
 
 
+def lmg():
+    """A light machine gun with a curved magazine on top and its legs folded forward."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    steel = mat("steel", (0.17, 0.18, 0.19), 0.45, 0.5)
+    dark = mat("dark", (0.11, 0.11, 0.11), 0.6)
+    wood = mat("wood", (0.36, 0.22, 0.12), 0.55)
+    box((0.046, 0.40, 0.065), (0, 0.10, 0.03), steel)
+    tube(0.016, (0, 0.28, 0.045), (0, 0.78, 0.045), dark)
+    tube(0.026, (0, 0.76, 0.045), (0, 0.84, 0.045), steel)
+    for i, (y, z, r) in enumerate(((0.16, 0.10, 0.0), (0.175, 0.155, -0.12), (0.20, 0.205, -0.26))):
+        box((0.030, 0.085, 0.062), (0, y, z), dark, rot=(r, 0, 0))
+    box((0.040, 0.24, 0.085), (0, -0.22, 0.005), wood, 0.010)
+    box((0.034, 0.05, 0.11), (0, -0.05, -0.045), wood, 0.008, rot=(-0.25, 0, 0))
+    tube(0.012, (0, 0.24, 0.10), (0, 0.34, 0.13), wood, 8)
+    for x in (-1, 1):
+        tube(0.007, (x * 0.012, 0.62, 0.025), (x * 0.075, 0.40, -0.03), steel, 6)
+    save("lmg")
+
+
 def knife():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     box((0.022, 0.11, 0.030), (0, -0.02, 0), mat("horn", (0.33, 0.22, 0.13), 0.6), 0.006)
@@ -128,3 +147,4 @@ def knife():
 rifle()
 smg()
 knife()
+lmg()

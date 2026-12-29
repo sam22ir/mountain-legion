@@ -18,6 +18,15 @@ var pose := ""
 var squad := ""
 var notice := 0.0
 var id := ""
+## "", "grenadier", "gunner" or "officer".
+var kind := ""
+var bombs := 0
+## Once he has been shot at he never quite relaxes again.
+var wary := false
+## Counts down to the whistle; below zero it has gone, or there is none.
+var whistle := -1.0
+var _bomb_t := 3.0
+var _still := 0.0
 var foe: Person = null
 var last_seen := Vector3.INF
 var lost := 0.0
@@ -54,6 +63,29 @@ func settle(clip: String) -> void:
 	pose = clip
 	figure.stay(clip)
 	figure.hold.influence = 0.0
+
+
+func be(k: String) -> void:
+	kind = k
+	match k:
+		"grenadier": bombs = 3
+		"officer":
+			hp = 130.0
+			max_hp = 130.0
+		"gunner":
+			armour = 0.6
+			fixed = true
+
+
+func call_out(n: String) -> void:
+	Sfx.at(n, global_position, -3.0 if n == "shout" else -8.0)
+
+
+## His officer is dead, or the shooting is too much: head down for a while.
+func waver(t: float) -> void:
+	_react = maxf(_react, t)
+	_duck = maxf(_duck, t)
+	cool = maxf(cool, t * 0.8)
 
 
 func _rouse() -> void:
@@ -114,9 +146,14 @@ func _change(m: Mood) -> void:
 	if m == Mood.FIGHT:
 		_shouted = false
 		game.on_spotted(self)
-		Sfx.at("shout", global_position, -3.0)
+		wary = true
+		if kind == "officer" and whistle < 0.0 and not game.whistled:
+			whistle = 3.4
+		call_out("shout")
 	elif m == Mood.WONDER:
-		Sfx.at("huh", global_position, -8.0)
+		call_out("huh")
+	if m == Mood.SEARCH:
+		wary = true
 	mood = m
 	lost = 0.0
 	_wait = 0.0
@@ -137,7 +174,10 @@ func _sight(p: Person) -> float:
 	if d > reach:
 		return 0.0
 	var angle := absf(wrapf(yaw_of(to) - (aim_yaw if aiming else _yaw) - _look_off, -PI, PI))
-	var cone := 1.05 if mood == Mood.POST else 1.35
+	var cone := 1.05 if mood == Mood.POST and not wary else 1.35
+	if kind == "gunner":
+		# He watches what lies before his barrel.
+		cone = 0.8
 	if angle > cone and d > 1.6:
 		return 0.0
 	if not game.seen(eye(), p):
@@ -147,7 +187,9 @@ func _sight(p: Person) -> float:
 		k *= 0.55
 	if p.speed_flat() > 3.0:
 		k *= 1.35
-	return k
+	if wary:
+		k *= 1.5
+	return k * game.level("eyes")
 
 
 func think(delta: float) -> void:
@@ -233,15 +275,15 @@ func _do_post(delta: float) -> void:
 		_look_off = sin(_wait * 1.3) * 0.7
 		return
 	_look_off = 0.0
-	if walk_to(beat[_beat_i], pace, delta, 0.6):
+	if walk_to(beat[_beat_i], pace * (1.3 if wary else 1.0), delta, 0.6):
 		_wait = halt.y if int(halt.x) == _beat_i else beat_wait
 		_beat_i = (_beat_i + 1) % beat.size()
 
 
 func _scan(delta: float) -> void:
 	want = Vector3.ZERO
-	_sway += delta * 0.45
-	var y := beat_look + sin(_sway) * 0.65
+	_sway += delta * (0.9 if wary else 0.45)
+	var y := beat_look + sin(_sway) * (0.65 if kind != "gunner" else 0.35)
 	_yaw = lerp_angle(_yaw, y, 1.0 - exp(-2.5 * delta))
 
 
@@ -318,12 +360,22 @@ func _do_fight(delta: float) -> void:
 		return
 	var to := last_seen + Vector3(0, 1.1, 0) - eye()
 	aiming = true
-	aim_yaw = lerp_angle(aim_yaw, yaw_of(to), 1.0 - exp(-7.0 * delta))
+	# A heavy gun swings slowly: that is the way round it.
+	aim_yaw = lerp_angle(aim_yaw, yaw_of(to), 1.0 - exp(-(2.4 if kind == "gunner" else 7.0) * delta))
 	aim_pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6)
 	var d := Vector2(to.x, to.z).length()
 	if in_mag <= 0 and reloading <= 0.0:
-		spare = maxi(spare, 30)
+		spare = maxi(spare, 75)
 		reload()
+	if whistle > 0.0:
+		whistle -= delta
+		if whistle <= 0.0:
+			game.alarm(self)
+	if bombs > 0:
+		_bomb(d, delta)
+		if busy > 0.0:
+			want = Vector3.ZERO
+			return
 	if _react > 0.0:
 		want = Vector3.ZERO
 		return
@@ -375,6 +427,26 @@ func _do_fight(delta: float) -> void:
 		_fire(d, delta)
 
 
+## A man who sits still behind a wall or in a bush gets a grenade.
+func _bomb(d: float, delta: float) -> void:
+	_bomb_t -= delta
+	_still = _still + delta if foe and foe.speed_flat() < 0.6 else 0.0
+	if _bomb_t > 0.0 or busy > 0.0 or reloading > 0.0 or not (foe is Hero) or d < 6.5 or d > 21.0:
+		return
+	if (lost < 0.7 and _still < 2.6) or lost > 6.0 or not game.may_bomb(self):
+		return
+	bombs -= 1
+	_bomb_t = 9.0
+	busy = 0.95
+	call_out("shout")
+	var to := game.data.on_ground(last_seen + Vector3(randf_range(-1.1, 1.1), 0, randf_range(-1.1, 1.1)))
+	_yaw = yaw_of(to - global_position)
+	figure.play_upper("throw", 1.35)
+	await get_tree().create_timer(0.42, false).timeout
+	if alive:
+		game.grenade(self, figure.bone_position("hand_r"), to)
+
+
 func _fire(d: float, _delta: float) -> void:
 	if foe == null or cool > 0.0 or reloading > 0.0 or busy > 0.0:
 		return
@@ -390,7 +462,7 @@ func _fire(d: float, _delta: float) -> void:
 	if game.friend_in_way(self, foe) or not game.may_fire(self, foe):
 		return
 	# Never as good a shot as he thinks, worse at a runner, worse far off.
-	var miss := 2.2 + d * 0.12 + foe.speed_flat() * 0.85 + (1.6 if foe.ducked() else 0.0)
+	var miss := game.level("miss") + d * 0.12 + foe.speed_flat() * 0.85 + (1.6 if foe.ducked() else 0.0)
 	focus = 0.75
 	if blind:
 		miss += 1.6
@@ -400,6 +472,11 @@ func _fire(d: float, _delta: float) -> void:
 			if _burst >= 5:
 				_burst = 0
 				cool = randf_range(0.8, 1.5)
+		elif gun == "lmg":
+			_burst += 1
+			if _burst >= 15:
+				_burst = 0
+				cool = randf_range(1.3, 2.1)
 		else:
 			cool += randf_range(0.25, 1.0)
 
@@ -409,6 +486,10 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	if alive:
 		alert(from, by)
 		_duck = 1.0
+		if by and by.gun == "smg":
+			# Short, fast hits throw him off.
+			_react = maxf(_react, 0.45)
+			cool = maxf(cool, 0.6)
 
 
 func look_yaw_now(y: float) -> void:

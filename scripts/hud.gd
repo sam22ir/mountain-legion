@@ -123,11 +123,22 @@ func _buttons() -> Dictionary:
 		b["load"] = [Vector2(e.x - 48, e.y - 300), 38.0]
 		b["grenade"] = [Vector2(e.x - 146, e.y - 322), 36.0]
 		b["bandage"] = [Vector2(_safe.position.x + 52, e.y - 330), 38.0]
+	if game and game.hero and touch and game.followers().size():
+		b["ord_go"] = [Vector2(_safe.position.x + 34, _safe.position.y + 96), 32.0]
+		if game.companion:
+			b["ord_hit"] = [Vector2(_safe.position.x + 112, _safe.position.y + 96), 32.0]
 	if game and game.hero and game.hero.guns.size() > 1:
 		b["swap"] = [Vector2(e.x - 48, e.y - 392), 36.0] if touch else [Vector2(e.x - 60, e.y - 40), 34.0]
 	if game and not game.action.is_empty():
 		b["act"] = [Vector2(e.x - 290, e.y - 278), 50.0] if touch else [Vector2(size.x * 0.5, e.y - 170), 44.0]
 	return b
+
+
+func _icon_walk(at: Vector2, c: Color) -> void:
+	for i in 2:
+		var o := at + Vector2(-7 + i * 13, 6 - i * 12)
+		_on.draw_circle(o, 5.5, c)
+		_on.draw_circle(o + Vector2(0, -8), 4.2, c)
 
 
 func _shown_button(n: String) -> bool:
@@ -168,6 +179,8 @@ func _do(n: String) -> void:
 		"bandage": h.bandage()
 		"swap": h.swap()
 		"act": game.act()
+		"ord_go": game.order("go")
+		"ord_hit": game.order("hit")
 
 
 func _input(event: InputEvent) -> void:
@@ -269,6 +282,8 @@ func _input(event: InputEvent) -> void:
 			KEY_E, KEY_F:
 				if not game.action.is_empty():
 					_do("act")
+			KEY_X: game.order("go")
+			KEY_V: game.order("hit")
 			KEY_ESCAPE: _do("pause")
 
 
@@ -461,7 +476,7 @@ func _refresh() -> void:
 		rr = _right_now - _right_at if _right >= 0 else Vector2.ZERO
 	var keys := {
 		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
-		"pad": [show, btn, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
+		"pad": [show, btn, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
 		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, _goal, _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
 		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe],
@@ -609,7 +624,7 @@ func locked_on() -> void:
 ## Four corners around a man, wide or tight.
 func _corners(p: Person, wide: float, c: Color, thick: float) -> Rect2:
 	var foot := _to_screen(p.global_position)
-	var head := _to_screen(p.global_position + Vector3(0, 1.15 if p.ducked() else 1.8, 0))
+	var head := _to_screen(p.global_position + Vector3(0, p.tall() + 0.12, 0))
 	var mid := (foot + head) * 0.5
 	var hh := maxf(foot.distance_to(head) * 0.5 + 9.0, 24.0) * wide
 	var hw := maxf(hh * 0.78, 22.0 * wide)
@@ -696,7 +711,12 @@ func _warnings() -> void:
 			var n := dir.orthogonal()
 			_on.draw_colored_polygon([e + dir * 13.0, e - dir * 5.0 + n * 10.0, e - dir * 5.0 - n * 10.0], Color(BLOOD, 0.9))
 			continue
-		if fight:
+		if s.whistle > 0.0:
+			# The officer has the whistle in his mouth: this is the time left to stop him.
+			_on.draw_arc(at, 15.0, 0, TAU, 28, Color(INK, 0.6), 7.0, true)
+			_on.draw_arc(at, 15.0, -PI * 0.5, -PI * 0.5 + TAU * (s.whistle / 3.4), 28, GOLD, 5.0, true)
+			_text(at + Vector2(0, 7), "!", 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+		elif fight:
 			_text(at + Vector2(0, 6), "!", 30, BLOOD.lightened(0.12), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 		else:
 			var k := 1.0 if s.mood == Soldier.Mood.SEARCH else s.notice
@@ -845,6 +865,16 @@ func _draw_buttons() -> void:
 				_on.draw_colored_polygon([at + Vector2(-8, -6) * k, at + Vector2(-6, -18) * k, at + Vector2(0, -28) * k, at + Vector2(6, -18) * k, at + Vector2(8, -6) * k], c)
 				_on.draw_rect(Rect2(at + Vector2(-9, -2) * k, Vector2(18, 24) * k), c)
 				_on.draw_rect(Rect2(at + Vector2(-11, 24) * k, Vector2(22, 4) * k), c)
+			"ord_go":
+				if game.holding():
+					_icon_walk(at, c)
+				else:
+					# Stay: an open hand.
+					_act_icon(at + Vector2(1, 3), c, true)
+			"ord_hit":
+				_on.draw_arc(at, 12.0, 0, TAU, 28, BLOOD.lightened(0.2), 3.0, true)
+				for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+					_on.draw_line(at + v * 6.0, at + v * 19.0, c, 3.0, true)
 			"pause":
 				_on.draw_rect(Rect2(at + Vector2(-8, -9), Vector2(5, 18)), c)
 				_on.draw_rect(Rect2(at + Vector2(3, -9), Vector2(5, 18)), c)
@@ -882,8 +912,8 @@ func _draw_buttons() -> void:
 				_text(at + Vector2(0, r + 24.0), Tr.t(game.action.key) + ("" if touch else "  [E]"), 21, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 
 
-func _act_icon(at: Vector2, c: Color) -> void:
-	match game.action.key:
+func _act_icon(at: Vector2, c: Color, hand := false) -> void:
+	match "" if hand else game.action.key:
 		"do_knife":
 			_on.draw_colored_polygon([at + Vector2(-4, 4), at + Vector2(16, -20), at + Vector2(4, 11)], c)
 			_on.draw_line(at + Vector2(-3, 7), at + Vector2(-15, 19), c, 7.0, true)

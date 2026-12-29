@@ -10,6 +10,9 @@ var hold_at := Vector3.INF
 var look_at_yaw := 0.0
 var foe: Person = null
 var gentle := false
+## Holds his fire until the shooting has begun or he is told whom to take.
+var quiet := false
+var prey: Person = null
 var _down := 0.0
 var _think := 0.0
 var _peek := 0.0
@@ -50,7 +53,19 @@ func think(delta: float) -> void:
 		aiming = false
 		want = Vector3.ZERO
 		return
-	if fighting and gun != "":
+	if prey and (not is_instance_valid(prey) or not prey.alive):
+		prey = null
+	if prey and gun != "":
+		foe = prey
+		if game.seen(eye(), prey) and prey.global_position.distance_to(global_position) < 21.0:
+			_fight(delta)
+		else:
+			low = false
+			aiming = false
+			walk_to(prey.global_position, 3.6, delta, 3.0)
+		return
+	var lag := leader.global_position.distance_to(global_position) if leader and hold_at == Vector3.INF else 0.0
+	if fighting and gun != "" and (not quiet or game._heat > 0.05) and lag < 13.0:
 		if _think <= 0.0:
 			_think = 0.25
 			_pick()

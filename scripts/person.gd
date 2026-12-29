@@ -12,6 +12,8 @@ const GUNS := {
 		"muzzle": Vector3(0, 0.045, -0.88), "left": Vector3(0, -0.005, -0.38), "right": Vector3(0, -0.035, 0.03), "butt": Vector3(0, -0.045, 0.345), "bolt_at": Vector3(0.05, 0.05, -0.02)},
 	"smg": {"mag": 32, "cycle": 0.11, "bolt": false, "reload": 2.2, "damage": 36.0, "spread": 1.6, "loose": 7.0, "focus": 0.5, "noise": 32.0, "kick": 0.32,
 		"muzzle": Vector3(0, 0.04, -0.41), "left": Vector3(0, -0.07, -0.15), "right": Vector3(0, -0.03, 0.035), "butt": Vector3(0, 0.0, 0.28), "bolt_at": Vector3(0.0, -0.06, -0.15)},
+	"lmg": {"mag": 60, "cycle": 0.10, "bolt": false, "reload": 4.6, "damage": 27.0, "spread": 1.7, "loose": 7.0, "focus": 0.9, "noise": 46.0, "kick": 0.24,
+		"muzzle": Vector3(0, 0.045, -0.85), "left": Vector3(0, 0.0, -0.32), "right": Vector3(0, -0.05, 0.05), "butt": Vector3(0, 0.0, 0.33), "bolt_at": Vector3(0.03, 0.12, -0.16)},
 }
 const TURN := 11.0
 
@@ -63,13 +65,22 @@ func setup(g: Game, person: String, at: Vector3, yaw: float) -> void:
 	_shape.shape = cap
 	_shape.position.y = 0.87
 	add_child(_shape)
-	figure = Figure.make(person)
+	figure = _body(person)
 	add_child(figure)
 	_yaw = yaw
 	aim_yaw = yaw
 	figure.rotation.y = yaw
 	position = game.data.on_ground(at) + Vector3(0, 0.05 + maxf(at.y, 0.0), 0)
 	game.people.append(self)
+
+
+func _body(person: String) -> Figure:
+	return Figure.make(person)
+
+
+## How high he can be hit.
+func tall() -> float:
+	return 1.02 if ducked() else 1.68
 
 
 func arm(kind: String, mag := -1, rounds := 0) -> void:
@@ -236,6 +247,10 @@ func spread_now() -> float:
 	return lerpf(g.loose, g.spread, focus) * (0.8 if low else 1.0)
 
 
+func _power() -> float:
+	return GUNS[gun].damage
+
+
 ## Sends one round towards a point. Returns true if the gun went off.
 func shoot_at(point: Vector3, extra_spread := 0.0) -> bool:
 	if gun == "" or cool > 0.0 or reloading > 0.0 or busy > 0.0:
@@ -255,7 +270,7 @@ func shoot_at(point: Vector3, extra_spread := 0.0) -> bool:
 	var s := deg_to_rad(spread_now() + extra_spread)
 	dir = dir.rotated(Vector3.UP, randfn(0.0, s * 0.5))
 	dir = (dir + Vector3.UP * randfn(0.0, s * 0.18)).normalized()
-	game.bullets.fire(self, from, dir, g.damage)
+	game.bullets.fire(self, from, dir, _power())
 	figure.hold.kick(g.kick)
 	focus *= 0.35 if g.bolt else 0.93
 	if g.bolt and in_mag > 0:

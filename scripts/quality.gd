@@ -16,6 +16,8 @@ const AIMS := ["lock", "free"]
 var mode := "auto"
 var show_fps := false
 var aim := "lock"
+## 0 for the story, 1 for a fighter, 2 for a legend.
+var hard := 1
 var step := 1
 ## Set by the game while someone is really playing: only then the speed counts.
 var watching := false
@@ -38,6 +40,7 @@ func _ready() -> void:
 		mode = c.get_value("game", "picture", "auto")
 		show_fps = c.get_value("game", "fps", false)
 		aim = c.get_value("game", "aim", "lock")
+		hard = clampi(c.get_value("game", "hard", 1), 0, 2)
 		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
 		step = clampi(c.get_value("game", "picture_step_3", 1), 0, STEPS.size() - 1)
 	get_viewport().size_changed.connect(_apply)
@@ -71,6 +74,11 @@ func set_aim(a: String) -> void:
 	_save()
 
 
+func set_hard(h: int) -> void:
+	hard = h
+	_save()
+
+
 func _measure() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), show_fps)
 
@@ -89,6 +97,7 @@ func _save() -> void:
 	c.set_value("game", "picture", mode)
 	c.set_value("game", "picture_step_3", step)
 	c.set_value("game", "aim", aim)
+	c.set_value("game", "hard", hard)
 	c.set_value("game", "fps", show_fps)
 	c.save("user://settings.cfg")
 

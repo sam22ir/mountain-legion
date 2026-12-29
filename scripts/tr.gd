@@ -25,6 +25,10 @@ const TEXT := {
 	"got_ammo": ["+%d rounds", "+%d طلقات", "+%d cartouches"], "got_grenade": ["+%d grenades", "+%d قنابل", "+%d grenades"], "got_bandage": ["+%d bandages", "+%d ضمادات", "+%d bandages"],
 	"empty": ["No ammunition", "لا ذخيرة", "Plus de munitions"], "checkpoint": ["Progress saved", "تم الحفظ", "Progression sauvegardée"],
 	"radio_call": ["They are calling for help on the radio!", "إنهم يطلبون النجدة بالراديو!", "Ils appellent des renforts par radio !"], "came": ["More soldiers at the gate!", "جنود جدد عند البوابة!", "D'autres soldats à la porte !"],
+	"whistle": ["The officer has called the others!", "الضابط نادى البقية!", "L'officier a appelé les autres !"],
+	"officer_down": ["Officer down. They hesitate!", "سقط الضابط. إنهم يترددون!", "Officier à terre. Ils hésitent !"],
+	"do_come": ["Come with me", "تعال معي", "Viens avec moi"], "comes": ["%s comes with you", "%s معك الآن", "%s vient avec toi"],
+	"ord_stay": ["Hold here", "ابقوا هنا", "Restez ici"], "ord_follow": ["Follow me", "اتبعوني", "Suivez-moi"], "ord_hit": ["Take him!", "عليك به!", "Occupe-toi de lui !"],
 	"seen": ["Seen!", "كشفوك!", "Repéré !"],
 	"quiet": ["Hidden", "مختبئ", "Caché"],
 	# Goals
@@ -45,6 +49,9 @@ const TEXT := {
 	"h_hide": ["Crouch in bushes and tall grass: they will not see you", "انحنِ بين الشجيرات والعشب العالي ولن يروك", "Accroupis-toi dans les buissons et l'herbe haute : ils ne te verront pas"],
 	"h_knife": ["Come up behind a guard, crouched, and use the knife", "اقترب من الحارس من الخلف منحنيًا واستعمل السكين", "Approche un garde par-derrière, accroupi, et sers-toi du couteau"],
 	"h_cover": ["Low walls stop bullets while you crouch", "الجدران المنخفضة تحميك من الرصاص وأنت منحنٍ", "Les murets arrêtent les balles quand tu es accroupi"],
+	"h_nade": ["Grenade! Run or roll out of the red ring", "قنبلة! اجرِ أو تدحرج خارج الدائرة الحمراء", "Grenade ! Cours ou roule hors du cercle rouge"],
+	"h_come": ["Talk to Meziane if you want him with you", "كلّم مزيان إن أردته معك", "Parle à Meziane si tu veux qu'il t'accompagne"],
+	"h_orders": ["Top left: hold or follow, and attack the marked man", "أعلى اليسار: ابقَ أو اتبعني، وهاجم العدو المعلّم", "En haut à gauche : rester ou suivre, et attaquer l'homme marqué"],
 	"h_gap": ["The wire is cut on the west side", "السلك مقطوع من الجهة الغربية", "Le barbelé est coupé du côté ouest"],
 	# People
 	"idir": ["Idir", "إيدير", "Idir"], "lakhdar": ["Si Lakhdar", "سي لخضر", "Si Lakhdar"], "meziane": ["Meziane", "مزيان", "Meziane"], "yanis": ["Yanis", "يانيس", "Yanis"], "sergeant": ["Sergeant", "الرقيب", "Sergent"],

@@ -88,6 +88,27 @@ PEOPLE = {
         parts=[(JACKET, "top", (0.45, 0.43, 0.29), "camo"), (CARGO, "legs", (0.43, 0.41, 0.28), "camo"),
                (BOOTS, "feet", (0.14, 0.11, 0.10), None), (HAIR, "head", (0.22, 0.16, 0.10), None)],
         keep_top_only=True, webbing=(0.55, 0.50, 0.36), beret=(0.42, 0.10, 0.09)),
+    # Told apart from above by their heads and shoulders, which is all the camera sees of them.
+    "officer": dict(
+        skin="middleage_caucasian_male", skin_tint=(1.0, 0.90, 0.83),
+        parts=[(JACKET, "top", (0.70, 0.62, 0.44), None), (CARGO, "legs", (0.62, 0.55, 0.38), None),
+               (BOOTS, "feet", (0.20, 0.12, 0.08), None), (CAP, "extra", (0.16, 0.18, 0.26), None)],
+        keep_top_only=True, webbing=(0.34, 0.20, 0.11)),
+    "gunner": dict(
+        skin="young_caucasian_male", skin_tint=(1.0, 0.88, 0.80),
+        parts=[(SWEATER, "top", (0.30, 0.31, 0.22), None), (CARGO, "legs", (0.38, 0.37, 0.25), None),
+               (BOOTS, "feet", (0.14, 0.11, 0.09), None)],
+        bandolier=True, helmet=(0.22, 0.23, 0.17)),
+    "grenadier": dict(
+        skin="young_caucasian_male", skin_tint=(1.0, 0.90, 0.82),
+        parts=[(JACKET, "top", (0.38, 0.40, 0.32), "camo"), (CARGO, "legs", (0.36, 0.37, 0.28), "camo"),
+               (BOOTS, "feet", (0.14, 0.11, 0.10), None), (HAIR, "head", (0.18, 0.13, 0.08), None)],
+        keep_top_only=True, webbing=(0.66, 0.58, 0.38), beret=(0.12, 0.26, 0.15)),
+    "farmer": dict(
+        skin="middleage_caucasian_male", skin_tint=(0.78, 0.61, 0.47),
+        parts=[(SHIRT, "top", (0.80, 0.76, 0.66), None),
+               (ANKLE, "feet", (0.30, 0.21, 0.14), None), (BEARD, "extra", (0.62, 0.60, 0.56), None)],
+        turban=(0.88, 0.84, 0.74)),
 }
 
 

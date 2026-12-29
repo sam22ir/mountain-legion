@@ -197,6 +197,9 @@ func think(delta: float) -> void:
 			speed = CROUCH
 		elif aiming:
 			speed = AIM_WALK if push < 0.8 else 2.7
+			if gun == "smg":
+				# Light enough to run and shoot with.
+				speed = 2.6 if push < 0.8 else 3.9
 		elif sprint and reloading <= 0.0 and push > 0.6:
 			speed = SPRINT
 		elif push < 0.62:
@@ -232,6 +235,16 @@ func guess_dir() -> Vector2:
 
 func concealed() -> bool:
 	return exposed <= 0.0 and super()
+
+
+func _power() -> float:
+	return 52.0 if gun == "smg" else super()
+
+
+func spread_now() -> float:
+	if gun == "smg":
+		return lerpf(3.6, 1.5, focus) * (0.8 if low else 1.0)
+	return super()
 
 
 func _tall() -> Vector3:
@@ -375,6 +388,6 @@ func near_miss(by: Person) -> void:
 
 func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	_calm = 0.0
-	super(damage, from, by)
+	super(damage * game.level("hurt"), from, by)
 	game.shake(0.35)
 	game.hud.hurt(from)

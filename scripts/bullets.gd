@@ -32,7 +32,7 @@ func fire(by: Person, from: Vector3, dir: Vector3, damage: float) -> void:
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(t)
 	t.visible = false
-	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "gone": 0.0, "t": t, "near": {}})
+	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "short": by.gun == "smg", "gone": 0.0, "t": t, "near": {}})
 
 
 ## Draws one round for a moment, so the phone knows how before the first real one.
@@ -60,7 +60,7 @@ func _physics_process(delta: float) -> void:
 			if not p.alive or p.side == b.by.side or not p.is_in_group("shootable"):
 				continue
 			var foot := p.global_position + Vector3(0, 0.15, 0)
-			var top := p.global_position + Vector3(0, 1.02 if p.ducked() else 1.68, 0)
+			var top := p.global_position + Vector3(0, p.tall(), 0)
 			var c := Geometry3D.get_closest_points_between_segments(a, e, foot, top)
 			var gap := c[0].distance_to(c[1])
 			if gap < 0.30 and not (p is Hero and (p as Hero).slip > 0.0):
@@ -77,8 +77,10 @@ func _physics_process(delta: float) -> void:
 			game.fx.blood(at, b.d)
 			Sfx.at("flesh", at, -3.0)
 			# A round in the head ends it.
-			var head: bool = at.y > victim.global_position.y + (0.84 if victim.ducked() else 1.46)
-			victim.take_hit(b.dmg * (1.6 if head else 1.0), a, b.by)
+			var head: bool = at.y > victim.global_position.y + victim.tall() - 0.2
+			# Pistol rounds lose their strength on the way.
+			var tired := 0.55 if b.short and b.gone > 16.0 else 1.0
+			victim.take_hit(b.dmg * tired * (1.6 if head else 1.0), a, b.by)
 			continue
 		if hit:
 			_finish(i)
