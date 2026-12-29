@@ -1,0 +1,130 @@
+"""The two long guns and the knife, all pointing down -Z in the game with the trigger at the origin."""
+import math
+import os
+import bpy
+import bmesh
+from mathutils import Matrix, Vector
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+OUT = os.path.join(ROOT, "art", "props")
+
+
+def mat(name, rgb, rough, metal=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*[c ** 2.2 for c in rgb], 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    return m
+
+
+def save(name):
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+    if len(bpy.context.selected_objects) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    o.name = o.data.name = name
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_animations=False, export_image_format="JPEG", export_jpeg_quality=88)
+    print("GUN", name, sum(len(p.vertices) - 2 for p in o.data.polygons), [round(v, 3) for v in o.dimensions])
+
+
+def box(size, at, m, bevel=0.003, rot=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at)
+    o = bpy.context.object
+    o.scale = size
+    if rot:
+        o.rotation_euler = rot
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    b = o.modifiers.new("b", "BEVEL")
+    b.width = bevel
+    b.segments = 1
+    bpy.ops.object.modifier_apply(modifier="b")
+    o.data.materials.append(m)
+    return o
+
+
+def tube(r, a, b, m, n=10):
+    a, b = Vector(a), Vector(b)
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=(b - a).length, vertices=n, location=(a + b) / 2)
+    o = bpy.context.object
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = (b - a).to_track_quat("Z", "Y")
+    for p in o.data.polygons:
+        p.use_smooth = len(p.vertices) == 4
+    o.data.materials.append(m)
+    return o
+
+
+def rifle():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=f"{ROOT}/art/src/rifle_scan.glb")
+    o = next(x for x in bpy.data.objects if x.type == "MESH")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for x in list(bpy.data.objects):
+        if x is not o:
+            bpy.data.objects.remove(x)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    seen, dead = set(), []
+    for f in bm.faces:
+        if f in seen:
+            continue
+        isl, stack = [], [f]
+        seen.add(f)
+        while stack:
+            g = stack.pop()
+            isl.append(g)
+            for v in g.verts:
+                for h in v.link_faces:
+                    if h not in seen:
+                        seen.add(h)
+                        stack.append(h)
+        c = sum((g.calc_center_median() for g in isl), Vector()) / len(isl)
+        # Plain service rifle: no scope, no long magazine, no loose round.
+        if -0.30 < c.x < -0.13 and (c.z > 0.042 or c.z < -0.03) and not (-0.33 < c.x < -0.245 and c.z < 0):
+            dead += isl
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Translation((0.285, 0, 0.0)), verts=bm.verts)
+    bm.to_mesh(o.data)
+    bm.free()
+    save("rifle")
+
+
+def smg():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    steel = mat("steel", (0.20, 0.21, 0.22), 0.45, 0.5)
+    dark = mat("dark", (0.13, 0.13, 0.13), 0.6)
+    box((0.036, 0.25, 0.050), (0, 0.06, 0.035), steel)
+    tube(0.020, (0, 0.18, 0.04), (0, 0.33, 0.04), dark)
+    tube(0.010, (0, 0.33, 0.04), (0, 0.40, 0.04), steel)
+    box((0.028, 0.045, 0.19), (0, 0.15, -0.07), dark)
+    box((0.030, 0.052, 0.05), (0, 0.15, -0.005), steel)
+    box((0.028, 0.040, 0.10), (0, -0.035, -0.035), dark, rot=(-0.25, 0, 0))
+    for x in (-0.016, 0.016):
+        tube(0.0045, (x, -0.06, 0.05), (x, -0.27, 0.035), steel, 6)
+    tube(0.0045, (-0.016, -0.27, 0.035), (-0.016, -0.28, -0.06), steel, 6)
+    tube(0.0045, (0.016, -0.27, 0.035), (0.016, -0.28, -0.06), steel, 6)
+    tube(0.0045, (-0.016, -0.28, -0.06), (0.016, -0.28, -0.06), steel, 6)
+    box((0.006, 0.006, 0.014), (0, 0.31, 0.066), dark, 0.001)
+    save("smg")
+
+
+def knife():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    box((0.022, 0.11, 0.030), (0, -0.02, 0), mat("horn", (0.33, 0.22, 0.13), 0.6), 0.006)
+    b = box((0.005, 0.20, 0.030), (0, 0.13, 0), mat("blade", (0.72, 0.74, 0.76), 0.25, 0.8), 0.001)
+    for v in b.data.vertices:
+        if v.co.y > 0.05:
+            v.co.z = 0.012
+    save("knife")
+
+
+rifle()
+smg()
+knife()
