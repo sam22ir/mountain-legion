@@ -50,6 +50,7 @@ var ride: Ride = null
 ## The gun that slid out of his hands.
 var fallen_gun: Node3D = null
 var step_len := 0.0
+var _plants := 0
 var _yaw := 0.0
 var _shape: CollisionShape3D
 var _bolt_t := -1.0
@@ -181,6 +182,14 @@ func _physics_process(delta: float) -> void:
 		focus = move_toward(focus, steady if aiming and reloading <= 0.0 else 0.0, delta / (g.focus * nerve() if focus < steady else 0.25))
 
 
+## Nobody walks sideways for long: the hips turn some way towards where he goes. way: from the barrel to there.
+var _backs := false
+func hips(way: float) -> float:
+	var a := absf(way)
+	_backs = a > (1.60 if _backs else 1.92)
+	return signf(way) * (clampf(a - 0.70, 0.0, 0.95) if not _backs else clampf(a - 2.45, -0.95, 0.0))
+
+
 ## Filled in by hero, soldiers and comrades: decide where to go and what to aim at.
 func think(_delta: float) -> void:
 	pass
@@ -193,7 +202,9 @@ func _turn(delta: float) -> void:
 	if aiming:
 		var off := wrapf(aim_yaw - _yaw, -PI, PI)
 		# Standing still the feet stay put until the chest has turned as far as it goes.
-		if moving or absf(off) > 0.95:
+		if moving:
+			target = aim_yaw + (0.0 if ducked() else hips(wrapf(yaw_of(v) - aim_yaw, -PI, PI)))
+		elif absf(off) > 0.95:
 			target = aim_yaw
 		elif absf(off) > 0.5:
 			target = _yaw + off * 0.4
@@ -217,8 +228,16 @@ func _steps(delta: float) -> void:
 	var s := speed_flat()
 	if s < 0.5 or not is_on_floor():
 		return
-	step_len += s * delta
-	if step_len > (0.75 if low else 0.8 + s * 0.13):
+	var now := false
+	if figure.cadence > 0.0:
+		# As often as his feet come down; for whoever is close, exactly when they do.
+		step_len += delta * figure.cadence
+		now = figure.plants != _plants if figure.every == 1 else step_len >= 1.0
+		_plants = figure.plants
+	else:
+		step_len += s * delta
+		now = step_len > 0.8 + s * 0.13
+	if now:
 		step_len = 0.0
 		_step_side = not _step_side
 		var loud := s * (0.35 if low else 1.0)

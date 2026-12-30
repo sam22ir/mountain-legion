@@ -45,6 +45,12 @@ var _roll_wait := 0.0
 var _stone := 0.0
 ## Too hungry, thirsty or cold to sprint.
 var tired := false
+## On his way over a low wall: seconds gone, from where, to where. Below zero: not.
+var _vault := -1.0
+var _vault_a := Vector3.ZERO
+var _vault_b := Vector3.ZERO
+var _press := 0.0
+const VAULT := 0.56
 
 
 func _ready() -> void:
@@ -89,7 +95,14 @@ func toggle_low() -> void:
 
 
 func roll() -> void:
-	if busy > 0.0 or stick.length() < 0.2 or _roll_wait > 0.0:
+	if busy > 0.0 or stick.length() < 0.2:
+		return
+	# Towards a low wall the same button takes him over it.
+	var over_ := over_wall(Vector3(stick.x, 0, stick.y).normalized(), 1.5)
+	if over_ != Vector3.INF:
+		vault(over_)
+		return
+	if _roll_wait > 0.0:
 		return
 	reloading = 0.0
 	_roll_wait = 1.5
@@ -106,6 +119,65 @@ func roll() -> void:
 	_yaw = yaw_of(_roll_dir)
 	low = false
 	Sfx.at("roll", global_position, -4.0)
+
+
+## Where he would land beyond a low wall right in front of him; INF when there is none, or no room behind it.
+func over_wall(dir: Vector3, near := 0.62) -> Vector3:
+	var p := global_position
+	var low_ := game.ray(p + Vector3(0, 0.45, 0), p + Vector3(0, 0.45, 0) + dir * (near + 0.3), 1)
+	if low_.is_empty() or (low_.normal as Vector3).dot(dir) > -0.65 or low_.collider is CharacterBody3D:
+		return Vector3.INF
+	var high := p + Vector3(0, 1.28, 0)
+	for k in 6:
+		var far := maxf(p.distance_to(low_.position * Vector3(1, 0, 1) + Vector3(0, p.y, 0)), 0.3) + 0.85 + k * 0.25
+		var q := game.data.on_ground(p + dir * far)
+		if absf(q.y - p.y) > 0.9 or not game.data.is_free(q) or game.wet(q):
+			continue
+		# Nothing at the height of his chest, nothing where he comes down, no wire.
+		if not game.ray(high, p + dir * far + Vector3(0, 1.28, 0), 1 | 8).is_empty() or not game.ray(p + dir * far + Vector3(0, 1.28, 0), q + Vector3(0, 0.12, 0), 1).is_empty():
+			continue
+		if not game.ray(p + Vector3(0, 0.7, 0), q + Vector3(0, 0.7, 0), 8).is_empty():
+			return Vector3.INF
+		return q
+	return Vector3.INF
+
+
+func vault(to: Vector3) -> void:
+	if busy > 0.0 or _vault >= 0.0 or seated:
+		return
+	_vault = 0.0
+	_vault_a = global_position
+	_vault_b = to
+	busy = VAULT
+	low = false
+	reloading = 0.0
+	figure.hold.load = -1.0
+	figure.play_full("vault", 0.733 / VAULT)
+	Sfx.at("cloth", global_position, -4.0)
+
+
+func _physics_process(delta: float) -> void:
+	if _vault < 0.0 or not alive:
+		_vault = -1.0
+		super(delta)
+		return
+	_vault += delta
+	var k := clampf(_vault / VAULT, 0.0, 1.0)
+	busy = maxf(VAULT - _vault, 0.0)
+	cool = maxf(cool - delta, 0.0)
+	exposed = maxf(exposed - delta, 0.0)
+	aiming = false
+	hidden = false
+	var d := _vault_b - _vault_a
+	_yaw = lerp_angle(_yaw, yaw_of(d), 1.0 - exp(-18.0 * delta))
+	velocity = Vector3(d.x, 0, d.z) / VAULT
+	global_position = _vault_a.lerp(_vault_b, k) + Vector3(0, 0.03, 0)
+	_turn(delta)
+	if k >= 1.0:
+		_vault = -1.0
+		_press = 0.0
+		Sfx.at("step", global_position, -6.0)
+		game.noise(global_position, 5.0, self, false)
 
 
 func bandage() -> void:
@@ -218,21 +290,27 @@ func think(delta: float) -> void:
 		if low:
 			speed = CROUCH * Gear.of("steps", [1.0, 1.2, 1.4])
 		elif aiming:
-			speed = AIM_WALK if push < 0.8 else 2.7
+			speed = lerpf(1.5, 2.7, smoothstep(0.3, 0.95, push))
 			if gun == "smg":
 				# Light enough to run and shoot with.
-				speed = 2.6 if push < 0.8 else 3.9
+				speed = lerpf(1.7, 3.9, smoothstep(0.3, 0.95, push))
 			elif gun == "lmg":
 				speed = 1.5
 		elif sprint and not tired and reloading <= 0.0 and push > 0.6:
 			speed = SPRINT * (0.88 if gun == "lmg" else 1.0)
-		elif push < 0.62:
-			speed = WALK
 		else:
-			speed = RUN
+			# Up to the middle of the ring a quiet walk; from there it grows with the thumb.
+			speed = lerpf(WALK, RUN, smoothstep(0.45, 0.95, push))
 	if busy > 0.0:
 		speed = minf(speed, 1.2)
 	want = Vector3(stick.x, 0, stick.y).normalized() * speed if speed > 0.0 else Vector3.ZERO
+	# Running straight at a low wall takes him over it.
+	_press = _press + delta if push > 0.85 and not low and not aiming and busy <= 0.0 and speed > 3.5 and (Engine.get_physics_frames() % 2 != 0 or over_wall(want.normalized()) != Vector3.INF) else 0.0
+	if _press > 0.07:
+		var there := over_wall(want.normalized())
+		if there != Vector3.INF:
+			vault(there)
+			return
 	_aim(mouse, delta)
 	if trigger and aiming:
 		_pull()
