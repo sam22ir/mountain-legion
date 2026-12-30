@@ -28,11 +28,13 @@ static func home(s: Rect2) -> Dictionary:
 		"load": [Vector2(e.x - 44, e.y - 284), 33.0], "grenade": [Vector2(e.x - 134, e.y - 304), 33.0], "stone": [Vector2(e.x - 132, e.y - 386), 29.0],
 		"bandage": [Vector2(a.x + 50, e.y - 306), 33.0], "swap": [Vector2(e.x - 44, e.y - 366), 30.0],
 		"act": [Vector2(e.x - 290, e.y - 270), 44.0],
+		"mini": [Vector2(e.x - 62, a.y + 126), 60.0],
+		"bag": [Vector2(e.x - 146, a.y + 28), 27.0], "phrase": [Vector2(a.x + 50, e.y - 390), 31.0],
 		"ord_go": [Vector2(a.x + 30, a.y + 128), 28.0], "ord_hit": [Vector2(a.x + 104, a.y + 128), 28.0],
 	}
 	if mirror:
 		for n: String in all:
-			if n != "pause" and n != "map":
+			if not n in ["pause", "map", "bag", "mini", "ord_go", "ord_hit"]:
 				all[n][0].x = a.x + e.x - all[n][0].x
 	return all
 
@@ -94,7 +96,7 @@ static func set_mirror(on: bool) -> void:
 		return
 	mirror = on
 	for n: String in moved:
-		if moved[n].x >= 0.0 and n != "pause" and n != "map":
+		if moved[n].x >= 0.0 and not n in ["pause", "map", "bag", "mini", "ord_go", "ord_hit"]:
 			moved[n].x = 1.0 - moved[n].x
 	count += 1
 

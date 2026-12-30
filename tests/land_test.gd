@@ -1,0 +1,563 @@
+extends Node
+## Every rule of the open land, one after another, through the same calls a thumb makes.
+##   godot --headless --fixed-fps 60 res://tests/land_test.tscn [-- only=ride,flag]
+var main: Node
+var g: Land
+var h: Hero
+var bad := 0
+var only := []
+
+
+func ok(what: String, yes: bool, more: Variant = "") -> void:
+	print("LOG %s  %s  %s" % ["ok  " if yes else "FAIL", what, more])
+	if not yes:
+		bad += 1
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t, false).timeout
+
+
+func begin(saved: Dictionary) -> void:
+	await main.play(saved)
+	g = main.game
+	h = g.hero
+	g.hud.set_meta("bot", true)
+	g.hud.touch = true
+
+
+## Puts the hero somewhere as a load would.
+func put(at: Vector3) -> void:
+	h.global_position = g.data.on_ground(at) + Vector3(0, 0.1, 0)
+	g.land.settle(at)
+	await wait(0.6)
+
+
+func calm_down() -> void:
+	for p in g.people.duplicate():
+		if p != h and p.alive:
+			g._put_away(p)
+	for s in g._spots:
+		s.man = null
+	for q in g.crowd:
+		q["man"] = null
+
+
+func want(n: String) -> bool:
+	return only.is_empty() or n in only
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = Array(a.trim_prefix("only=").split(","))
+	seed(13)
+	get_window().size = Vector2i(1600, 720)
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await main.open()
+	DirAccess.remove_absolute(Land.FILE)
+	await begin({"mode": "land"})
+	await wait(1.0)
+	ok("starts with a rifle and a tent", h.gun == "rifle" and h.in_mag == 5 and g.pack.count("tent") == 1 and h.spare == 12, [h.gun, h.in_mag, h.spare, g.pack.slots])
+	if want("things"):
+		await _things()
+	if want("finger"):
+		await _finger()
+	if want("body"):
+		await _body()
+	if want("camp"):
+		await _camp()
+	if want("ride"):
+		await _ride()
+	if want("people"):
+		await _strangers()
+	if want("flag"):
+		await _flag()
+	if want("war"):
+		await _war()
+	if want("keep"):
+		await _keep()
+	if want("fall"):
+		await _fall()
+	print("LOG END ", "PASSED" if bad == 0 else "%d FAILED" % bad)
+	get_tree().quit(1 if bad else 0)
+
+
+func _things() -> void:
+	await put(Vector3(-330, 0, 372))
+	calm_down()
+	h.armour = 0.0
+	ok("houses hold things", g.drops.size() > 4, g.drops.size())
+	# Into the house and out again on his own feet.
+	var home: Dictionary = g.land.homes[0]
+	var info: Dictionary = g.ground.buildings[home.name]
+	var turn := Basis(Vector3.UP, deg_to_rad(home.deg))
+	var l: Array = info.loot[0]
+	var door: Array = info.doors[0]
+	h.global_position = home.at + turn * Vector3(door[0], 0.1, door[1] + 2.5)
+	await wait(0.4)
+	var goal: Vector3 = home.at + turn * Vector3(l[0], 0, l[1])
+	var t := 0.0
+	while t < 14.0 and h.global_position.distance_to(goal) > 0.9:
+		var w := g.data.path(h.global_position, goal)
+		var to := (w[0] if w.size() and w[0].distance_to(h.global_position) > 0.5 else (w[1] if w.size() > 1 else goal)) - h.global_position
+		h.stick = Vector2(to.x, to.z).normalized() * 0.7
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	h.stick = Vector2.ZERO
+	ok("walks through the door", h.global_position.distance_to(goal) < 1.0, "%.1f s, %.1f m off" % [t, h.global_position.distance_to(goal)])
+	await wait(0.4)
+	ok("the roof is lifted", g.land.home.get("id", "") == home.id)
+	g._drop("bread", 1, h.global_position + Vector3(0.4, 0, 0), "test_1", 0.0)
+	await wait(0.1)
+	var n := g.pack.count("bread")
+	ok("something can be taken", g.action.get("key", "") == "do_take", g.action)
+	while g.action.get("key", "") == "do_take" and g.pack.count("bread") == n and t < 40.0:
+		g.act()
+		t += 1.0
+		await wait(0.1)
+	ok("bread in the pack", g.pack.count("bread") > n, g.pack.slots)
+	g.pack = Bag.make(12)
+	for i in 12:
+		g.pack.add("flask", 1)
+	g.lay("bread", 1, h.global_position)
+	await wait(0.1)
+	g.act()
+	ok("a full pack takes nothing", g.pack.count("bread") == 0)
+	g.pack = Bag.make(12, [["rounds", 30]])
+	await wait(0.1)
+	ok("rounds in the pack feed the rifle", h.spare == 30, h.spare)
+	h.in_mag = 1
+	h.reload()
+	await wait(3.2)
+	ok("reloading takes them out", g.pack.count("rounds") == 26 and h.in_mag == 5, [g.pack.count("rounds"), h.in_mag])
+	ok("the gun can be laid down", g.put_down_gun("rifle") and h.gun == "" and h.guns.is_empty())
+	await wait(0.2)
+	while g.action.get("text", "") != Items.label("rifle") and t < 60.0:
+		g.act()
+		t += 1.0
+		await wait(0.1)
+	g.act()
+	await wait(0.3)
+	ok("and taken up again", h.gun == "rifle" and h.spare == 26, [h.gun, h.spare])
+	(g.hud as LandHud).open_bag()
+	await wait(0.3)
+	ok("the pack opens", (g.hud as LandHud).bag_open())
+	(g.hud as LandHud).open_bag()
+
+
+func _tap(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.index = 0
+		e.position = at
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.12)
+
+
+## The same with a finger on the glass.
+func _finger() -> void:
+	await put(Vector3(-392, 0, 300))
+	calm_down()
+	g.hud.remove_meta("bot")
+	g.pack = Bag.make(12, [["bread", 2], ["rags", 2]])
+	g.food = 40.0
+	var gl := g.hud as LandHud
+	var b := gl._buttons()
+	await _tap(b.bag[0])
+	ok("a finger opens the pack", gl.bag_open())
+	await wait(0.4)
+	var v := gl.view
+	await _tap(v._keys[0].r.get_center())
+	ok("chooses a thing", v._chosen == ["pack", 0], v._chosen)
+	await wait(0.6)
+	for k in v._keys:
+		if k.do is String and k.do == "use":
+			await _tap(k.r.get_center())
+			break
+	ok("and eats it", g.food > 70.0 and g.pack.count("bread") == 1, g.food)
+	for k in v._keys:
+		if k.do is String and k.do == "close":
+			await _tap(k.r.get_center())
+			break
+	await wait(0.2)
+	ok("and closes the pack", not gl.bag_open())
+	await _tap(b.phrase[0])
+	await wait(0.3)
+	ok("the phrases open", gl._wheel and gl._chips.size() == 10)
+	await _tap(gl._chips[0].r.get_center())
+	await wait(0.2)
+	ok("and one is said", not gl._wheel and g.words == Tr.t("p_calm") and g.words_t > 0.0, g.words)
+	# Walking with the left thumb still works.
+	var at := h.global_position
+	var e := InputEventScreenTouch.new()
+	e.index = 1
+	e.position = gl._rest_l()
+	e.pressed = true
+	Input.parse_input_event(e)
+	var d := InputEventScreenDrag.new()
+	d.index = 1
+	d.position = gl._rest_l() + Vector2(0, -70)
+	Input.parse_input_event(d)
+	await wait(1.2)
+	ok("the thumb walks", h.global_position.distance_to(at) > 1.5, h.global_position.distance_to(at))
+	e = e.duplicate()
+	e.pressed = false
+	Input.parse_input_event(e)
+	await wait(0.1)
+	g.hud.set_meta("bot", true)
+
+
+func _body() -> void:
+	await put(Vector3(-392, 0, 300))
+	calm_down()
+	g.pack = Bag.make(12, [["bread", 1], ["flask", 1], ["rags", 1], ["medkit", 1]])
+	g.food = 40.0
+	g.water = 20.0
+	await wait(0.2)
+	ok("eats", g.use("bread") and g.food > 70.0, g.food)
+	await wait(1.1)
+	ok("drinks", g.use("flask") and g.water > 80.0 and g.pack.count("flask_empty") == 1, g.water)
+	await wait(1.1)
+	g.bleeding = true
+	h.hp = 90.0
+	await wait(3.0)
+	ok("bleeds", h.hp < 88.5, h.hp)
+	h.bandage()
+	await wait(2.6)
+	ok("a bandage stops it", not g.bleeding and g.pack.count("rags") == 0, [g.bleeding, g.pack.count("rags")])
+	g.water = 0.0
+	var was := h.hp
+	await wait(6.0)
+	ok("thirst eats health", h.hp < was - 1.5, h.hp - was)
+	g.water = 60.0
+	g.clock = 24.0 + 0.0
+	g.warm = 50.0
+	await wait(4.0)
+	ok("the night is cold", g.warm < 49.0 and g.land.gloom > 0.9, [g.warm, g.land.gloom])
+	g.clock = 32.0
+	await put(Vector3(-330, 0, 381.9))
+	g.pack.add("flask_empty", 1)
+	g.water = 50.0
+	await wait(0.5)
+	calm_down()
+	ok("a well gives water", g._water_near(), h.global_position)
+	g._drink()
+	await wait(1.8)
+	ok("and fills the flasks", g.pack.count("flask") == 2, g.pack.slots)
+
+
+func _camp() -> void:
+	await put(Vector3(-326, 0, 376))
+	calm_down()
+	g.pack = Bag.make(12, [["tent", 1], ["can", 3]])
+	await wait(0.2)
+	ok("no camp in a village", not g.use("tent"))
+	var done := false
+	for q: Vector2 in [Vector2(-392, 300), Vector2(-400, 310), Vector2(-380, 285), Vector2(-405, 290), Vector2(-415, 330), Vector2(-390, 330)]:
+		if done:
+			break
+		await put(Vector3(q.x, 0, q.y))
+		for i in 6:
+			h._yaw = i * PI / 3.0
+			if g.use("tent"):
+				done = true
+				break
+	ok("a camp in the woods", done and g.camp.size() > 0, h.global_position)
+	await put(g._chest_at() + Vector3(0.9, 0, 0.4))
+	await wait(0.3)
+	ok("its chest is at hand", g.near_box().size() > 0 and g.near_box()[1] == g.camp.chest, g.near_box())
+	var v := BagView.new()
+	v.game = g
+	g.hud.add_child(v)
+	await wait(0.2)
+	v._chosen = ["pack", 0]
+	v.do("over")
+	ok("things go into it", g.camp.chest.count("can") == 3, g.camp.chest.slots)
+	v.queue_free()
+	g.clock = 24.0 * 2 + 23.0
+	await wait(0.6)
+	h.global_position = g.camp.at + Basis(Vector3.UP, g.camp.yaw) * Vector3(0, 0.1, 2.0)
+	await wait(0.3)
+	ok("sleep is offered", g.action.get("key", "") == "do_sleep", g.action.get("key", ""))
+	g.act()
+	await wait(3.0)
+	ok("and it is morning", g.land.gloom < 0.2 and not g.talking, fposmod(g.clock, 24.0))
+
+
+func _ride() -> void:
+	for k: String in ["jeep", "motorbike", "truck", "mule"]:
+		await put(Vector3(8, 0, 104))
+		calm_down()
+		var n := g._parked.size()
+		g._parked.append({"kind": k, "at": g.data.on_ground(h.global_position + Vector3(1.9, 0, 0)) + Vector3(0, 0.2, 0), "yaw": 0.0, "fuel": 8.0, "id": n})
+		g._wheels(true)
+		await wait(0.5)
+		var r: Ride
+		for q in g.rides:
+			if q.id == n:
+				r = q
+		ok(k + " can be mounted", g.action.get("key", "") == "do_ride", g.action.get("text", ""))
+		g._get_on(r)
+		var from := r.global_position
+		var top := 0.0
+		var t := 0.0
+		# Along the main road, both ways.
+		var road: PackedVector2Array = g.ground.roads.main
+		var i := 0
+		var best := INF
+		for j in road.size():
+			if road[j].distance_to(Vector2(from.x, from.z)) < best:
+				best = road[j].distance_to(Vector2(from.x, from.z))
+				i = j
+		i += 2
+		while t < 16.0 and i < road.size():
+			var to := road[i] - Vector2(r.global_position.x, r.global_position.z)
+			if to.length() < 6.0:
+				i += 1
+				continue
+			h.stick = to.normalized()
+			top = maxf(top, r.speed)
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+		calm_down()
+		ok(k + " follows the road", r.global_position.distance_to(from) > float(Ride.KINDS[k].fast) * 7.0, "%.0f m in %.0f s, top %.1f, %.2f above the ground, fuel %.1f" % [r.global_position.distance_to(from), t, top, r.global_position.y - g.data.height(r.global_position.x, r.global_position.z), r.fuel])
+		ok(k + " carries him", h.global_position.distance_to(r.global_position) < 1.9 and h.hp > 0.0, h.global_position.distance_to(r.global_position))
+		h.stick = Vector2.ZERO
+		await wait(3.0)
+		g._get_off()
+		await wait(0.5)
+		ok(k + " lets him down", g.riding == null and h.is_physics_processing() and h.is_on_floor(), h.global_position - r.global_position)
+	# An empty tank, and a can of fuel.
+	await put(Vector3(8, 0, 104))
+	calm_down()
+	var j := Ride.make(g, "jeep", 0, {"at": g.data.on_ground(h.global_position + Vector3(1.9, 0, 0)) + Vector3(0, 0.2, 0)})
+	g.add_child(j)
+	g.rides.append(j)
+	j.fuel = 0.0
+	g.pack = Bag.make(12, [["fuel", 1]])
+	await wait(0.2)
+	ok("a can fills the tank", g.use("fuel") and j.fuel == 12.0)
+
+
+func _strangers() -> void:
+	await put(Vector3(-60, 0, 60))
+	calm_down()
+	var make := func(temper: int, o: Vector3) -> Stranger:
+		var q := g._newcomer(1, Vector3.ZERO)
+		q.temper = temper
+		q.gun = "rifle"
+		q.at = g.data.on_ground(h.global_position + o)
+		g.crowd[1] = q
+		var s := g._stranger(q)
+		q["man"] = s
+		return s
+	h.hp = 100.0
+	var s: Stranger = make.call(Stranger.Temper.KIND, Vector3(4, 0, -4))
+	await wait(1.5)
+	g.say_phrase(h, "p_ally")
+	await wait(1.6)
+	ok("a kind man joins", s.bond == "ally" and s.side == h.side and g.team().size() == 1, s.bond)
+	h.global_position = g.data.on_ground(h.global_position + Vector3(12, 0, 4)) + Vector3.UP * 0.1
+	await wait(4.5)
+	ok("and follows", s.global_position.distance_to(h.global_position) < 5.0, s.global_position.distance_to(h.global_position))
+	s.take_hit(400.0, s.global_position + Vector3.FORWARD, null)
+	await wait(0.4)
+	ok("he goes down, not dead", s.alive and s.bleed > 20.0, s.bleed)
+	h.global_position = s.global_position + Vector3(1.2, 0.1, 0)
+	await wait(0.3)
+	g.act()
+	await wait(2.5)
+	ok("and is helped up", s.bleed < 0.0 and s.hp > 40.0, s.hp)
+	s.take_hit(400.0, s.global_position + Vector3.FORWARD, null)
+	s.bleed = 0.2
+	await wait(1.0)
+	ok("left alone he dies and leaves his pack", not s.alive and g.piles.size() > 0, g.piles.size())
+	calm_down()
+	s = make.call(Stranger.Temper.WARY, Vector3(5, 0, -5))
+	await wait(1.0)
+	g.say_phrase(h, "p_ally")
+	await wait(1.5)
+	ok("a wary man does not join yet", s.bond == "calm", s.bond)
+	h.aim_stick = Vector2(5, -5).normalized()
+	h.steer = true
+	await wait(1.0)
+	ok("he can be aimed at", s.aimed_at(), h.target)
+	g.say_phrase(h, "p_hands")
+	await wait(1.4)
+	ok("he gives up", s.bond == "beaten" and s.gun == "", s.bond)
+	var n := g.piles.size()
+	g.say_phrase(h, "p_drop")
+	await wait(1.4)
+	ok("and drops everything", g.piles.size() == n + 1 and s.bag.empty())
+	h.aim_stick = Vector2.ZERO
+	calm_down()
+	s = make.call(Stranger.Temper.KILLER, Vector3(7, 0, -7))
+	h.armour = 0.03
+	s.turn_on(h)
+	await wait(9.0)
+	ok("a killer shoots", h.hp < 100.0, h.hp)
+	calm_down()
+	h.hp = 100.0
+	# An unmet killer who says yes shows his face later.
+	s = make.call(Stranger.Temper.KILLER, Vector3(6, 0, -5))
+	s.met = true
+	s.hear_words("p_calm")
+	ok("he lies", s.bond == "calm" and s.mask > 0.0, s.mask)
+	await wait(15.0)
+	ok("then he turns", s.bond == "foe", s.bond)
+	calm_down()
+	h.hp = 100.0
+	# Army and strangers are no friends.
+	s = make.call(Stranger.Temper.KIND, Vector3(10, 0, 0))
+	s.met = true
+	s.bond = "calm"
+	var a := g._soldier(h.global_position + Vector3(22, 0, 2), [], PI * 0.5)
+	var t := 0
+	while t < 40 and a.hp >= 100.0 and s.hp >= 100.0:
+		t += 1
+		await wait(1.0)
+	print("LOG after ", t, " s, ", s.global_position.distance_to(a.global_position), " m, foe ", s.foe != null, " mood ", a.mood, " seen ", g.seen(s.eye(), a))
+	ok("strangers fight the army", a.hp < 100.0 or s.hp < 100.0 or not a.alive, [a.hp, s.hp])
+	calm_down()
+
+
+func _flag() -> void:
+	h.armour = 0.0
+	g.states.harbour = {"own": "army", "dead": {}, "gift": -9}
+	await put(Vector3(-330, 0, 372))
+	await wait(1.5)
+	var men := 0
+	for p in g.people:
+		if p is Soldier and p.id.begins_with("harbour"):
+			men += 1
+	ok("the village has its soldiers", men == 3, men)
+	for p in g.people.duplicate():
+		if p is Soldier:
+			p.take_hit(999.0, h.global_position, h)
+	await wait(0.6)
+	ok("they are dead and stay dead", g._left_in("harbour") == 0, g.states.harbour)
+	ok("they leave packs", g.piles.size() >= 3, g.piles.size())
+	h.global_position = g._flags.harbour + Vector3(1.3, 0.1, 0.8)
+	await wait(0.5)
+	for p in g.piles:
+		p.bag = Bag.make(2)
+	g.drops.clear()
+	await wait(0.2)
+	ok("the flag can be raised", g.action.get("key", "") == "do_flag", g.action.get("key", ""))
+	g.act()
+	await wait(4.0)
+	ok("the village is free", g.states.harbour.own == "free")
+	await wait(1.0)
+	ok("its people come out", g._folk.get("harbour", []).size() == 2, g._folk)
+	ok("and share", g.action.get("key", "") == "do_supply", g.action.get("key", ""))
+	g.act()
+	await wait(0.4)
+	ok("once a day", int(g.states.harbour.gift) == int(g.clock / 24.0))
+	# The army comes back for a place nobody frees.
+	g.states.west.dead = {0: g.clock - 40.0, 1: g.clock - 2.0}
+	g._refill()
+	ok("ranks fill again elsewhere", g.states.west.dead.size() == 1, g.states.west.dead)
+
+
+func _war() -> void:
+	g.states.harbour = {"own": "free", "dead": {}, "gift": 0}
+	h.hp = 100.0
+	h.armour = 0.02
+	await put(Vector3(-330, 0, 378))
+	calm_down()
+	g.war = {"zone": "harbour", "by": "army", "left": 1.0, "on": false}
+	await wait(4.0)
+	ok("they come", g.war.get("on", false) and g.war.men.size() == 5, g.war.get("men", []).size())
+	await wait(12.0)
+	var near := 0
+	for m: Soldier in g.war.get("men", []):
+		if is_instance_valid(m) and m.global_position.distance_to(g._flags.harbour) < 30.0:
+			near += 1
+	ok("towards the flag", near >= 2, near)
+	for m: Variant in g.war.men.duplicate():
+		if is_instance_valid(m) and m.alive:
+			m.take_hit(9999.0, h.global_position, h)
+	await wait(1.5)
+	ok("held", g.war.is_empty() and g.states.harbour.own == "free")
+	await put(Vector3(60, 0, 100))
+	calm_down()
+	g._rng.seed = 1
+	var fell := false
+	for i in 12:
+		g.states.harbour.own = "free"
+		g.war = {"zone": "harbour", "by": "other", "left": 0.1, "on": false}
+		await wait(0.3)
+		if g.states.harbour.own == "other":
+			fell = true
+			break
+	ok("a place left alone can fall", fell)
+	await put(Vector3(-330, 0, 372))
+	await wait(1.5)
+	var them := 0
+	for p in g.people:
+		if p is Stranger and p.bond == "foe":
+			them += 1
+	ok("the other band holds it", them == 3, them)
+	calm_down()
+
+
+func _keep() -> void:
+	h.hp = 77.0
+	h.armour = 0.4
+	g.food = 33.0
+	g.clock = 40.25
+	g.pack = Bag.make(20, [["can", 2], ["rounds", 17]])
+	g.worn = {"coat": true}
+	await put(Vector3(-200, 0, 200))
+	calm_down()
+	var at := h.global_position
+	g._save()
+	var mag := h.in_mag
+	await begin(Land.read())
+	await wait(0.5)
+	ok("a saved land comes back", h.global_position.distance_to(at) < 1.5 and absf(h.hp - 77.0) < 2.0 and absf(g.food - 33.0) < 1.0 and g.pack.count("rounds") == 17 and g.pack.room == 20 and g.worn.has("coat") and h.in_mag == mag and h.gun == "rifle", [h.global_position.distance_to(at), h.hp, g.food, g.pack.slots])
+	ok("the flags too", g.states.has("harbour") and g._parked.size() >= 18, [g.states.harbour.own, g._parked.size()])
+
+
+func _fall() -> void:
+	h.armour = 0.4
+	await put(Vector3(-200, 0, 200))
+	calm_down()
+	g.pack = Bag.make(12, [["can", 2], ["medkit", 1]])
+	var at := h.global_position
+	var ended := [false]
+	g.finished.connect(func(_w: bool, _s: Dictionary) -> void: ended[0] = true)
+	h.take_hit(900.0, at + Vector3.FORWARD, null)
+	await wait(3.2)
+	ok("he falls", ended[0] and Land.read().get("dead", false))
+	var beds := Land.beds(Land.read())
+	ok("he can choose where to wake", beds.has("shore"), beds)
+	var k := Land.read()
+	k["wake"] = beds[0]
+	await begin(k)
+	await wait(0.5)
+	ok("he wakes with next to nothing", h.gun == "" and g.pack.count("medkit") == 0 and h.hp >= 99.0, g.pack.slots)
+	var mine := false
+	for q in g.piles:
+		if q.mine and q.bag.count("medkit") == 1 and q.bag.count("rifle") == 1 and q.at.distance_to(at) < 3.0:
+			mine = true
+	ok("his things lie where he fell", mine)
+	# And when a stranger did it, he has them.
+	await put(Vector3(-60, 0, 60))
+	calm_down()
+	g.pack = Bag.make(12, [["medkit", 1]])
+	var q := g._newcomer(1, Vector3.ZERO)
+	q.temper = Stranger.Temper.KILLER
+	q.gun = "rifle"
+	q.at = g.data.on_ground(h.global_position + Vector3(5, 0, -5))
+	g.crowd[1] = q
+	var s := g._stranger(q)
+	q["man"] = s
+	s.turn_on(h)
+	h.take_hit(900.0, s.global_position, s)
+	await wait(3.0)
+	var kept := Land.read()
+	ok("the killer takes everything", kept.crowd[1].get("thief", false) and Bag.back(kept.crowd[1].bag).count("medkit") >= 1 and kept.stats.thief == s.called, kept.stats.get("thief", ""))

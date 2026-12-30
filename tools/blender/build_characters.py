@@ -117,6 +117,22 @@ PEOPLE = {
         parts=[(SHIRT, "top", (0.80, 0.76, 0.66), None),
                (ANKLE, "feet", (0.30, 0.21, 0.14), None), (BEARD, "extra", (0.62, 0.60, 0.56), None)],
         turban=(0.88, 0.84, 0.74)),
+    # Strangers of the open land: each on his own side until he says otherwise.
+    "drifter_a": dict(
+        skin="young_caucasian_male2", skin_tint=(0.80, 0.64, 0.50),
+        parts=[(SWEATER, "top", (0.24, 0.32, 0.40), None), (WOOL, "legs", (0.33, 0.28, 0.22), None),
+               (ANKLE, "feet", (0.24, 0.17, 0.12), None), (BEARD, "extra", (0.12, 0.09, 0.07), None)],
+        turban=(0.42, 0.47, 0.30), bandolier=True),
+    "drifter_b": dict(
+        skin="middleage_caucasian_male", skin_tint=(0.82, 0.66, 0.52),
+        parts=[(JACKET, "top", (0.40, 0.27, 0.17), None), (CARGO, "legs", (0.30, 0.30, 0.32), None),
+               (BOOTS, "feet", (0.20, 0.14, 0.10), None), (HAIR, "head", (0.13, 0.10, 0.08), None), (CAP, "extra", (0.40, 0.36, 0.30), None)],
+        keep_top_only=True, webbing=(0.40, 0.30, 0.20)),
+    "drifter_c": dict(
+        skin="young_caucasian_male", skin_tint=(0.78, 0.62, 0.48),
+        parts=[(ROBE, "top", (0.30, 0.31, 0.33), "kachabia"), (HOOD_DOWN, "extra", (0.26, 0.27, 0.29), None),
+               (WOOL, "legs", (0.26, 0.23, 0.20), None), (ANKLE, "feet", (0.26, 0.18, 0.12), None)],
+        cut_robe=0.60, turban=(0.66, 0.36, 0.22), bandolier=True),
 }
 
 

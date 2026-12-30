@@ -24,6 +24,8 @@ SURFACES = {
     "clay_plaster": ("clay", 512, True),
     "weathered_brown_planks": ("planks", 512, True),
     "knotted_pine_bark": ("bark", 512, True),
+    "clay_roof_tiles_02": ("tiles", 512, True),
+    "concrete_floor_worn_001": ("concrete", 512, True),
 }
 
 
@@ -115,6 +117,8 @@ if __name__ == "__main__":
         sheet.save(sys.argv[2])
         sys.exit()
     for pid, (name, side, normal) in SURFACES.items():
+        if sys.argv[1:] and name not in sys.argv[1:]:
+            continue
         f = files(pid)
         key = "Diffuse" if "Diffuse" in f else next(k for k in f if "diff" in k.lower() or "col" in k.lower())
         im = get(f[key]["1k"]["jpg"]["url"]).resize((side, side), Image.LANCZOS)
@@ -122,6 +126,8 @@ if __name__ == "__main__":
         if normal:
             get(f["nor_gl"]["1k"]["jpg"]["url"]).resize((side // 2, side // 2), Image.LANCZOS).save(f"{OUT}/{name}_n.jpg", quality=90)
         print("SURFACE", name)
+    if sys.argv[1:]:
+        sys.exit()
     woven("canvas", 512, 6, (118, 116, 84), 2, 1)
     woven("sack", 256, 8, (158, 138, 100), 0, 2)
     woven("cloth", 256, 5, (200, 196, 186), 0, 3)

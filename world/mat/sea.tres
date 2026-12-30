@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/sea.gdshader" id="1_t2baa"]
+[ext_resource type="Texture2D" path="res://world/blotch.png" id="2_1jh7p"]
+
+[resource]
+render_priority = -3
+shader = ExtResource("1_t2baa")
+shader_parameter/noise = ExtResource("2_1jh7p")
+shader_parameter/origin = Vector2(-512, -512)

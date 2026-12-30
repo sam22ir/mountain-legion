@@ -34,6 +34,15 @@
 - Yanis is `Comrade.frail`: down at 0, `BLEEDS` seconds to help him up, else `_lost("dead_yanis")`. He is shot at only while there is a fight (`_guard_ward`).
 - The rope bridge: `WorldData.deck` makes `height()` answer with the planks; `hang(false)` when cut. `ground()` is always the earth below.
 - The traitor who ties red thread is only hinted at (letter 6, last picture of chapter two). Who it is has not been decided with Samir.
+- The open land (he asked for a second mode like DayZ and SCUM, 30 Dec 2026; his choices are in `docs/open_world.md`): `scripts/land.gd` (`Land extends Game`, chapter 0, save `user://land.dat`) holds the rules,
+  `land_stage.gd` (`LandStage extends Stage`) sets down squares of 64 m round the hero, `land_data.gd` knows ways only in a window of 192 m (`look()`), `stranger.gd` other people, `ride.gd` mule and wheels,
+  `bag.gd`/`items.gd`/`bag_view.gd` things and the pack, `land_hud.gd` the glass. Next step: a second player with a microphone; he comes through `say_phrase`, `Stranger.hear_words`, `pack`, `team`, `spill`.
+- The land is drawn by `python3 tools/land/make_land.py` (numpy: heights, roads, places, plants, the paper map; it prints CUT OFF / FIND NOT REACHED when a place cannot be walked to), then `godot --headless --import`, then
+  `godot --headless -s tools/godot/bake_land.gd`. Houses: `tools/blender/build_town.py` (walls on whole metres, doors centred on whole metres), what is in them: `tools/land/buildings.json` (written by it). Pictures of things: `tools/godot/draw_items.tscn`.
+- Never build nodes in a worker thread: Godot's renderer does not promise it. `LandStage._jobs` does it in slices of 1.5 ms. `land.gdshader` is a copy of `ground.gdshader` with the heights read from a picture: change both.
+- Emulated mouse presses arrive before the touch that made them: a screen that closes on a press must not let the same finger through (`LandHud._bag_t`).
+- The small map (his ask, same day) is `Hud._mini()`, place and size in `Layout` (`mini`), on or off in the settings (`Quality.mini`). It shows soldiers only when the player could know of them.
+- `Sfx._turn` changes a player's loudness only in steps the ear notices: told every frame, Godot 4.7's sound thread crashed once in a few million frames.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone (`t_*`, `t2_*`): `voices`; the mountain: `night`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
@@ -66,10 +75,14 @@ godot --headless --fixed-fps 60 res://tests/bot.tscn -- god until=600      # mus
 godot --headless --fixed-fps 60 res://tests/bot.tscn -- two god until=700  # chapter two, must also win
 godot --headless --fixed-fps 60 res://tests/night.tscn                     # each rule of the dark
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
+godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
+godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```
 
 `tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time (`two` for the mountain; `tests/look.tscn` looks at any spot of the bare land); for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
+
+`tests/land_look.tscn -- at=60,340 hour=23 do=bag|phrase|map|ride:jeep|meet:1 out=/tmp/x` photographs a moment of the open land.
 
 `tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
 

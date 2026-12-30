@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_2g4g0"]
+[ext_resource type="Texture2D" path="res://art/surfaces/concrete.jpg" id="2_fbv2y"]
+[ext_resource type="Texture2D" path="res://art/surfaces/concrete_n.jpg" id="3_bhqqp"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_2g4g0")
+shader_parameter/albedo_tex = ExtResource("2_fbv2y")
+shader_parameter/normal_tex = ExtResource("3_bhqqp")
+shader_parameter/tint = Color(1.42, 1.38, 1.3, 1)
+shader_parameter/tile = 0.4
+shader_parameter/roughness = 0.92
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.12
+shader_parameter/fades = null
+shader_parameter/grey = 0.0

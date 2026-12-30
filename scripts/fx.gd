@@ -241,7 +241,11 @@ func _make(name: String, copies: int, amount: int, life: float, m: StandardMater
 
 func _process(delta: float) -> void:
 	_t += delta
-	for f: Array in _fires:
+	for i in range(_fires.size() - 1, -1, -1):
+		var f: Array = _fires[i]
+		if not is_instance_valid(f[0]):
+			_fires.remove_at(i)
+			continue
 		f[0].light_energy = f[1] * (0.78 + 0.16 * sin(_t * 11.0 + f[2]) + 0.13 * sin(_t * 23.7 + f[2] * 2.0))
 
 
@@ -378,8 +382,8 @@ func _lay(at: Vector3, size: Vector2, m: Material) -> MeshInstance3D:
 	return mi
 
 
-func stain(at: Vector3) -> void:
-	var mi := _lay(at, Vector2(1.9, 1.7), _stains.pick_random())
+func stain(at: Vector3, size := 1.0) -> void:
+	var mi := _lay(at, Vector2(1.9, 1.7) * size, _stains.pick_random())
 	mi.scale = Vector3.ONE * 0.15
 	create_tween().tween_property(mi, "scale", Vector3.ONE * randf_range(0.8, 1.1), 3.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC).set_delay(0.7)
 	_pools.append(mi)
@@ -448,7 +452,8 @@ func smoulder(at: Vector3, strength := 1.0) -> void:
 	add_child(p)
 
 
-func fire(at: Vector3) -> void:
+## parent: what the fire goes out with; the game itself otherwise.
+func fire(at: Vector3, parent: Node3D = null) -> void:
 	for layer in 2:
 		var p := CPUParticles3D.new()
 		p.amount = 12 if layer == 0 else 10
@@ -497,11 +502,11 @@ func fire(at: Vector3) -> void:
 		p.color_ramp = g
 		p.position = at
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(p)
+		(parent if parent else self).add_child(p)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.56, 0.24)
 	l.light_energy = 2.4
 	l.omni_range = 6.5
 	l.position = at + Vector3.UP * 0.6
-	add_child(l)
+	(parent if parent else self).add_child(l)
 	_fires.append([l, 2.4, randf() * 9.0])

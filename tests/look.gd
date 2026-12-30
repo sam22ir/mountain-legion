@@ -24,6 +24,11 @@ func _ready() -> void:
 	for t: String in o.at.split(";"):
 		var q := t.split(",")
 		var at := s.data.on_ground(Vector3(float(q[0]), 0, float(q[1]))) + Vector3(0, 0.7 + (float(q[2]) if q.size() > 2 else 0.0), -0.9)
+		if s is LandStage:
+			s.set_hour(float(q[3]) if q.size() > 3 else 10.0)
+			var t0 := Time.get_ticks_msec()
+			s.settle(at)
+			print("LOG settled ", at.round(), " in ", Time.get_ticks_msec() - t0, " ms")
 		RenderingServer.global_shader_parameter_set("hero_at", at - Vector3(0, 0.7, -0.9))
 		var el := deg_to_rad(float(o.el))
 		c.position = at + Vector3(0, sin(el), cos(el)) * float(o.dist)

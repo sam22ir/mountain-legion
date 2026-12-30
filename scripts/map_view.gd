@@ -13,8 +13,12 @@ var _font: Font = preload("res://ui/IBMPlexSansArabic-Bold.ttf")
 var _t := 0.0
 
 
+static func picture(g: Game) -> String:
+	return "res://ui/map.jpg" if g == null or g.chapter == 1 else ("res://ui/map_mountain.jpg" if g.chapter == 2 else "res://ui/map_land.jpg")
+
+
 func _ready() -> void:
-	_pic = load("res://ui/map.jpg" if game == null or game.chapter == 1 else "res://ui/map_mountain.jpg")
+	_pic = load(picture(game))
 
 
 func _process(delta: float) -> void:
@@ -58,11 +62,51 @@ func _draw() -> void:
 		draw_arc(g, 15.0 + 3.0 * sin(_t * 4.0), 0, TAU, 32, INK, 6.0, true)
 		draw_arc(g, 15.0 + 3.0 * sin(_t * 4.0), 0, TAU, 32, SAND, 3.0, true)
 		draw_circle(g, 5.0, SAND)
+	if game is Land:
+		_land()
 	for f in game.followers():
 		draw_circle(_spot(f.global_position), 6.0, INK)
 		draw_circle(_spot(f.global_position), 4.0, Color(0.55, 0.75, 0.45))
-	var h := _spot(game.hero.global_position)
+	var h := _spot(game.hero.get_global_transform_interpolated().origin)
 	var v := Vector2(-sin(game.hero._yaw), -cos(game.hero._yaw))
 	var n := v.orthogonal()
 	draw_colored_polygon([h + v * 18.0, h - v * 11.0 + n * 12.0, h - v * 5.0, h - v * 11.0 - n * 12.0], INK)
 	draw_colored_polygon([h + v * 13.0, h - v * 8.0 + n * 8.0, h - v * 3.0, h - v * 8.0 - n * 8.0], Color(1, 1, 1))
+
+
+## Who holds what, the camp, and where his things went.
+func _land() -> void:
+	var g := game as Land
+	for z: String in g._flags:
+		var own: String = g.states[z].own
+		var at := _spot(g._flags[z])
+		var c: Color = {"free": Color(0.24, 0.42, 0.20), "other": Color(0.38, 0.20, 0.42)}.get(own, BLOOD)
+		if g.war.get("zone", "") == z:
+			draw_arc(at, 17.0 + 4.0 * sin(_t * 5.0), 0, TAU, 32, BLOOD, 4.0, true)
+		draw_line(at + Vector2(-5, 10), at + Vector2(-5, -14), INK, 3.0, true)
+		draw_colored_polygon([at + Vector2(-5, -15), at + Vector2(14, -10), at + Vector2(-5, -4)], c)
+		_tag(at + Vector2(0, 30), Tr.t("z_" + z), c.darkened(0.25))
+	if g.camp.size():
+		var at := _spot(g.camp.at)
+		draw_colored_polygon([at + Vector2(-11, 8), at + Vector2(0, -11), at + Vector2(11, 8)], INK)
+		draw_colored_polygon([at + Vector2(-7, 6), at + Vector2(0, -6), at + Vector2(7, 6)], SAND)
+		_tag(at + Vector2(0, 28), Tr.t("legend_camp"))
+	for q in g.piles:
+		if q.mine and not q.bag.empty():
+			_lost(_spot(q.at), "legend_pack")
+	for q in g.crowd:
+		if q.get("thief", false):
+			var where: Vector3 = q.man.global_position if q.get("man") is Object and is_instance_valid(q.man) else q.at
+			_lost(_spot(where), "legend_thief")
+	for q in g._parked:
+		if q.has("seen"):
+			var r: Variant = q.get("node")
+			var at := _spot(r.global_position if r is Object and is_instance_valid(r) else q.at)
+			draw_rect(Rect2(at - Vector2(5, 3.5), Vector2(10, 7)), INK)
+
+
+func _lost(at: Vector2, key: String) -> void:
+	for d: Vector2 in [Vector2(7, 7), Vector2(7, -7)]:
+		draw_line(at - d, at + d, PAPER, 6.0, true)
+		draw_line(at - d, at + d, BLOOD, 3.5, true)
+	_tag(at + Vector2(0, 28), Tr.t(key), BLOOD.darkened(0.25))

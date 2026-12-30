@@ -7,6 +7,8 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float runs = 0.0;
 // Falling water: white threads.
 uniform float foam = 0.0;
+// How much light plays on it: a wide river shows too many threads.
+uniform float play = 1.0;
 varying vec3 world;
 
 void vertex() {
@@ -20,7 +22,7 @@ void fragment() {
 	float b = texture(noise, vec2(w.x * 0.33 - TIME * 0.110, w.y * 0.95 + 0.4), -1.0).r;
 	float c = texture(noise, vec2(w.x * 0.52 - TIME * 0.150, w.y * 1.30 + 0.1), -1.0).r;
 	// Fine threads of light on brown-green water, never whole patches of white.
-	float glint = smoothstep(0.055, 0.0, abs(b - c)) * smoothstep(0.42, 0.62, a);
+	float glint = smoothstep(0.055, 0.0, abs(b - c)) * smoothstep(0.42, 0.62, a) * play;
 	ALBEDO = shown(mix(vec3(0.020, 0.040, 0.036), vec3(0.075, 0.110, 0.090), a) + vec3(0.85, 0.80, 0.68) * glint * 0.35);
 	EMISSION = mix(vec3(0.05, 0.085, 0.10), vec3(0.012, 0.022, 0.034), night) * (0.35 + 0.6 * a) + vec3(0.30, 0.40, 0.55) * glint * 0.10 * night;
 	if (foam > 0.0) {

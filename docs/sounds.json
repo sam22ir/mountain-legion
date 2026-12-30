@@ -535,5 +535,61 @@
  "wings_0": {
   "id": "wmupfcP0k3HQfuRFZUQ0",
   "prompt": "Small flock of birds startled from the ground, sudden burst of wing flapping that fades away as they fly off, close, dry"
+ },
+ "land_motor_0": {
+  "id": "EKHk2C2X91uzFlejStpT",
+  "prompt": "1950s army jeep petrol engine running at a steady medium speed, close, no gear changes, no horn, constant drone, dry, seamless loop"
+ },
+ "land_motor_start_0": {
+  "id": "5eREkui7E1P0C7ObkVlx",
+  "prompt": "Old 1950s jeep engine starting: starter motor cranks twice, engine catches and revs once, close, dry"
+ },
+ "land_crash_0": {
+  "id": "cjUIr91Y6ks7nAx1h0uk",
+  "prompt": "Car bumper hitting a stone wall, one dull metal crunch with a short rattle, no glass, dry"
+ },
+ "land_mule_0": {
+  "id": "ODYHycC6ogF0ecl1Trxx",
+  "prompt": "A mule snorting and blowing through its nose once, then a short grunt, close, outdoors, dry"
+ },
+ "land_hoof_all_0": {
+  "id": "6eJxRO9TvwjUmsOl8hW6",
+  "prompt": "Mule walking on dry earth: four separate single hoof steps with silence between them, close, dry"
+ },
+ "land_eat_0": {
+  "id": "9lzzkdHd0H9PROGas1oQ",
+  "prompt": "Man biting into crusty bread and chewing twice, close, dry, no voice"
+ },
+ "land_drink_0": {
+  "id": "14mCAzTDwgKVPTsqtvLK",
+  "prompt": "Drinking from a metal water flask, three gulps and a short breath out, close, dry"
+ },
+ "land_pour_0": {
+  "id": "LoLR6XE0hPQK2aKeq6oD",
+  "prompt": "Pouring petrol from a jerrycan into a fuel tank, glugging liquid in a metal pipe, close, dry"
+ },
+ "land_flag_0": {
+  "id": "ZkzJAo3CZv5HV3Rzp2VC",
+  "prompt": "Raising a flag on a pole: rope squeaking through a pulley, then heavy cloth snapping open in the wind, outdoors, dry"
+ },
+ "land_zip_0": {
+  "id": "fc7aJHZBlREtJwpmmpqx",
+  "prompt": "Opening an old canvas backpack: leather buckle undone and canvas flap thrown back, quick, close, dry"
+ },
+ "land_freed_0": {
+  "id": "GLWh3ttxvC1425GSeTTt",
+  "prompt": "Short solemn victory: two deep frame drum hits, a warm oud chord and a low male hum rising, hopeful, ends cleanly"
+ },
+ "land_say_p": {
+  "id": "RoJedwGuCOcjTdSFVb07",
+  "prompt": "[calling out] ما تيريش! [long pause] [friendly] نروحو كيف كيف؟ [long pause] [shouting] ارفع يديك! [long pause] [shouting] حط كلش! [long pause] [quietly] تبعني. [long pause] [quietly] ستنى هنا. [long pause] [friendly] عندك ما ناكلو؟ [long pause] [shouting, urgent] عاوني! [long pause] [whispering, urgent] عندك، العسكر! [long pause] [warm] روح بالسلامة."
+ },
+ "land_say_r1": {
+  "id": "eSVFJolfPKySC42zszUB",
+  "prompt": "[warm] السلام خويا. [long pause] [suspicious, loud] شكون نتا؟ حبس تم! [long pause] [threatening] ما تزيدش خطوة! [long pause] [calm] صح، ما نيريش. [long pause] [smiling, false] إيه خويا، ما كاين والو. [long pause] [short] صح. [long pause] [short, cold] لا لا. [long pause] [tired] راكم بزاف. [long pause] [glad] خاوة. راني معاك."
+ },
+ "land_say_r2": {
+  "id": "DbDNs7LQBWamydsr78Ha",
+  "prompt": "[cool] ما زال ما نعرفكش. [long pause] [annoyed] يزي ملعب. [long pause] [afraid] دي كلش! خليني نروح. [long pause] [grateful] يعطيك الصحة. [long pause] [warm] بالسلامة. [long pause] [kind] هاك، كول. [long pause] [sad] ما عندي والو. [long pause] [terrified] بركا! ما تقتلنيش! [long pause] [shocked, shouting] واش راك دير؟!"
  }
 }

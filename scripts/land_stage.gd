@@ -1,0 +1,573 @@
+class_name LandStage
+extends Stage
+## The open land with its light. Only the squares round the hero stand in the world; they are put together
+## a few pieces to a picture. The hour goes round: the sun of the valley by day, the moon of the mountain by night.
+
+const NEAR := 46.0
+const FAR := 84.0
+const TILE := 32.0
+## Microseconds a picture may spend on putting the land together.
+const BUDGET := 1500
+## How high something solid stands. What is not in here is shaped like its model, or is not solid.
+const HIGH := {"tent_a": 2.0, "tent_b": 2.4, "truck": 2.5, "well": 0.85, "bags_a": 1.0, "wall_a": 1.02, "wall_b": 0.9, "mast": 3.0, "flag": 1.0, "haystack": 1.6, "woodpile": 0.8, "washing": 0.3, "cart": 0.9,
+	"grave": 0.4, "pen": 0.4, "fountain": 1.0, "stall_a": 0.95, "stall_b": 0.95, "fuel": 1.4, "lighthouse": 12.0, "street_lamp": 3.0, "bench": 0.8, "crate_wood": 0.75, "crate_ammo": 0.5, "barrel": 0.9, "cactus_a": 1.2, "cactus_b": 0.9}
+const HALF := {"tent_a": [1.9, 2.6], "tent_b": [2.4, 3.3], "truck": [1.25, 3.4], "well": [1.05, 1.05], "bags_a": [1.45, 0.40], "wall_a": [2.05, 0.35], "wall_b": [2.05, 0.35], "mast": [0.45, 0.45], "flag": [0.2, 0.2], "haystack": [1.2, 1.2], "woodpile": [0.9, 0.6],
+	"washing": [2.2, 0.1], "cart": [1.1, 1.6], "grave": [0.5, 1.1], "pen": [2.0, 0.12], "fountain": [2.0, 2.0], "stall_a": [1.3, 0.55], "stall_b": [1.3, 0.55], "fuel": [1.2, 0.4], "lighthouse": [2.1, 2.1], "street_lamp": [0.12, 0.12], "bench": [0.5, 0.2],
+	"crate_wood": [0.4, 0.4], "crate_ammo": [0.62, 0.32], "barrel": [0.3, 0.3], "cactus_a": [0.7, 0.5], "cactus_b": [0.5, 0.4]}
+const SHAPED := ["bridge", "pier", "tower", "plane", "house_ruin_a", "house_ruin_b", "house_ruin_c", "boulder_a", "boulder_c", "water_tower", "boat_a", "boat_b"]
+const NO_SHADOW := ["runway", "runway_line", "grave"]
+
+var land: LandData
+## 0 to 24.
+var hour := 8.0
+## 0 day, 1 deep night.
+var gloom := 0.0
+## Houses that stand in the world now: {rect, base, top, inside, name, id, at, deg}.
+var homes: Array[Dictionary] = []
+## The house the hero is in, or an empty one.
+var home := {}
+var _chunks := {}
+## Pieces still to be made and set down.
+var _jobs := []
+## Every model of the land, kept in memory: reading one from the disk while someone runs would be felt.
+var _kept := []
+var _tiles: Array[MeshInstance3D] = []
+var _tile_at := Vector2i(999, 999)
+var _shapes := {}
+var _part := 1.0
+var _look := 0.0
+## Which cloth hangs from the pole at a spot: Vector2i to the name of a material.
+var _cloth := {}
+
+
+static func raise() -> LandStage:
+	var s := LandStage.new()
+	s.name = "Stage"
+	s.world = "land"
+	s.land = load("res://world/land_data.res")
+	s.data = s.land
+	if s.land.grid == null:
+		s.land.prepare()
+	var v := Node3D.new()
+	v.name = "Valley"
+	s.add_child(v)
+	s._remember()
+	s._light()
+	s._ground()
+	s.set_hour(8.0)
+	return s
+
+
+func dark() -> bool:
+	return false
+
+
+func _remember() -> void:
+	var names := {}
+	for k: String in land.things:
+		for t: Array in land.things[k]:
+			names[t[0]] = true
+	for b: String in land.buildings:
+		names[b + "_top"] = true
+		for q: Array in land.buildings[b].stuff:
+			names[q[0]] = true
+	for n: String in names:
+		_kept.append(mesh_of(n))
+	names.clear()
+	for k: String in land.index:
+		for w: String in land.index[k]:
+			names[w] = true
+	for w: String in names:
+		var m: Mesh = load("res://world/mesh/%s.res" % w.replace("/", "_"))
+		_kept.append(m)
+		if w.contains("pine") or w.contains("olive"):
+			_bare(m)
+
+
+func _ground() -> void:
+	var img := Image.create_from_data(land.size.x, land.size.y, false, Image.FORMAT_RF, land.heights.to_byte_array())
+	var high := ImageTexture.create_from_image(img)
+	var mat: ShaderMaterial = load("res://world/mat/ground_land.tres")
+	mat.set_shader_parameter("high", high)
+	var sea: ShaderMaterial = load("res://world/mat/sea.tres")
+	sea.set_shader_parameter("high", high)
+	var sheet := _sheet(32, 1.0)
+	sheet.surface_set_material(0, mat)
+	for i in 49:
+		var m := MeshInstance3D.new()
+		m.mesh = sheet
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(m)
+		_tiles.append(m)
+	var water := _sheet(64, 2.0)
+	water.surface_set_material(0, sea)
+	for i in 9:
+		var m := MeshInstance3D.new()
+		m.mesh = water
+		m.position = Vector3(-576 + i * 128, 0, 392)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := HeightMapShape3D.new()
+	shape.map_width = land.size.x
+	shape.map_depth = land.size.y
+	shape.map_data = land.heights
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+
+## A flat sheet of n by n squares.
+func _sheet(n: int, step: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var up := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for z in n + 1:
+		for x in n + 1:
+			v.append(Vector3(x * step, 0, z * step))
+			up.append(Vector3.UP)
+	for z in n:
+		for x in n:
+			var a := z * (n + 1) + x
+			idx.append_array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = up
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+func _lay_tiles(p: Vector3) -> void:
+	var t := Vector2i(floori(p.x / TILE), floori(p.z / TILE))
+	if t == _tile_at:
+		return
+	_tile_at = t
+	for i in 49:
+		var c := t + Vector2i(i % 7 - 3, i / 7 - 3)
+		var m := _tiles[i]
+		var x := c.x * TILE
+		var z := c.y * TILE
+		m.visible = x >= -512 and z >= -512 and x < 512 and z < 512
+		m.position = Vector3(x, 0, z)
+		var lo := INF
+		var hi := -INF
+		for a in 5:
+			for b in 5:
+				var h := land.ground(x + a * 8.0, z + b * 8.0)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+		m.custom_aabb = AABB(Vector3(0, lo - 3.0, 0), Vector3(TILE, hi - lo + 6.0, TILE))
+
+
+# ---------------------------------------------------------------- squares that come and go
+
+## Called while playing. where: the hero.
+func follow(where: Vector3, delta: float) -> void:
+	_lay_tiles(where)
+	land.look(where)
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.18
+		_rooms(where)
+	if _jobs.size():
+		# A little at a time, so nothing jerks.
+		var t := Time.get_ticks_usec()
+		while _jobs.size() and Time.get_ticks_usec() - t < BUDGET:
+			(_jobs.pop_front() as Callable).call()
+		return
+	for k: Vector2i in _chunks.keys():
+		if _far(k, where) > FAR:
+			_lift(k)
+			return
+	var k := _wanted(where)
+	if k.x >= 0:
+		_plan(k)
+
+
+func _wanted(where: Vector3) -> Vector2i:
+	var best := NEAR
+	var out := Vector2i(-1, -1)
+	var c := land.key_at(where)
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			var k := c + Vector2i(x, z)
+			if k.x >= 0 and k.y >= 0 and k.x < 16 and k.y < 16 and not _chunks.has(k) and _far(k, where) < best:
+				best = _far(k, where)
+				out = k
+	return out
+
+
+static func _far(k: Vector2i, p: Vector3) -> float:
+	var x := -512.0 + k.x * 64.0
+	var z := -512.0 + k.y * 64.0
+	return Vector2(maxf(maxf(x - p.x, p.x - x - 64.0), 0.0), maxf(maxf(z - p.z, p.z - z - 64.0), 0.0)).length()
+
+
+func _lift(k: Vector2i) -> void:
+	var root: Node3D = _chunks[k]
+	_chunks.erase(k)
+	homes = homes.filter(func(h: Dictionary) -> bool: return not root.is_ancestor_of(h.node))
+	root.queue_free()
+
+
+## Everything round a place, before the picture opens: at the start, and when the hero comes to himself somewhere else.
+func settle(where: Vector3) -> void:
+	_finish()
+	land.look(where, true)
+	for k: Vector2i in _chunks.keys():
+		if _far(k, where) > FAR:
+			_lift(k)
+	var k := _wanted(where)
+	while k.x >= 0:
+		_plan(k)
+		_finish()
+		k = _wanted(where)
+	_lay_tiles(where)
+	_rooms(where)
+
+
+func _finish() -> void:
+	while _jobs.size():
+		(_jobs.pop_front() as Callable).call()
+
+
+static func mesh_of(what: String) -> Mesh:
+	var p := "res://world/mesh/places_%s.res" % what
+	return load(p if ResourceLoader.exists(p) else "res://world/mesh/props_%s.res" % what)
+
+
+func _spread(mesh: Mesh, buf: PackedFloat32Array) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = buf.size() / 12
+	mm.buffer = buf
+	return mm
+
+
+func _body(layer := 1) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = layer
+	b.collision_mask = 0
+	return b
+
+
+func _box(size: Vector3) -> BoxShape3D:
+	if not _shapes.has(size):
+		var b := BoxShape3D.new()
+		b.size = size
+		_shapes[size] = b
+	return _shapes[size]
+
+
+## A square is put together piece by piece. Not in a worker thread: Godot's renderer does not promise that this is safe.
+func _plan(k: Vector2i) -> void:
+	var key := "%d_%d" % [k.x, k.y]
+	var root := Node3D.new()
+	root.name = "C%d_%d" % [k.x, k.y]
+	get_node("Valley").add_child(root)
+	_chunks[k] = root
+	var put := func(make: Callable) -> void:
+		_jobs.append(func() -> void:
+			if is_instance_valid(root):
+				var n: Node3D = make.call()
+				if n:
+					root.add_child(n))
+	# What stops people and hides them comes first, the grass last.
+	if land.trunks.has(key):
+		put.call(_trunks_of.bind(land.trunks[key]))
+	var rest := []
+	for t: Array in land.things.get(key, []):
+		if land.buildings.has(t[0]):
+			put.call(_house_of.bind(t))
+		else:
+			rest.append(t)
+	if rest.size():
+		put.call(_solid_of.bind(rest))
+		put.call(_stuff_of.bind(rest))
+	if land.wire.has(key):
+		put.call(_fence_of.bind(land.wire[key]))
+	put.call(_river_of.bind(k))
+	var green: Dictionary = land.index.get(key, {})
+	for small: bool in [false, true]:
+		for what: String in green:
+			if _is_small(what) == small:
+				put.call(_plants_of.bind(what, green[what]))
+
+
+static func _is_small(what: String) -> bool:
+	return what.contains("tuft") or what.contains("rock") or what.contains("flower")
+
+
+func _plants_of(what: String, at: Array) -> Node3D:
+	var buf := land.green.slice(int(at[0]), int(at[0]) + int(at[1]))
+	var mesh: Mesh = load("res://world/mesh/%s.res" % what.replace("/", "_"))
+	var mm := _spread(mesh, buf)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	if _is_small(what):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if what.contains("tuft"):
+		var p := maxf(_part, 0.6) if what.contains("tuft_a") else _part
+		mm.visible_instance_count = -1 if p >= 1.0 else ceili(mm.instance_count * p)
+		mi.set_meta("tuft", what)
+	if what.contains("pine") or what.contains("olive"):
+		var si := MultiMeshInstance3D.new()
+		si.multimesh = _spread(_bare(mesh), buf)
+		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(si)
+	return mi
+
+
+func _trunks_of(list: Array) -> Node3D:
+	var b := _body()
+	if not _shapes.has("trunk"):
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.24
+		cyl.height = 4.0
+		_shapes["trunk"] = cyl
+	for t: Array in list:
+		var cs := CollisionShape3D.new()
+		cs.shape = _shapes["trunk"]
+		cs.position = Vector3(t[0], t[1] + 1.8, t[2])
+		b.add_child(cs)
+	return b
+
+
+static func _stand(t: Array) -> Transform3D:
+	var basis := Basis(Vector3.UP, deg_to_rad(t[4])) * Basis(Vector3.BACK, deg_to_rad(t[6]))
+	return Transform3D(basis, Vector3(t[1], t[2], t[3]))
+
+
+func _solid_of(list: Array) -> Node3D:
+	var solid := _body()
+	for t: Array in list:
+		var what: String = t[0]
+		var tr := _stand(t)
+		var cs := CollisionShape3D.new()
+		if HIGH.has(what):
+			cs.shape = _box(Vector3(HALF[what][0] * 2.0 * t[5], HIGH[what], HALF[what][1] * 2.0 * t[5]))
+			cs.transform = Transform3D(tr.basis, tr.origin + tr.basis.y * HIGH[what] * 0.5)
+		elif what in SHAPED:
+			if not _shapes.has(what):
+				_shapes[what] = mesh_of(what).create_trimesh_shape()
+			cs.shape = _shapes[what]
+			cs.transform = Transform3D(tr.basis.scaled_local(Vector3.ONE * float(t[5])), tr.origin)
+		else:
+			cs.free()
+			continue
+		solid.add_child(cs)
+	return solid
+
+
+func _stuff_of(list: Array) -> Node3D:
+	var many := {}
+	var stuff := Node3D.new()
+	for t: Array in list:
+		var what: String = t[0]
+		var tr := _stand(t)
+		tr.basis = tr.basis.scaled_local(Vector3.ONE * float(t[5]))
+		if what == "flag":
+			var k := Vector2i(roundi(t[1]), roundi(t[3]))
+			var pole := MeshInstance3D.new()
+			pole.mesh = mesh_of(what)
+			pole.transform = tr
+			_dress_pole(pole, _cloth.get(k, "flag"))
+			pole.set_meta("pole", k)
+			stuff.add_child(pole)
+			continue
+		if not many.has(what):
+			many[what] = []
+		many[what].append(tr)
+	for what: String in many:
+		var all: Array = many[what]
+		var shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if what in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if all.size() == 1:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh_of(what)
+			mi.transform = all[0]
+			mi.cast_shadow = shade
+			stuff.add_child(mi)
+		else:
+			var buf := PackedFloat32Array()
+			for tr: Transform3D in all:
+				var b := tr.basis
+				buf.append_array([b.x.x, b.y.x, b.z.x, tr.origin.x, b.x.y, b.y.y, b.z.y, tr.origin.y, b.x.z, b.y.z, b.z.z, tr.origin.z])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = _spread(mesh_of(what), buf)
+			mi.cast_shadow = shade
+			stuff.add_child(mi)
+	return stuff
+
+
+static func _dress_pole(pole: MeshInstance3D, cloth: String) -> void:
+	for i in pole.mesh.get_surface_count():
+		var m := pole.mesh.surface_get_material(i)
+		if m and m.resource_path.get_file() == "flag.tres":
+			pole.set_surface_override_material(i, null if cloth == "flag" else load("res://world/mat/%s.tres" % cloth))
+
+
+## Another flag goes up at this spot, now and whenever the hero comes back.
+func banner(at: Vector3, cloth: String) -> void:
+	var k := Vector2i(roundi(at.x), roundi(at.z))
+	_cloth[k] = cloth
+	for m: MeshInstance3D in get_node("Valley").find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("pole") and m.get_meta("pole") == k:
+			_dress_pole(m, cloth)
+
+
+func _fence_of(list: Array) -> Node3D:
+	var buf := PackedFloat32Array()
+	# Wire stops people, not bullets.
+	var body := _body(8)
+	for w: Array in list:
+		var b := Basis(Vector3.UP, deg_to_rad(w[3]))
+		buf.append_array([b.x.x, b.y.x, b.z.x, w[0], b.x.y, b.y.y, b.z.y, w[1], b.x.z, b.y.z, b.z.z, w[2]])
+		var cs := CollisionShape3D.new()
+		cs.shape = _box(Vector3(4.05, 1.2, 0.9))
+		cs.transform = Transform3D(b, Vector3(w[0], w[1] + 0.6, w[2]))
+		body.add_child(cs)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _spread(mesh_of("wire"), buf)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(mi)
+	return body
+
+
+func _house_of(t: Array) -> Node3D:
+	var info: Dictionary = land.buildings[t[0]]
+	var node := Node3D.new()
+	node.position = Vector3(t[1], t[2], t[3])
+	node.rotation.y = deg_to_rad(t[4])
+	var base := MeshInstance3D.new()
+	base.mesh = mesh_of(t[0])
+	node.add_child(base)
+	var top := MeshInstance3D.new()
+	top.mesh = mesh_of(String(t[0]) + "_top")
+	node.add_child(top)
+	var inside := Node3D.new()
+	inside.visible = false
+	node.add_child(inside)
+	var body := _body()
+	for w: Array in info.walls:
+		var cs := CollisionShape3D.new()
+		cs.shape = _box(Vector3(w[2], float(w[4]) + 0.5, w[3]))
+		cs.position = Vector3(w[0], float(w[4]) * 0.5 - 0.25, w[1])
+		body.add_child(cs)
+	# The roof stops a grenade and a bullet from above, and hides who is under it from nobody.
+	node.add_child(body)
+	for s: Array in info.stuff:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh_of(s[0])
+		mi.position = Vector3(s[1], s[4], s[2])
+		mi.rotation.y = deg_to_rad(s[3])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inside.add_child(mi)
+	var turned := absf(sin(deg_to_rad(t[4]))) > 0.5
+	var w: float = info.d if turned else info.w
+	var d: float = info.w if turned else info.d
+	homes.append({"node": node, "top": top, "inside": inside, "name": t[0], "rect": Rect2(t[1] - w * 0.5, t[3] - d * 0.5, w, d), "id": "%d_%d" % [t[1], t[3]], "at": node.position, "deg": float(t[4])})
+	return node
+
+
+func _river_of(k: Vector2i) -> MeshInstance3D:
+	var z0 := k.y * 64
+	var x0 := -512.0 + k.x * 64.0
+	var mid := land.river_x[z0 + 32]
+	if mid < x0 or mid >= x0 + 64.0 or z0 > 940:
+		return null
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var up := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in 33:
+		var z := mini(z0 + i * 2, 1024)
+		var x := land.river_x[z]
+		var a := land.river_x[maxi(z - 2, 0)]
+		var b := land.river_x[mini(z + 2, 1024)]
+		var side := Vector3(4.0, 0, -(b - a)).normalized()
+		for j in 5:
+			v.append(Vector3(x, land.river[z] - 0.02, z - 512.0) + side * (j - 2) * 2.45)
+			uv.append(Vector2(-z, j / 4.0))
+			up.append(Vector3.UP)
+		if i < 32:
+			for j in 4:
+				var q := i * 5 + j
+				idx.append_array([q, q + 1, q + 5, q + 1, q + 6, q + 5])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = up
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, load("res://world/mat/river.tres"))
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## The roof is lifted off the house he is in, and furniture is only there when he is close.
+func _rooms(where: Vector3) -> void:
+	home = {}
+	var p := Vector2(where.x, where.z)
+	for h in homes:
+		var r: Rect2 = h.rect
+		var here: bool = r.grow(-0.05).has_point(p) and where.y < h.at.y + 2.0
+		if here:
+			home = h
+		h.top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if here else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		h.inside.visible = r.grow(9.0).has_point(p)
+
+
+func thin(part: float) -> void:
+	_part = part
+	for m: MultiMeshInstance3D in get_node("Valley").find_children("*", "MultiMeshInstance3D", true, false):
+		if m.has_meta("tuft"):
+			var k := maxf(part, 0.6) if String(m.get_meta("tuft")).contains("tuft_a") else part
+			m.multimesh.visible_instance_count = -1 if k >= 1.0 else ceili(m.multimesh.instance_count * k)
+
+
+# ---------------------------------------------------------------- the hour
+
+static func gloom_at(h: float) -> float:
+	return clampf(1.0 - smoothstep(4.8, 6.6, h) + smoothstep(18.8, 20.6, h), 0.0, 1.0)
+
+
+func set_hour(h: float) -> void:
+	hour = fposmod(h, 24.0)
+	gloom = gloom_at(hour)
+	var fresh := Quality.engine_now() == "new"
+	# Low sun, warm light: at eight in the morning less than at the edge of the night.
+	var low := clampf(gloom * 2.0, 0.0, 1.0)
+	if gloom < 0.5:
+		sun.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(52.0), 0)
+		sun.light_color = Color(1.0, 0.90, 0.74).lerp(Color(1.0, 0.52, 0.30), low)
+		sun.light_energy = lerpf(2.3, 0.0, low * low)
+		sun.directional_shadow_max_distance = 40.0
+	else:
+		var m := (gloom - 0.5) * 2.0
+		sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(-38.0), 0)
+		sun.light_color = Color(0.62, 0.76, 1.0)
+		sun.light_energy = lerpf(0.0, 0.70 if fresh else 0.48, m)
+		sun.directional_shadow_max_distance = 32.0
+	env.background_color = Color(0.60, 0.60, 0.58).lerp(Color(0.030, 0.045, 0.075), gloom)
+	env.ambient_light_color = Color(0.50, 0.465, 0.42).lerp(Color(0.34, 0.44, 0.60), gloom)
+	env.ambient_light_energy = lerpf(0.70, 0.34 if fresh else 0.22, gloom)
+	env.fog_light_color = Color(0.62, 0.62, 0.60).lerp(Color(0.70, 0.48, 0.36), low * (1.0 - gloom)).lerp(Color(0.042, 0.062, 0.100), smoothstep(0.25, 1.0, gloom))
+	env.fog_depth_begin = lerpf(26.0, 20.0, gloom)
+	env.fog_depth_end = lerpf(100.0, 82.0, gloom)
+	env.glow_intensity = lerpf(0.55, 0.8, gloom)
+	env.adjustment_saturation = lerpf(1.10, 1.0, gloom)
+	env.adjustment_contrast = lerpf(1.24, 1.12, gloom) if fresh else lerpf(1.06, 1.04, gloom)
+	RenderingServer.global_shader_parameter_set("night", gloom)

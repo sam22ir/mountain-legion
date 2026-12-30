@@ -1,0 +1,75 @@
+extends Node
+## Plays the open land without a hand and takes pictures.  land_look.tscn -- out=/tmp/g at=60,336 hour=10 every=2 n=3 [do=bag|phrase|ride:jeep|house] [lang=ar]
+func _ready() -> void:
+	var o := {"out": "/tmp/g", "at": "60,340", "hour": "10", "every": "1.5", "n": "3", "do": "", "lang": "en"}
+	for a in OS.get_cmdline_user_args():
+		o[a.get_slice("=", 0)] = a.get_slice("=", 1) if a.contains("=") else "1"
+	Tr.lang = o.lang
+	seed(4)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await main.open()
+	var p: PackedStringArray = o.at.split(",")
+	DirAccess.remove_absolute("user://land.dat")
+	var saved := {"mode": "land", "at": Vector3(float(p[0]), 0, float(p[1])), "clock": float(o.hour), "pack": [12, [["bread", 2], ["flask", 1], ["rags", 3], ["rounds", 22], ["grenade", 2], ["fuel", 1], ["can", 2], ["dates", 1], ["coat", 1]]],
+		"food": 72.0, "water": 41.0, "warm": 90.0, "hp": 86.0, "guns": {"rifle": 5}, "gun": "rifle"}
+	if o.has("camp"):
+		saved["camp"] = {"at": Vector3(float(p[0]), 0, float(p[1]) - 3.0), "yaw": 0.2, "chest": [28, [["can", 3], ["rounds", 40], ["medkit", 1]]]}
+	await main.play(saved)
+	var g: Land = main.game
+	g.hud.touch = true
+	g.hud.set_meta("bot", true)
+	await get_tree().create_timer(1.2).timeout
+	var todo: String = o.do
+	if todo.begins_with("ride"):
+		var k := todo.get_slice(":", 1)
+		var at := g.hero.global_position
+		g._parked.append({"kind": k, "at": g.data.on_ground(at + Vector3(2.2, 0, 0)) + Vector3(0, 0.2, 0), "yaw": 0.6, "fuel": 9.0, "id": g._parked.size()})
+		g._wheels(true)
+		await get_tree().create_timer(0.4).timeout
+		g._get_on(g.rides[-1])
+		if o.has("near"):
+			g.riding.global_basis = Basis()
+			var c := Camera3D.new()
+			c.fov = 32.0
+			add_child(c)
+			await get_tree().create_timer(0.8).timeout
+			var a := g.riding.global_position + Vector3(0, 0.9, 0)
+			for bone: String in ["pelvis", "foot_l", "hand_l", "head"]:
+				print("LOG ", k, " ", bone, " ", (g.riding.body.global_transform.affine_inverse() * g.hero.figure.bone_position(bone)).snapped(Vector3.ONE * 0.01))
+			c.global_position = a + Basis(Vector3.UP, g.riding.yaw) * Vector3(-3.6, 2.2, -3.2) * (1.5 if k == "truck" else 1.0)
+			c.look_at(a)
+			g.hud.visible = false
+			c.make_current()
+		else:
+			g.hero.stick = Vector2(0.75, -0.6)
+	elif todo.begins_with("meet"):
+		var q := g._newcomer(3, Vector3.ZERO)
+		q.at = g.hero.global_position + Vector3(3.5, 0, -4.0)
+		q.temper = int(todo.get_slice(":", 1))
+		g.crowd[3] = q
+		q["man"] = g._stranger(q)
+	elif todo == "bag":
+		g.leave_pile(g.hero.global_position + Vector3(0.6, 0, 0.6), Bag.make(8, [["rifle", 1], ["rounds", 9], ["bread", 1], ["rags", 2]]))
+		(g.hud as LandHud).open_bag()
+		await get_tree().create_timer(0.4).timeout
+		(g.hud as LandHud).view._chosen = ["pack", 0]
+	elif todo == "map":
+		g.states.harbour.own = "free"
+		g.states.east.own = "other"
+		g.camp = {"at": Vector3(-396, 4, 296), "yaw": 0.0, "chest": Bag.make(28)}
+		main._map()
+	elif todo == "title":
+		main._title()
+	elif todo == "fell":
+		g.hero.take_hit(999.0, g.hero.global_position + Vector3.FORWARD, null)
+	elif todo == "walk":
+		g.hero.stick = Vector2(float(o.get("sx", "0")), float(o.get("sy", "-1")))
+	elif todo == "phrase":
+		(g.hud as LandHud)._do("phrase")
+	for i in int(o.n):
+		await get_tree().create_timer(float(o.every)).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s_%d.jpg" % [o.out, i], 0.92)
+	print("LOG at ", g.hero.global_position.round(), " people ", g.people.size(), " drops ", g.drops.size(), " homes ", g.land.homes.size(), " rides ", g.rides.size(), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, "k")
+	get_tree().quit()

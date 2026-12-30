@@ -43,6 +43,8 @@ var _rise := 0.0
 var _risen := 0.0
 var _roll_wait := 0.0
 var _stone := 0.0
+## Too hungry, thirsty or cold to sprint.
+var tired := false
 
 
 func _ready() -> void:
@@ -107,9 +109,10 @@ func roll() -> void:
 
 
 func bandage() -> void:
-	if bandages <= 0 or busy > 0.0 or hp > max_hp - 5.0:
+	if bandages <= 0 or busy > 0.0 or (hp > max_hp - 5.0 and not game.bleeding):
 		return
 	bandages -= 1
+	game.bleeding = false
 	busy = 2.4
 	figure.play_upper("bandage", 0.667 / 2.4 * 2.0)
 	Sfx.at("bandage", global_position, -3.0)
@@ -219,7 +222,7 @@ func think(delta: float) -> void:
 			if gun == "smg":
 				# Light enough to run and shoot with.
 				speed = 2.6 if push < 0.8 else 3.9
-		elif sprint and reloading <= 0.0 and push > 0.6:
+		elif sprint and not tired and reloading <= 0.0 and push > 0.6:
 			speed = SPRINT
 		elif push < 0.62:
 			speed = WALK
@@ -418,6 +421,8 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	if game.filming:
 		return
 	_calm = 0.0
+	game.struck(by)
 	super(damage * game.level("hurt"), from, by)
+	game.on_hurt(damage, by)
 	game.shake(0.35)
 	game.hud.hurt(from)

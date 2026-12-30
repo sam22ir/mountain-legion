@@ -2,7 +2,7 @@ extends Node
 ## Sounds in the world and on the screen. Sfx.at("rifle", where, louder_by)
 
 const SETS := {"rifle": 3, "smg": 3, "far": 2, "bolt": 2, "step": 6, "step_wood": 5, "bush": 4, "dirt": 3, "stone": 3, "whiz": 3, "flesh": 2, "cloth": 2, "fall": 2, "blast": 2,
-	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3, "bark": 3, "mg": 2, "splash": 4}
+	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3, "bark": 3, "mg": 2, "splash": 4, "hoof": 3}
 const VOICES := 24
 
 var on := true
@@ -93,7 +93,7 @@ func _stream(n: String) -> AudioStream:
 	if SETS.has(n):
 		f = "%s_%d" % [n, randi() % int(SETS[n])]
 	if not _streams.has(f):
-		_streams[f] = load("res://audio/%s.wav" % f)
+		_streams[f] = load("res://audio/%s.%s" % [f, "ogg" if f.begins_with("voice/") else "wav"])
 	return _streams[f]
 
 
@@ -109,7 +109,7 @@ func at(n: String, where: Vector3, db := 0.0) -> void:
 	p.stream = _stream(n)
 	p.global_position = where
 	p.volume_db = db
-	p.pitch_scale = randf_range(0.94, 1.06)
+	p.pitch_scale = randf_range(0.94, 1.06) if not n.begins_with("voice/") else 1.0
 	p.play()
 
 
@@ -144,6 +144,14 @@ func say(key: String) -> float:
 	return _voice.stream.get_length()
 
 
+## Somebody says one of the ready phrases, where he stands.
+func voice_at(key: String, where: Vector3, db := 0.0) -> void:
+	var f := "res://audio/voice/%s.ogg" % key
+	if not ResourceLoader.exists(f):
+		return
+	at("voice/" + key, where, db)
+
+
 func hush() -> void:
 	_voice.stop()
 
@@ -171,6 +179,16 @@ func tension(k: float) -> void:
 	_tension = k
 
 
+## How loud each endless sound should be now. The player itself is only told when the ear would notice: Godot 4.7 has a rare
+## race between its two threads there (seen once in a million changes), and eight players were told sixty times a second.
+var _level := {}
+func _turn(p: AudioStreamPlayer, to: float, k: float) -> void:
+	var v := lerpf(_level.get(p, p.volume_db), to, k)
+	_level[p] = v
+	if absf(v - p.volume_db) > 0.3:
+		p.volume_db = v
+
+
 func _process(delta: float) -> void:
 	var s := 1.0 - exp(-1.6 * delta)
 	var under := -9.0 if _voice.playing else 0.0
@@ -181,9 +199,9 @@ func _process(delta: float) -> void:
 	if _filming:
 		under = -40.0
 	# Birds fall silent when shooting starts and are slow to sing again.
-	_songbirds.volume_db = lerpf(_songbirds.volume_db, lerpf(-15.0, -60.0, clampf(_tension * 2.0 + float(_dark), 0.0, 1.0)), s * (1.0 if _tension > 0.2 or _dark else 0.12))
-	_crickets.volume_db = lerpf(_crickets.volume_db, lerpf(-14.0, -30.0, clampf(_tension * 2.0, 0.0, 1.0)) if _dark else -70.0, s * (1.0 if _tension > 0.2 or not _dark else 0.3))
-	_night_calm.volume_db = lerpf(_night_calm.volume_db, lerpf(-16.0, -28.0, _tension) + under if _dark else -70.0, s * 0.6)
-	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension) + under if not _dark else -70.0, s * 0.6)
-	_heart.volume_db = lerpf(_heart.volume_db, linear_to_db(maxf(_fear * 0.7, 0.0001)), s)
-	_hot.volume_db = lerpf(_hot.volume_db, linear_to_db(maxf(_tension * 0.36, 0.0001)), s)
+	_turn(_songbirds, lerpf(-15.0, -60.0, clampf(_tension * 2.0 + float(_dark), 0.0, 1.0)), s * (1.0 if _tension > 0.2 or _dark else 0.12))
+	_turn(_crickets, lerpf(-14.0, -30.0, clampf(_tension * 2.0, 0.0, 1.0)) if _dark else -70.0, s * (1.0 if _tension > 0.2 or not _dark else 0.3))
+	_turn(_night_calm, lerpf(-16.0, -28.0, _tension) + under if _dark else -70.0, s * 0.6)
+	_turn(_calm, lerpf(-17.0, -26.0, _tension) + under if not _dark else -70.0, s * 0.6)
+	_turn(_heart, linear_to_db(maxf(_fear * 0.7, 0.0001)), s)
+	_turn(_hot, linear_to_db(maxf(_tension * 0.36, 0.0001)), s)

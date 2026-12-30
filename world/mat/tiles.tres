@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_hnnjl"]
+[ext_resource type="Texture2D" path="res://art/surfaces/tiles.jpg" id="2_ngadb"]
+[ext_resource type="Texture2D" path="res://art/surfaces/tiles_n.jpg" id="3_6ceos"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_hnnjl")
+shader_parameter/albedo_tex = ExtResource("2_ngadb")
+shader_parameter/normal_tex = ExtResource("3_6ceos")
+shader_parameter/tint = Color(1.02, 0.98, 0.94, 1)
+shader_parameter/tile = 0.36
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.5
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.42

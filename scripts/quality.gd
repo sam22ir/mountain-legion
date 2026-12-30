@@ -19,6 +19,8 @@ const AIMS := ["lock", "free"]
 
 var mode := "auto"
 var show_fps := false
+## The small round map in the corner.
+var mini := true
 var aim := "lock"
 ## 0 for the story, 1 for a fighter, 2 for a legend.
 var hard := 1
@@ -52,6 +54,7 @@ func _ready() -> void:
 	if c.load("user://settings.cfg") == OK:
 		mode = c.get_value("game", "picture", "auto")
 		show_fps = c.get_value("game", "fps", false)
+		mini = c.get_value("game", "mini", true)
 		aim = c.get_value("game", "aim", "lock")
 		hard = clampi(c.get_value("game", "hard", 1), 0, 2)
 		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
@@ -118,6 +121,11 @@ func set_fps(on: bool) -> void:
 	_save()
 
 
+func set_mini(on: bool) -> void:
+	mini = on
+	_save()
+
+
 func set_aim(a: String) -> void:
 	aim = a
 	_save()
@@ -150,6 +158,7 @@ func _save() -> void:
 	c.set_value("game", "aim", aim)
 	c.set_value("game", "hard", hard)
 	c.set_value("game", "fps", show_fps)
+	c.set_value("game", "mini", mini)
 	c.save("user://settings.cfg")
 
 

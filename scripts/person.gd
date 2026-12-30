@@ -5,7 +5,7 @@ extends CharacterBody3D
 signal died(who: Person)
 signal hurt(who: Person, from: Vector3)
 
-enum Side { REBEL, ARMY }
+enum Side { REBEL, ARMY, OTHER }
 
 const GUNS := {
 	"rifle": {"mag": 5, "cycle": 1.1, "bolt": true, "reload": 2.7, "damage": 100.0, "spread": 0.35, "loose": 6.0, "focus": 0.75, "noise": 36.0, "kick": 1.0,
@@ -44,6 +44,10 @@ var busy := 0.0
 var focus := 0.0
 ## Damage taken is multiplied by this.
 var armour := 1.0
+## Sits in or on something that moves: somebody else decides where he is.
+var seated := false
+## The gun that slid out of his hands.
+var fallen_gun: Node3D = null
 var step_len := 0.0
 var _yaw := 0.0
 var _shape: CollisionShape3D
@@ -332,6 +336,7 @@ func _drop_gun() -> void:
 		ground.y = global_position.y
 	var end := Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.BACK, PI * 0.5), ground + Vector3(0, 0.05, 0))
 	var node := gun_node
+	fallen_gun = node
 	var tw := create_tween()
 	tw.tween_method(func(k: float) -> void:
 		if is_instance_valid(node):

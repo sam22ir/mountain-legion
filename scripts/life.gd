@@ -74,9 +74,9 @@ func _ready() -> void:
 		m.shader = load("res://shaders/bird.gdshader")
 		m.set_shader_parameter("phase", i * 2.1)
 		_wings.append(m)
-	for c: Vector2 in ([] if dark else CROWS):
+	for c: Vector2 in ([] if dark else (stage.data.marks.crows if stage is LandStage else CROWS)):
 		_make_crows(c)
-	for g: Array in ([[Vector2(34, -25.2), 5]] if dark else GOATS):
+	for g: Array in ([[Vector2(34, -25.2), 5]] if dark else (stage.data.marks.goats if stage is LandStage else GOATS)):
 		for i in int(g[1]):
 			_make_goat(g[0], i)
 	for i in 7:
@@ -359,8 +359,9 @@ func _air_moves(delta: float) -> void:
 			_wisps[i].visible = i < [6, 5, 3, 0][_level]
 		# From the low camera of the title they would only be scratches in the sky.
 		_shafts.visible = _level < 3 and game != null and not _film
-		var mist := stage.get_node("Valley/Mist") as Node3D
-		mist.visible = _level < 3 and not _film
+		var mist := stage.get_node_or_null("Valley/Mist") as Node3D
+		if mist:
+			mist.visible = _level < 3 and not _film
 	_wisp_mat.set_shader_parameter("middle", centre)
 	for w in _wisps:
 		w.position += Vector3(1.0, 0, 0.35) * float(w.get_meta("pace")) * delta
@@ -372,7 +373,7 @@ func _air_moves(delta: float) -> void:
 		if absf(off.z) > 26.0:
 			w.position.z -= signf(off.z) * 52.0
 		w.position.y = centre.y + float(w.get_meta("up"))
-	var burnt := not stage.dark() and Vector2(centre.x, centre.z).distance_to(VILLAGE) < 34.0
+	var burnt := stage.world == "valley" and Vector2(centre.x, centre.z).distance_to(VILLAGE) < 34.0
 	for p: CPUParticles3D in [_air, _ash, _leaves]:
 		p.position = centre + Vector3(0, 2.6, 0)
 	_ash.emitting = burnt
@@ -464,7 +465,7 @@ func _sky_birds(delta: float) -> void:
 		elif _eagle_on < 5.0:
 			to += Vector3(-36, 0, -8) * (5.0 - _eagle_on) / 5.0
 		var move := to - _eagle.position
-		if move.length() > 0.001:
+		if move.length() > 0.01:
 			_eagle.look_at(_eagle.position + move, Vector3.UP)
 			_eagle.rotate_object_local(Vector3.BACK, 0.28)
 		_eagle.position = to

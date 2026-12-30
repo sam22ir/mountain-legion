@@ -1,0 +1,74 @@
+class_name Items
+extends Object
+## Everything that can be carried in the open land: what it is, how many fit in one place of the pack, and where it is found.
+
+## model, how big it lies there, how many to a place, and what it does.
+const LIST := {
+	"bread": {"model": "bread", "size": 1.3, "stack": 3, "food": 34, "water": -2},
+	"can": {"model": "tins", "size": 1.8, "stack": 3, "food": 48, "water": 4},
+	"dates": {"model": "dates", "size": 1.0, "stack": 3, "food": 24, "water": 3},
+	"flask": {"model": "flask", "size": 1.25, "stack": 1, "water": 65},
+	"flask_empty": {"model": "flask", "size": 1.25, "stack": 1},
+	"rags": {"model": "rags", "size": 1.8, "stack": 6},
+	"medkit": {"model": "medical_box", "size": 0.75, "stack": 1, "heal": 70},
+	"rounds": {"model": "rounds", "size": 1.7, "stack": 40},
+	"rounds_smg": {"model": "ammo_box", "size": 0.8, "stack": 96},
+	"grenade": {"model": "grenade", "size": 1.0, "stack": 4},
+	"fuel": {"model": "jerrycan", "size": 0.9, "stack": 1, "litres": 12},
+	"tent": {"model": "sack_bag", "size": 0.9, "stack": 1},
+	"coat": {"model": "coat", "size": 1.0, "stack": 1},
+	"big_bag": {"model": "bag", "size": 1.0, "stack": 1},
+	"rifle": {"model": "rifle", "size": 1.0, "stack": 1},
+	"smg": {"model": "smg", "size": 1.0, "stack": 1},
+}
+const GUNS := ["rifle", "smg"]
+## Which rounds go in which gun.
+const FEEDS := {"rifle": "rounds", "smg": "rounds_smg", "lmg": "rounds"}
+
+## what a kind of room holds: [thing, how likely, fewest, most]; "" is an empty table.
+const ROOMS := {
+	"home": [["", 4.0, 0, 0], ["rifle", 0.3, 1, 1], ["bread", 4.0, 1, 2], ["dates", 3.0, 1, 1], ["flask_empty", 1.6, 1, 1], ["flask", 1.8, 1, 1], ["rags", 4.0, 1, 2], ["coat", 0.9, 1, 1], ["can", 2.0, 1, 1], ["rounds", 1.2, 3, 7], ["big_bag", 0.5, 1, 1]],
+	"food": [["", 2.0, 0, 0], ["bread", 5.0, 1, 3], ["can", 5.0, 1, 2], ["dates", 4.0, 1, 2], ["flask", 3.0, 1, 1]],
+	"town": [["", 3.0, 0, 0], ["can", 3.0, 1, 2], ["rags", 3.0, 1, 3], ["rounds", 2.2, 5, 10], ["coat", 1.6, 1, 1], ["big_bag", 1.0, 1, 1], ["flask", 2.0, 1, 1], ["medkit", 1.0, 1, 1], ["rounds_smg", 0.8, 16, 32], ["smg", 0.15, 1, 1], ["rifle", 0.35, 1, 1]],
+	"medical": [["", 1.5, 0, 0], ["rags", 5.0, 2, 4], ["medkit", 5.0, 1, 1], ["flask", 1.0, 1, 1]],
+	"army": [["", 2.0, 0, 0], ["rounds", 6.0, 10, 20], ["rounds_smg", 4.0, 24, 48], ["grenade", 2.6, 1, 2], ["rifle", 1.5, 1, 1], ["smg", 1.0, 1, 1], ["medkit", 1.4, 1, 1], ["can", 2.0, 1, 2], ["fuel", 1.0, 1, 1]],
+	"garage": [["", 2.0, 0, 0], ["fuel", 6.0, 1, 1], ["rags", 1.5, 1, 2], ["can", 1.0, 1, 1], ["rounds", 1.0, 5, 10], ["big_bag", 0.4, 1, 1]],
+}
+
+
+## [what, how many], or an empty place.
+static func roll(room: String, r: RandomNumberGenerator) -> Array:
+	var all := 0.0
+	for q: Array in ROOMS[room]:
+		all += q[1]
+	var at := r.randf() * all
+	for q: Array in ROOMS[room]:
+		at -= q[1]
+		if at <= 0.0:
+			return [] if q[0] == "" else [q[0], r.randi_range(q[2], q[3])]
+	return []
+
+
+static func of(what: String, key: String, other: Variant = 0) -> Variant:
+	return LIST[what].get(key, other)
+
+
+## "Bread", or "Rifle rounds ×12".
+static func label(what: String, n := 1) -> String:
+	return Tr.t("i_" + what) + (" ×%d" % n if n > 1 else "")
+
+
+static func model(what: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	if GUNS.has(what):
+		var s: Node = (load("res://art/props/%s.glb" % what) as PackedScene).instantiate()
+		mi.mesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		s.free()
+	elif what == "grenade":
+		var s: Node = (load("res://art/props/grenade.glb") as PackedScene).instantiate()
+		mi.mesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		s.free()
+	else:
+		mi.mesh = LandStage.mesh_of(LIST[what].model)
+	mi.scale = Vector3.ONE * float(LIST[what].size)
+	return mi

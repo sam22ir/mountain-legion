@@ -9,7 +9,9 @@ os.makedirs(OUT, exist_ok=True)
 PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "first-aid-fill", "stay": "hand-palm-fill", "go": "person-simple-walk-bold", "knife": "knife-fill",
       "talk": "chat-circle-text-fill", "read": "envelope-open-fill", "free": "lock-key-open-fill", "hit": "crosshair-bold", "swap": "arrows-left-right-bold", "take": "hand-grabbing-fill",
       "sound_on": "speaker-high-fill", "sound_off": "speaker-slash-fill", "words": "translate-bold", "aim": "crosshair-simple-bold", "picture": "sun-horizon-fill", "speed": "gauge-fill",
-      "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill", "tap": "hand-tap-fill"}
+      "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill", "tap": "hand-tap-fill",
+      "bag": "backpack-fill", "phrase": "megaphone-simple-fill", "food": "fork-knife-fill", "drink": "drop-fill", "cold": "thermometer-cold-fill", "bleed": "drop-half-bottom-fill", "jeep": "jeep-fill", "motorbike": "motorcycle-fill",
+      "truck": "truck-fill", "mule": "horse-fill", "fuel": "gas-pump-fill", "tent": "tent-fill", "flag": "flag-fill", "chest": "treasure-chest-fill", "sleep": "moon-stars-fill", "house": "house-line-fill", "out": "sign-out-bold", "eat": "bread-fill", "close": "x-bold", "wear": "coat-hanger-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
     # A round, leaning forward.

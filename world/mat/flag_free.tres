@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_n0bhc"]
+[ext_resource type="Texture2D" path="res://art/surfaces/flag_free.jpg" id="2_4f13c"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_n0bhc")
+shader_parameter/albedo_tex = ExtResource("2_4f13c")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.95
+shader_parameter/metallic = null
+shader_parameter/bump = null
+shader_parameter/dust = 0.0
+shader_parameter/fades = null
+shader_parameter/grey = null

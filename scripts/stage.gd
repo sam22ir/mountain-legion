@@ -12,6 +12,8 @@ var _grass: Array[MultiMesh] = []
 
 
 static func make(world_ := "valley") -> Stage:
+	if world_ == "land":
+		return LandStage.raise()
 	var s := Stage.new()
 	s.name = "Stage"
 	s.world = world_

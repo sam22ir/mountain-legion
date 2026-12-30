@@ -45,6 +45,20 @@ PROPS = {
     "shrub_sorrel_01": ("shrub_b", 1700, 512, False),
     "rusted_spade_01": ("spade", 700, 256, True),
     "old_military_compressor": ("compressor", 3000, 512, True),
+    # What stands in the houses and streets of the open world.
+    "old_bed_frame": ("bed", 900, 256, True),
+    "wooden_bookshelf_worn": ("shelf", 500, 256, True),
+    "painted_wooden_cabinet": ("cabinet", 700, 256, True),
+    "drawer_cabinet": ("drawers", 600, 256, True),
+    "painted_wooden_chair_01": ("chair", 600, 256, True),
+    "metal_office_desk": ("desk", 700, 256, True),
+    "barrel_stove": ("stove", 900, 256, True),
+    "street_lamp_01": ("street_lamp", 1000, 256, True),
+    "painted_wooden_bench": ("bench", 600, 256, True),
+    "russian_food_cans_01": ("cans", 700, 256, True),
+    "vintage_suitcase": ("suitcase", 700, 256, True),
+    "cement_bag": ("sack_bag", 500, 256, True),
+    "wooden_ladder": ("ladder", 400, 256, True),
 }
 
 

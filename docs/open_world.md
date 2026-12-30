@@ -1,0 +1,26 @@
+# The open world (working name "Free Land")
+
+Decided with Samir on 30 Dec 2026. A second mode beside the campaign.
+
+- Goal: start with nothing, find gear, build a hidden camp, free the land from the army village by village.
+- Enemies: the army (it takes the place of zombies) **and** other players. Players can team up, **4 at most**.
+- A team that frees a village hangs its flag there. The village then gives food and medicine, a place to come back to, and warnings.
+- Villages can be taken **at any hour**, also while their owners are offline.
+- Whoever kills a player takes **everything he carried**.
+- Survival is **medium**: hunger, thirst, bleeding, cold nights. No sickness, no broken bones.
+- Travel: on foot, mules and horses (quiet, carry loot), cars and army trucks (loud, need fuel), motorbikes.
+- A hidden camp can be found and **robbed**.
+- Ready phrases ("don't shoot", "ally"...) and a microphone.
+
+Suggested by Claude, not decided by him: seasons that end when the airbase falls; 20 to 30 players a server; friendly fire on;
+a poor and quiet corner for new players; loners live from smuggling.
+
+## Order of work
+
+1. DONE in 0.13. Open world offline, 1 x 1 km: loot, backpack, survival, camp, one town, villages, the airbase, strangers played by the computer who understand the phrases.
+2. Two to four phones together, with the microphone.
+3. A server for 20 players, saved characters.
+4. The map grows to 2 x 2 km with the city.
+
+Written with step 2 in mind: everything a stranger does goes through the same doors a second player will use
+(`Stranger` is a `Person`; phrases go through `Land.say_phrase(who, key)`; loot through `Bag`).

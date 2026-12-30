@@ -3,6 +3,7 @@
     python3 tools/audio/prepare_elevenlabs.py <folder with the downloads>
 The prompts and generation ids are in docs/sounds.json.
 """
+import json
 import os
 import subprocess
 import sys
@@ -126,6 +127,25 @@ def voices():
             os.remove(f"{OUT}/voice_tmp.wav")
 
 
+def land():
+    """The open land: python3 prepare_elevenlabs.py <folder> land. Ready phrases come several to a recording; cuts.json has their seconds."""
+    loop("motor", load("motor_0"), 0.6, 0.6)
+    for n, peak in (("motor_start", 0.8), ("crash", 0.9), ("mule", 0.7), ("eat", 0.6), ("drink", 0.6), ("pour", 0.7), ("flag", 0.8), ("zip", 0.6), ("freed", 0.85)):
+        write(n, trim(load(n + "_0")), peak, 0.08)
+    for i, c in enumerate(slices(load("hoof_all_0"), 3, 0.14, 0.35)):
+        write(f"hoof_{i}", c, 0.7)
+    for f, list_ in json.load(open(f"{SRC}/cuts.json")).items():
+        x = load(f)
+        for key, (a, b) in list_.items():
+            y = trim(x[max(int((a - 0.05) * SR), 0):int((b + 0.22) * SR)], 0.04, 0.02, 0.03)
+            write("voice_tmp", y, 0.9, 0.06)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/voice_tmp.wav", "-c:a", "libvorbis", "-q:a", "4", f"{OUT}/voice/{key}.ogg"])
+            os.remove(f"{OUT}/voice_tmp.wav")
+
+
+if len(sys.argv) > 2 and sys.argv[2] == "land":
+    land()
+    sys.exit()
 if len(sys.argv) > 2 and sys.argv[2] == "voices":
     voices()
     sys.exit()

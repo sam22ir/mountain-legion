@@ -41,6 +41,8 @@ func _ready() -> void:
 
 ## Which land a saved game is in.
 func _land(saved: Dictionary) -> String:
+	if saved.get("mode", "") == "land":
+		return "land"
 	return "mountain" if int(saved.get("chapter", 1)) == 2 else "valley"
 
 
@@ -222,6 +224,9 @@ func _settings(box: Control, again: Callable) -> void:
 	_choice(rows, "speed", "FPS", Tr.t("on" if Quality.show_fps else "off"), func() -> void:
 		Quality.set_fps(not Quality.show_fps)
 		again.call())
+	_choice(rows, "map", Tr.t("b_mini"), Tr.t("on" if Quality.mini else "off"), func() -> void:
+		Quality.set_mini(not Quality.mini)
+		again.call())
 	_choice(rows, "tap", Tr.t("b_title"), Tr.t("b_change"), func() -> void: _arrange(again))
 	if Quality.asked and Quality.engine != Quality.engine_now():
 		box.add_child(_label(Tr.t("engine_note"), 17, SAND))
@@ -257,28 +262,96 @@ func _saved() -> Dictionary:
 
 func _title() -> void:
 	_clear()
+	if stage.world == "land":
+		# Only the squares round a hero are there: the title looks at the valley or the mountain.
+		_set_stage(_land(_saved()))
 	title_cam.current = true
 	RenderingServer.global_shader_parameter_set("hero_at", Vector3(0, -1000, 0))
 	var box := _open("title")
 	var name_l := _label(Tr.t("title"), 62, PAPER, true)
 	box.add_child(name_l)
-	var sub := _label(Tr.t("title_sub" if stage.world == "valley" else "title_sub2"), 25, SAND)
-	box.add_child(sub)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 26
+	gap.custom_minimum_size.y = 14
 	box.add_child(gap)
+	# Two games side by side: the story, and the open land.
+	var two := HBoxContainer.new()
+	two.add_theme_constant_override("separation", 36)
+	box.add_child(two)
+	var story := VBoxContainer.new()
+	var open_ := VBoxContainer.new()
+	for c: VBoxContainer in [story, open_]:
+		c.add_theme_constant_override("separation", 9)
+		two.add_child(c)
+	var chapter := int(_saved().get("chapter", 1))
+	story.add_child(_label(Tr.t("story_mode") + ":  " + Tr.t("title_sub" if chapter == 1 else "title_sub2"), 19, SAND))
 	if not _saved().is_empty():
-		_button(box, Tr.t("continue"), func() -> void: play(_saved()), true)
+		_button(story, Tr.t("continue"), func() -> void: play(_saved()), true)
 	else:
-		_button(box, Tr.t("play"), func() -> void: play({"chapter": 1 if stage.world == "valley" else 2}), true)
+		_button(story, Tr.t("play"), func() -> void: play({"chapter": 1}), true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
+	story.add_child(row)
 	for n in 2:
 		var b := _button(row, Tr.t("chapter_%d" % (n + 1)), func() -> void: play({"chapter": n + 1}))
 		b.custom_minimum_size.x = 144
+	open_.add_child(_label(Tr.t("land_mode") + ":  " + Tr.t("land_sub"), 19, SAND))
+	for l: Label in [story.get_child(0), open_.get_child(0)]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var kept := Land.read()
+	_button(open_, Tr.t("play" if kept.is_empty() else "continue"), func() -> void: _to_land(kept), true)
+	if not kept.is_empty():
+		_button(open_, Tr.t("restart"), func() -> void: _sure(_title))
 	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_title))
 	_settings(box, _title)
+
+
+## Into the open land: where he left it, or, if he fell, to the choice of where to wake.
+func _to_land(kept: Dictionary) -> void:
+	if kept.is_empty():
+		play({"mode": "land"})
+	elif kept.get("dead", false):
+		_beds(kept)
+	else:
+		play(kept)
+
+
+func _beds(kept: Dictionary) -> void:
+	var box := _open("end")
+	_fallen(box, kept)
+
+
+func _fallen(box: Control, kept: Dictionary) -> void:
+	var st: Dictionary = kept.get("stats", {})
+	box.add_child(_label(Tr.t("fell"), 50, PAPER, true))
+	if st.get("killer", "") != "":
+		box.add_child(_label(Tr.t("fell_by") % st.killer, 22, Color(PAPER, 0.75)))
+	box.add_child(_label(Tr.t("fell_thief") % st.thief if st.get("thief", "") != "" else Tr.t("fell_army"), 24, SAND))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 12
+	box.add_child(gap)
+	var first := true
+	var n := 0
+	for b: String in Land.beds(kept):
+		n += 1
+		if n > 4 and b != "shore":
+			continue
+		var text := Tr.t("bed_" + b) if b in ["camp", "shore"] else Tr.t("bed_place") % Tr.t("z_" + b)
+		_button(box, text, func() -> void:
+			var k := kept.duplicate(true)
+			k["wake"] = b
+			play(k), first)
+		first = false
+
+
+## Asks once before a whole land is thrown away.
+func _sure(back: Callable) -> void:
+	var box := _open("pause" if game else "gear")
+	box.add_child(_label(Tr.t("land_new"), 42, PAPER, true))
+	box.add_child(_label(Tr.t("land_sure"), 24, SAND))
+	_button(box, Tr.t("back"), back, true)
+	_button(box, Tr.t("yes"), func() -> void:
+		DirAccess.remove_absolute(Land.FILE)
+		play({"mode": "land"}))
 
 
 func _clear() -> void:
@@ -308,15 +381,15 @@ func play(saved: Dictionary) -> void:
 		menu = null
 	_set_stage(_land(saved))
 	# Put the radio mast back if an earlier try felled it.
-	var mast: Node3D = stage.get_node_or_null("Valley/mast")
+	var mast: Node3D = stage.get_node_or_null("Valley/mast") if stage.world != "land" else null
 	if mast and mast.has_meta("up"):
 		mast.transform = mast.get_meta("up")
-	hud = Hud.new()
+	hud = LandHud.new() if stage.world == "land" else Hud.new()
 	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	layer.add_child(hud)
 	hud.pause_pressed.connect(_pause)
 	hud.map_pressed.connect(_map)
-	game = Mountain.new() if stage.world == "mountain" else Game.new()
+	game = Land.new() if stage.world == "land" else (Mountain.new() if stage.world == "mountain" else Game.new())
 	game.name = "Game"
 	game.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(game)
@@ -335,7 +408,13 @@ func _pause() -> void:
 	box.add_child(_label(Tr.t("pause"), 48, PAPER, true))
 	_button(box, Tr.t("resume"), _resume, true)
 	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_pause))
-	_button(box, Tr.t("restart"), func() -> void: play({"chapter": game.chapter}))
+	if game is Land:
+		(game as Land)._save()
+		_button(box, Tr.t("leave"), _title)
+		_button(box, Tr.t("restart"), func() -> void: _sure(_pause))
+	else:
+		_button(box, Tr.t("restart"), func() -> void: play({"chapter": game.chapter}))
+		_button(box, Tr.t("to_title"), _title)
 	_settings(box, _pause)
 
 
@@ -352,7 +431,7 @@ func _map() -> void:
 	var high := s.y - 36.0
 	view.size = Vector2(high * game.data.size.x / game.data.size.y, high)
 	view.position = Vector2(60.0 if Tr.rtl() else s.x - view.size.x - 60.0, 18.0)
-	box.add_child(_label(Tr.t("map" if game.chapter == 1 else "map_2"), 44, PAPER, true))
+	box.add_child(_label(Tr.t("map" if game.chapter == 1 else "map_%d" % game.chapter), 44, PAPER, true))
 	var goal := _label(Tr.t(hud._goal) if hud._goal != "" else "", 23, SAND)
 	goal.custom_minimum_size.x = 430
 	goal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -411,6 +490,9 @@ func _resume() -> void:
 func _end(won: bool, stats: Dictionary) -> void:
 	hud.visible = false
 	var box := _open("end")
+	if game is Land:
+		_fallen(box, Land.read())
+		return
 	box.add_child(_label(Tr.t(("won" if game.chapter == 1 else "won2") if won else game.why), 50, PAPER, true))
 	box.add_child(_label(Tr.t(("won_sub" if game.chapter == 1 else "won2_sub") if won else game.why + "_sub"), 24, SAND))
 	if won:
@@ -446,7 +528,7 @@ func _process(delta: float) -> void:
 	if _screen == "title":
 		# A slow look over the burnt village.
 		var a := sin(_t * 0.06) * 0.35 + 0.35
-		var c := stage.data.on_ground(Vector3(-17, 0, 88) if stage.world == "valley" else Vector3(18, 0, -15)) + Vector3(0, 1.0, 0)
+		var c := stage.data.on_ground(Vector3(-17, 0, 88) if stage.world == "valley" else (Vector3(60, 0, 340) if stage.world == "land" else Vector3(18, 0, -15))) + Vector3(0, 1.0, 0)
 		title_cam.position = c + Vector3(sin(a) * 25.0, 12.0, cos(a) * 25.0)
 		title_cam.look_at(c + Vector3(-5.5, 0, 0).rotated(Vector3.UP, a))
 

@@ -159,6 +159,8 @@ static func safe_glass(c: Control) -> Rect2:
 func _buttons() -> Dictionary:
 	var own := Layout.all(_safe)
 	var b := {"pause": own.pause, "map": own.map}
+	if Quality.mini:
+		b["mini"] = own.mini
 	if touch:
 		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "stone", "bandage"]:
 			b[n] = own[n]
@@ -183,7 +185,7 @@ func _shown_button(n: String) -> bool:
 		"grenade":
 			return h.grenades > 0
 		"bandage":
-			return h.bandages > 0 and h.hp < h.max_hp - 5.0
+			return h.bandages > 0 and (h.hp < h.max_hp - 5.0 or game.bleeding)
 	return true
 
 
@@ -213,7 +215,7 @@ func _do(n: String) -> void:
 	if n == "pause":
 		pause_pressed.emit()
 		return
-	if n == "map":
+	if n == "map" or n == "mini":
 		map_pressed.emit()
 		return
 	if not h.alive or game.talking:
@@ -314,7 +316,7 @@ func _input(event: InputEvent) -> void:
 				game.skip_line()
 			else:
 				var b := _hit(event.position)
-				if b == "pause" or b == "swap" or b == "map":
+				if b in ["pause", "swap", "map", "mini"]:
 					_do(b)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		touch = false
@@ -529,8 +531,8 @@ func _refresh() -> void:
 		rr = _right_now - _right_at if _right >= 0 else Vector2.ZERO
 	var keys := {
 		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
-		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, h._stone > 0.0, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
-		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, game.light_sign(), game.ward_sign(), _goal, game.side_line(), _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
+		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, h._stone > 0.0, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), game.action.get("text", ""), Tr.lang],
+		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, h.seated, roundi(h.reloading * 40.0), h.hidden, game.light_sign(), game.ward_sign(), _goal, game.side_line(), _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
 		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe, Layout.count],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
@@ -584,6 +586,8 @@ func _draw() -> void:
 		_marks()
 		_warnings()
 		_goal_arrow()
+		if Quality.mini:
+			_mini()
 	if _talk_k > 0.01:
 		var hh := 138.0 * smoothstep(0.0, 1.0, _talk_k)
 		_on.draw_rect(Rect2(0, 0, size.x, hh * 0.44), Color(INK, 0.92))
@@ -741,6 +745,8 @@ func _aim_marks() -> void:
 
 func _marks() -> void:
 	for m in game.marks_near():
+		if not game.in_view(m, 1.1):
+			continue
 		var p := _to_screen(m) + Vector2(0, sin(_time * 3.0) * 3.0)
 		_on.draw_colored_polygon([p + Vector2(0, -9), p + Vector2(7, 0), p + Vector2(0, 9), p + Vector2(-7, 0)], Color(INK, 0.6))
 		_on.draw_colored_polygon([p + Vector2(0, -6), p + Vector2(4.5, 0), p + Vector2(0, 6), p + Vector2(-4.5, 0)], SAND)
@@ -934,6 +940,91 @@ func _gem(at: Vector2, r: float, c: Color) -> void:
 	_on.draw_colored_polygon([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)], c)
 
 
+# ---------------------------------------------------------------- the small map
+
+var _paper: Texture2D
+
+
+## How many metres it shows from the middle to the rim.
+func _mini_far() -> float:
+	return 52.0
+
+
+func _mini_spot(p: Vector3, at: Vector2, k: float) -> Vector2:
+	var h := game.hero.get_global_transform_interpolated().origin
+	return at + Vector2(p.x - h.x, p.z - h.z) * k
+
+
+## What only one kind of land has on it.
+func _mini_more(_at: Vector2, _r: float, _k: float) -> void:
+	pass
+
+
+## A round piece of the paper map with the hero in the middle. North is up, as on the screen. Soldiers are on it when the
+## player could know of them: they stand in the picture, or they are after him.
+func _mini() -> void:
+	if _paper == null:
+		_paper = load(MapView.picture(game))
+	var own: Array = Layout.all(_safe).mini
+	var at: Vector2 = own[0]
+	var r: float = own[1]
+	var see: float = own[2]
+	var far := _mini_far()
+	var k := r / far
+	var h := game.hero.get_global_transform_interpolated().origin
+	var d := game.data
+	var ring := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for i in 48:
+		var v := Vector2.from_angle(TAU * i / 48.0)
+		ring.append(at + v * r)
+		uv.append(Vector2((h.x + v.x * far - d.origin.x) / d.size.x, (h.z + v.y * far - d.origin.y) / d.size.y))
+	_on.draw_circle(at, r + 3.0, Color(GLASS, 0.75 * see), true, -1.0, true)
+	var inside := Rect2(Vector2.ZERO, Vector2.ONE)
+	for i in uv.size():
+		# Past the edge of the paper there is only its rim.
+		uv[i] = uv[i].clamp(inside.position, inside.end)
+	_on.draw_polygon(ring, [Color(0.86, 0.84, 0.80, 0.92 * see)], uv, _paper)
+	_mini_more(at, r, k)
+	for p in game.people:
+		if p == game.hero or not p.alive or not p.figure.visible:
+			continue
+		var q := _mini_spot(p.global_position, at, k)
+		var off := (q - at).length()
+		var c := Color(0.36, 0.66, 0.30)
+		if p is Soldier:
+			var s := p as Soldier
+			var after := s.mood == Soldier.Mood.FIGHT and s.foe == game.hero
+			if not after and not game.in_view(p.chest()):
+				continue
+			c = BLOOD if after or s.mood == Soldier.Mood.SEARCH else Color(0.62, 0.30, 0.20)
+			if off > r - 5.0:
+				if not after:
+					continue
+				q = at + (q - at) * (r - 5.0) / off
+		elif p is Stranger and p.bond != "ally":
+			if not game.in_view(p.chest()):
+				continue
+			c = BLOOD if p.bond == "foe" else SAND
+			if off > r - 5.0:
+				continue
+		elif off > r - 5.0:
+			q = at + (q - at) * (r - 5.0) / off
+		_on.draw_circle(q, 4.2, INK, true, -1.0, true)
+		_on.draw_circle(q, 2.9, c, true, -1.0, true)
+	if game.goal_at != Vector3.INF:
+		var g := _mini_spot(game.goal_at, at, k)
+		if g.distance_to(at) > r - 7.0:
+			g = at + (g - at).normalized() * (r - 7.0)
+		_gem(g, 7.0, INK)
+		_gem(g, 5.0, GOLD)
+	var v := Vector2(-sin(game.hero._yaw), -cos(game.hero._yaw))
+	var n := v.orthogonal()
+	_on.draw_colored_polygon([at + v * 10.0, at - v * 7.0 + n * 7.0, at - v * 3.5, at - v * 7.0 - n * 7.0], INK)
+	_on.draw_colored_polygon([at + v * 7.0, at - v * 4.6 + n * 4.4, at - v * 2.0, at - v * 4.6 - n * 4.4], Color.WHITE)
+	_on.draw_arc(at, r + 1.0, 0, TAU, 64, Color(1, 1, 1, 0.30 * see), 2.0, true)
+
+
 ## A bar with round ends.
 func _bar(r: Rect2, c: Color, round_ := -1.0) -> void:
 	_pill.bg_color = c
@@ -956,7 +1047,7 @@ func _status() -> void:
 	_bar(r, Color(1, 1, 1, 0.16))
 	if _hp_shown > 0.02:
 		_bar(Rect2(r.position, Vector2(maxf(w * _hp_shown, 5.0), r.size.y)), PAPER.lerp(BLOOD.lightened(0.1), clampf(1.5 - _hp_shown * 2.4, 0.0, 1.0)))
-	if h.gun != "":
+	if h.gun != "" and not h.seated:
 		var mag: int = Person.GUNS[h.gun].mag
 		var y := mid.y - 22.0
 		var low := h.in_mag <= mag / 5
@@ -1035,14 +1126,14 @@ func _knob(held: bool, aim: bool) -> void:
 
 ## The picture on each button, and how much of the button it fills.
 const PICTURE := {"fire": ["fire", 1.05], "fire_l": ["fire", 1.0], "map": ["map", 1.0], "pause": ["pause", 0.86], "low": ["low", 1.24], "roll": ["roll", 1.30], "load": ["load", 1.30],
-	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12]}
+	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0]}
 
 
 func _draw_buttons() -> void:
 	var b := _buttons()
 	var h := game.hero
 	for n: String in b:
-		if not _shown_button(n):
+		if not _shown_button(n) or n == "mini":
 			continue
 		var at: Vector2 = b[n][0]
 		var see: float = b[n][2]
@@ -1080,8 +1171,8 @@ func _draw_buttons() -> void:
 			"bandage":
 				_count(at, r, h.bandages)
 			"act":
-				_icon({"do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
-				_text(at + Vector2(0, r + 23.0), Tr.t(game.action.key) + ("" if touch else "  [E]"), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+				_icon(game.action.icon if game.action.has("icon") else {"do_off": "out", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
+				_text(at + Vector2(0, r + 23.0), str(game.action.get("text", Tr.t(game.action.key))) + ("" if touch else "  [E]"), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 
 
 func _count(at: Vector2, r: float, n: int) -> void:

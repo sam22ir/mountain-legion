@@ -101,7 +101,7 @@ func nearest_free(c: Vector2i) -> Vector2i:
 ## A walkable line of points, already pulled straight.
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	var a := nearest_free(cell(from))
+	var a := _from(from)
 	var b := nearest_free(cell(to))
 	var ids := grid.get_id_path(a, b, true)
 	if ids.is_empty():
@@ -116,6 +116,23 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if out.is_empty() or is_free(to):
 		out.append(on_ground(to))
 	return out
+
+
+## The free square a man stands on or beside: never the one behind the wall he leans on.
+func _from(p: Vector3) -> Vector2i:
+	var c := cell(p)
+	if not grid.region.has_point(c) or not grid.is_point_solid(c):
+		return nearest_free(c)
+	var best := INF
+	var out := Vector2i(-1, -1)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var q := c + Vector2i(x, y)
+			var d := Vector2(origin.x + q.x - p.x, origin.y + q.y - p.z).length_squared()
+			if d < best and grid.region.has_point(q) and not grid.is_point_solid(q):
+				best = d
+				out = q
+	return out if best < INF else nearest_free(c)
 
 
 func _clear(a: Vector2i, b: Vector2i) -> bool:

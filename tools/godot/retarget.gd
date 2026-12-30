@@ -23,7 +23,7 @@ const CLIPS := {
 	"death_a": [1, "Death01"], "death_b": [1, "Death02"], "hit_chest": [1, "Hit_Chest"], "hit_l": [1, "Hit_Shoulder_L"],
 	"hit_r": [1, "Hit_Shoulder_R"], "hit_stomach": [1, "Hit_Stomach"], "roll": [1, "Roll"], "kneel_work": [1, "Fixing_Kneeling"],
 	"pickup": [1, "PickUp_Kneeling"], "interact": [1, "Interact"], "stab": [1, "Sword_Attack"], "grip": [1, "Pistol_Idle_Loop"],
-	"throw": [2, "OverhandThrow"], "bandage": [2, "Bandage_Loop"], "vault": [2, "SafetyVault"], "stand_up": [2, "LayToIdle"],
+	"throw": [2, "OverhandThrow"], "bandage": [2, "Bandage_Loop"], "vault": [2, "SafetyVault"], "stand_up": [2, "LayToIdle"], "drive": [1, "Driving_Loop"],
 }
 
 ## Which child shows where a bone points. Bones not listed keep their own direction.

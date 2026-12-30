@@ -58,6 +58,7 @@ var companion: Comrade = null
 var side: Side
 ## The freed farmer has told where the caches are.
 var known := false
+var bleeding := false
 var _bomb_at := -99.0
 var _ask_t := 0.0
 var _naming := ""
@@ -1125,10 +1126,10 @@ func pebble(by: Person, from: Vector3, to: Vector3) -> void:
 	n.queue_free()
 
 
-func find_cover(s: Soldier, from: Vector3) -> Vector3:
+func find_cover(s: Person, from: Vector3) -> Vector3:
 	var best := Vector3.INF
 	var score := INF
-	for c in data.cover:
+	for c: PackedFloat32Array in _covers(s.global_position):
 		var at := Vector3(c[0], c[1], c[2])
 		var d := at.distance_to(s.global_position)
 		if d > 17.0:
@@ -1146,7 +1147,7 @@ func find_cover(s: Soldier, from: Vector3) -> Vector3:
 			spot = data.on_ground(at + away * (out + 1.3))
 			if not data.is_free(spot):
 				continue
-		if s.foe == hero and not plain(spot + Vector3.UP):
+		if s.get("foe") == hero and not plain(spot + Vector3.UP):
 			# Cover from which he may not shoot is no use to him.
 			continue
 		var crowd := 0.0
@@ -1158,6 +1159,21 @@ func find_cover(s: Soldier, from: Vector3) -> Vector3:
 			score = k
 			best = spot
 	return best
+
+
+## The low walls worth looking at.
+func _covers(_at: Vector3) -> Array:
+	return data.cover
+
+
+## Before a hit counts: who it came from.
+func struck(_by: Person) -> void:
+	pass
+
+
+## The hero has been hit. The open land makes him bleed.
+func on_hurt(_damage: float, _by: Person) -> void:
+	pass
 
 
 func friend_in_way(s: Person, foe: Person) -> bool:
@@ -1180,7 +1196,7 @@ func may_fire(s: Soldier, foe: Person) -> bool:
 		return false
 	var now: float = stats.time
 	var others := 0
-	for k: Soldier in _volleys.keys():
+	for k: Variant in _volleys.keys():
 		if not is_instance_valid(k) or now - _volleys[k] > 1.1:
 			_volleys.erase(k)
 		elif k != s:
@@ -1264,10 +1280,10 @@ func _sleepers() -> void:
 	_loot()
 	var h := hero.global_position
 	for p in people:
-		if p == hero:
+		if p == hero or p.seated:
 			continue
 		var d := p.global_position.distance_to(h)
-		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
+		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Stranger and p.foe != null) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
 		p.set_physics_process(awake)
 		p.figure.visible = d < 48.0
 		p.figure.tree.active = d < 48.0
@@ -1324,6 +1340,11 @@ func _warm_more(_at: Vector3) -> Array[Node3D]:
 	return []
 
 
+## Where the eye goes instead, and how far off it stands: [Vector3, metres]. The open land uses it for riding and for rooms.
+func _eye() -> Array:
+	return []
+
+
 func _camera(delta: float) -> void:
 	var at := hero.get_global_transform_interpolated().origin
 	var lead := Vector3.ZERO
@@ -1347,7 +1368,11 @@ func _camera(delta: float) -> void:
 		# Lying in wait: the eye goes to the road.
 		lead = Vector3(1.0, 0, -3.2)
 		far = 22.0
-	if _heat > 0.3:
+	var other := _eye()
+	if other.size():
+		lead = other[0]
+		far = other[1]
+	if _heat > 0.3 and other.is_empty():
 		# In a fight the eye leans towards those who shoot, and backs off while one of them is out of the picture.
 		var sum := Vector3.ZERO
 		var n := 0.0
