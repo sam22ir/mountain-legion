@@ -1171,7 +1171,7 @@ func _draw_buttons() -> void:
 			"bandage":
 				_count(at, r, h.bandages)
 			"act":
-				_icon(game.action.icon if game.action.has("icon") else {"do_off": "out", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
+				_icon(game.action.icon if game.action.has("icon") else {"do_off": "out", "do_trade": "swap", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
 				_text(at + Vector2(0, r + 23.0), str(game.action.get("text", Tr.t(game.action.key))) + ("" if touch else "  [E]"), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 
 

@@ -217,6 +217,23 @@ const TEXT := {
 	"r_join": ["Together, then. I'm with you.", "خاوة. راني معاك.", "Ensemble, alors. Je suis avec toi."], "r_prove": ["I don't know you yet.", "ما زال ما نعرفكش.", "Je te connais pas encore."], "r_joke": ["Stop playing.", "يزي ملعب.", "Arrête de jouer."],
 	"r_take": ["Take it! Let me go.", "دي كلش! خليني نروح.", "Prends tout ! Laisse-moi partir."], "r_thanks": ["God keep you.", "يعطيك الصحة.", "Merci à toi."], "r_bye": ["Go in peace.", "بالسلامة.", "Va en paix."],
 	"r_eat": ["Here, eat.", "هاك، كول.", "Tiens, mange."], "r_none": ["I have nothing left.", "ما عندي والو.", "J'ai plus rien."], "r_beaten": ["Enough! Don't kill me!", "بركا! ما تقتلنيش!", "Assez ! Me tue pas !"],
+	# Convoys and smugglers
+	"convoy": ["An army convoy is going to %s", "قافلة للجيش تتجه إلى %s", "Un convoi de l'armée part pour %s"], "convoy_sub": ["Its road is on your map", "طريقها على خريطتك", "Sa route est sur ta carte"],
+	"convoy_in": ["Convoy to %s leaves in %d:%02d", "قافلة %s تنطلق بعد %d:%02d", "Convoi pour %s : départ dans %d:%02d"], "convoy_on": ["Convoy on the road to %s", "القافلة في الطريق إلى %s", "Convoi en route vers %s"],
+	"convoy_won": ["The convoy is yours", "القافلة لك", "Le convoi est à toi"], "convoy_won_sub": ["Open the truck, or drive it away", "افتح الشاحنة أو قُدها بعيدًا", "Ouvre le camion, ou pars avec"],
+	"convoy_there": ["The convoy reached %s: more soldiers there now", "وصلت القافلة إلى %s: الجنود هناك أكثر الآن", "Le convoi est arrivé à %s : plus de soldats là-bas"],
+	"h_convoy": ["Wait beside its road, hidden in a bush. A car left across the road stops it.", "انتظر قرب الطريق مختبئًا في شجيرة. سيارة تُترك وسط الطريق توقفها.", "Attends près de la route, caché dans un buisson. Une voiture en travers l'arrête."],
+	"h_friend": ["A smuggler you know is on your map. He takes no money: a thing for a thing.", "مهرّب تعرفه على خريطتك. لا يأخذ مالًا: شيء مقابل شيء.", "Un contrebandier que tu connais est sur ta carte. Pas d'argent : une chose contre une autre."],
+	"h_trader": ["Smugglers move on every few days. The villages you free tell you where they are.", "المهرّبون ينتقلون كل بضعة أيام. القرى التي تحررها تخبرك أين هم.", "Les contrebandiers changent de place. Les villages libérés te disent où ils sont."],
+	"trader_told": ["They marked a smuggler on your map", "علّموا لك مهرّبًا على الخريطة", "Ils ont marqué un contrebandier sur ta carte"], "do_trade": ["Trade", "قايض", "Échanger"], "legend_trader": ["Smuggler", "مهرّب", "Contrebandier"],
+	"legend_stash": ["Hidden chest", "صندوق مخفي", "Coffre caché"], "legend_convoy": ["Convoy", "القافلة", "Convoi"], "trade_give": ["You give", "تعطي", "Tu donnes"], "trade_want": ["%s has", "عند %s", "%s propose"],
+	"trade_how": ["Touch what you give, then what you want.", "المس ما تعطيه ثم ما تريده.", "Touche ce que tu donnes, puis ce que tu veux."], "trade_sum": ["You give %d, he asks %d", "تعطي %d، ويطلب %d", "Tu donnes %d, il demande %d"],
+	"trade_low": ["He wants more", "يريد أكثر", "Il en veut plus"], "trade_pick": ["Choose something of his", "اختر شيئًا مما عنده", "Choisis quelque chose chez lui"], "trade_do": ["Swap", "بادل", "Échanger"],
+	"news_convoy": ["When and where the next convoy goes", "متى وأين تمر القافلة القادمة", "Où et quand passe le prochain convoi"], "news_stash": ["Where a chest is hidden", "مكان صندوق مخفي", "Où un coffre est caché"],
+	"news_men": ["How many soldiers hold the nearest place", "كم جنديًا في أقرب مكان", "Combien de soldats au plus près"], "stash_told": ["A hidden chest is on your map", "صندوق مخفي على خريطتك", "Un coffre caché est sur ta carte"],
+	"spy_told": ["%s: %d soldiers", "%s: عدد الجنود %d", "%s : %d soldats"], "s_hello": ["Come closer. I have good things.", "قرّب، عندي حوايج ملاح.", "Approche. J'ai de bonnes choses."], "s_deal": ["Good. You never saw me.", "صحّ. ما شفتنيش.", "Bien. Tu ne m'as jamais vu."],
+	"pocket": ["Hidden pocket", "جيب مخفي", "Poche cachée"], "pocket_sub": ["Stays with you when you fall", "يبقى معك إن سقطت", "Reste avec toi si tu tombes"], "hide": ["Hide", "خبّئ", "Cacher"], "take_out": ["Take out", "أخرجه", "Sortir"],
+	"i_lmg": ["Machine gun", "رشاش ثقيل", "Mitrailleuse"], "d_lmg": ["Heavy. Eats rifle rounds.", "ثقيل. يستهلك رصاص البندقية.", "Lourde. Avale les balles de fusil."],
 	"r_stop": ["What are you doing?!", "واش راك دير؟!", "Mais qu'est-ce que tu fais ?!"],
 }
 

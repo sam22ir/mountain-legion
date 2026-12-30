@@ -46,6 +46,7 @@ var focus := 0.0
 var armour := 1.0
 ## Sits in or on something that moves: somebody else decides where he is.
 var seated := false
+var ride: Ride = null
 ## The gun that slid out of his hands.
 var fallen_gun: Node3D = null
 var step_len := 0.0
@@ -309,6 +310,8 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 
 
 func _fall(from: Vector3, _by: Person) -> void:
+	if ride:
+		ride.throw_out(self)
 	alive = false
 	want = Vector3.ZERO
 	_shape.disabled = true

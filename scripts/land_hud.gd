@@ -33,6 +33,19 @@ func open_bag() -> void:
 	Sfx.ui("zip")
 
 
+func open_trade(who: Dictionary) -> void:
+	if who.is_empty() or bag_open():
+		return
+	_wheel = false
+	_let_go()
+	var t := TradeView.new()
+	t.game = land
+	t.who = who
+	view = t
+	add_child(view)
+	Sfx.ui("zip")
+
+
 func bag_open() -> bool:
 	return view != null and is_instance_valid(view) and not view.is_queued_for_deletion()
 
@@ -212,6 +225,11 @@ func _people_marks() -> void:
 	for p in game.people:
 		if not p.alive or not p.figure.visible:
 			continue
+		if p is Trader and game.in_view(p.chest(), 0.97):
+			var at := _to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0))
+			_text(at, p.called, 17, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+			if p.words_t > 0.0:
+				_bubble(at + Vector2(0, -24), p.words, minf(p.words_t * 2.0, 1.0), SAND)
 		if p is Stranger:
 			var s: Stranger = p
 			var at := _to_screen(s.global_position + Vector3(0, s.tall() + 0.55, 0))
@@ -258,6 +276,17 @@ func _mini_more(at: Vector2, r: float, k: float) -> void:
 		var p := _mini_spot(q.global_position, at, k)
 		if q != land.riding and p.distance_to(at) < r - 5.0 and (land._parked[q.id].has("seen") or game.in_view(q.global_position + Vector3.UP)):
 			_on.draw_rect(Rect2(p - Vector2(3.5, 2.5), Vector2(7, 5)), INK)
+	if land.stash.size():
+		_gem(at + (_mini_spot(land.stash.at, at, k) - at).limit_length(r - 7.0), 5.0, SAND)
+	for q in land.market.all:
+		var p := _mini_spot(land.market.place(q), at, k)
+		if q.known and p.distance_to(at) < r - 5.0:
+			_on.draw_circle(p, 5.0, INK, true, -1.0, true)
+			_on.draw_circle(p, 3.4, SAND, true, -1.0, true)
+	if land.convoy.active() and (land.convoy.known or land.convoy.truck != null and game.in_view(land.convoy.here())):
+		var p := at + (_mini_spot(land.convoy.here(), at, k) - at).limit_length(r - 7.0)
+		_on.draw_rect(Rect2(p - Vector2(6, 4), Vector2(12, 8)), INK)
+		_on.draw_rect(Rect2(p - Vector2(4.5, 2.5), Vector2(9, 5)), BLOOD.lightened(0.15))
 	for q in land.piles:
 		if q.mine:
 			var p := at + (_mini_spot(q.at, at, k) - at).limit_length(r - 7.0)

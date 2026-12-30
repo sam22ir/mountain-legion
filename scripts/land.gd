@@ -80,6 +80,13 @@ var _wet_t := 0.0
 var _last_day := 0
 var _folk := {}
 var _starting := true
+var convoy: Convoy
+var market: Market
+## One small thing nobody finds on him: [what, how many], or empty.
+var pocket: Array = []
+## What a smuggler told him of: a buried chest, as one of the piles; and how many hold a place, until when.
+var stash := {}
+var spies := {}
 
 
 static func read() -> Dictionary:
@@ -143,7 +150,9 @@ func _people(saved: Dictionary) -> void:
 		var c: Dictionary = saved.camp
 		camp = {"at": c.at, "yaw": c.yaw, "chest": Bag.back(c.chest)}
 	for q: Dictionary in saved.get("piles", []):
-		piles.append({"at": q.at, "bag": Bag.back(q.bag), "t": q.t, "mine": q.get("mine", false)})
+		piles.append({"at": q.at, "bag": Bag.back(q.bag), "t": q.t, "mine": q.get("mine", false), "stash": q.get("stash", false)})
+		if q.get("stash", false):
+			stash = piles[-1]
 	var wake: String = saved.get("wake", "")
 	var fresh: bool = wake != "" or not saved.has("at")
 	var at: Vector3 = saved.get("at", _beach())
@@ -196,11 +205,21 @@ func _people(saved: Dictionary) -> void:
 		crowd.append(q)
 	while crowd.size() < CROWD:
 		crowd.append(_newcomer(crowd.size(), at))
+	pocket = saved.get("pocket", [])
+	spies = saved.get("spies", {})
 	_make_spots()
 	if camp.size():
 		_raise_camp()
 	for q in piles:
 		_show_pile(q)
+	convoy = Convoy.new()
+	convoy.g = self
+	add_child(convoy)
+	convoy.back(saved.get("convoy", {}))
+	market = Market.new()
+	market.g = self
+	add_child(market)
+	market.back(saved.get("market", []))
 	var w: Dictionary = saved.get("war", {})
 	if w.size() and _flags.has(w.zone) and states[w.zone].own == "free":
 		# If they were already there, they come again: a moment to get ready.
@@ -237,6 +256,9 @@ func _begin(_n: int, _fresh := false) -> void:
 		hint("h_tent")
 	await _wait(9.0)
 	hint("h_phrase")
+	if market._new:
+		await _wait(10.0)
+		hint("h_friend")
 
 
 func _goal_now() -> void:
@@ -261,6 +283,8 @@ func _goal_now() -> void:
 
 
 func side_line() -> String:
+	if convoy and convoy.active():
+		return convoy.words()
 	var n := 0
 	for z: String in _flags:
 		n += 1 if states[z].own == "free" else 0
@@ -282,6 +306,10 @@ func _make_spots() -> void:
 			for t: Vector3 in TOWERS:
 				_spots.append({"zone": z, "i": n, "at": t, "man": null, "dog": null, "tower": true})
 				n += 1
+		if _flags.has(z):
+			# For those a convoy brings.
+			for k in Convoy.MOST:
+				_spots.append({"zone": z, "i": n + k, "at": open_spot(_flags[z] + Vector3(7.0, 0, 0).rotated(Vector3.UP, k * 2.1 + 0.6)), "man": null, "dog": null, "extra": k})
 
 
 func _left_in(z: String) -> int:
@@ -295,7 +323,9 @@ func _left_in(z: String) -> int:
 ## The army fills every spot of a place, another band only the first few.
 func _manned(s: Dictionary) -> bool:
 	var own: String = states[s.zone].own
-	return own == "army" or own == "other" and int(s.i) < BAND
+	if own == "army":
+		return not s.has("extra") or int(s.extra) < int(states[s.zone].get("extra", 0))
+	return own == "other" and int(s.i) < BAND
 
 
 ## Men stand up in the places the hero comes near, and are put away again when he is far.
@@ -457,6 +487,7 @@ func _raise_flag(z: String) -> void:
 	if not hero.alive or over:
 		return
 	states[z] = {"own": "free", "dead": {}, "gift": -9}
+	spies.erase(z)
 	if war.get("zone", "") == z:
 		war = {}
 	_banner(z)
@@ -978,7 +1009,7 @@ func _pick_up(d: Dictionary) -> void:
 	var left: int = d.n
 	if Items.GUNS.has(d.what) and not hero.guns.has(d.what):
 		hero.give(d.what, 0)
-		hero.in_mag = int(d.mag) if d.what == "rifle" else mini(int(d.mag), 32)
+		hero.in_mag = mini(int(d.mag), int(Person.GUNS[d.what].mag))
 		_even(true)
 		left = 0
 	elif d.what == "big_bag" and pack.room < 20:
@@ -1061,7 +1092,7 @@ func use(what: String) -> bool:
 			Sfx.at("pour", r.global_position, 0.0)
 			hud.toast(Tr.t("fuel_in") % [r.fuel, Ride.KINDS[r.kind].tank])
 			return true
-		"rifle", "smg":
+		"rifle", "smg", "lmg":
 			if hero.guns.has(what):
 				if hero.gun != what:
 					hero.equip(what)
@@ -1115,7 +1146,7 @@ func near_box() -> Array:
 	if camp.size() and _chest_at().distance_to(h) < 2.6:
 		return [Tr.t("box_chest"), camp.chest]
 	var r := _near_ride()
-	if r:
+	if r and not _taken(r):
 		return [Tr.t(r.name_key()), r.trunk]
 	for c in team():
 		if c.global_position.distance_to(h) < 2.6:
@@ -1243,6 +1274,9 @@ func _sleep() -> void:
 	await _wait(0.5)
 	glass.blink(0.0)
 	talking = false
+	if convoy.active() and convoy.truck == null:
+		# While he slept it got where it was going.
+		convoy.arrive()
 	hud.toast(Tr.t("woke"))
 	_hourly()
 	_save()
@@ -1270,7 +1304,15 @@ func _near_ride(engine := false) -> Ride:
 func _wheels(all := false) -> void:
 	var h := hero.global_position
 	for q in _parked:
+		if q.has("gone") or q.has("convoy"):
+			continue
 		var r: Variant = q.get("node")
+		if q.has("loan") and not q.has("seen") and clock - float(q.loan) > 30.0 and q.at.distance_to(h) > 120.0 and (r == null or not is_instance_valid(r)):
+			# What is left of a convoy is fetched away some day.
+			var id: int = q.id
+			q.clear()
+			q.merge({"id": id, "gone": true, "at": Vector3.ZERO, "kind": "jeep"})
+			continue
 		if r != null and is_instance_valid(r):
 			if r.global_position.distance_to(h) > 105.0 and r != riding:
 				q.merge(r.keep(), true)
@@ -1285,6 +1327,34 @@ func _wheels(all := false) -> void:
 			q["node"] = n
 			if not all:
 				return
+
+
+## Soldiers sit in it.
+func _taken(r: Ride) -> bool:
+	return r.driven() and r.riders[0].side == Person.Side.ARMY
+
+
+## A free place in the list of what can be ridden.
+func free_slot() -> int:
+	for q in _parked:
+		if q.has("gone"):
+			return q.id
+	_parked.append({"id": _parked.size(), "gone": true, "at": Vector3.ZERO, "kind": "jeep"})
+	return _parked.size() - 1
+
+
+## Open ground near a place, also where the window of known ways does not reach.
+func open_spot(p: Vector3) -> Vector3:
+	var c := ground.cell(p)
+	for r in 12:
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) != r:
+					continue
+				var q := (c + Vector2i(x, y)).clamp(Vector2i.ZERO, ground.size - Vector2i.ONE)
+				if ground.blocked[q.y * ground.size.x + q.x] == 0:
+					return data.on_ground(Vector3(ground.origin.x + q.x, 0, ground.origin.y + q.y))
+	return data.on_ground(p)
 
 
 func _get_on(r: Ride) -> void:
@@ -1349,6 +1419,7 @@ func _physics_process(delta: float) -> void:
 		_hourly()
 	_even()
 	_wars(delta)
+	convoy.tick(delta)
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.5
@@ -1359,6 +1430,7 @@ func _physics_process(delta: float) -> void:
 		_walkers(1.0)
 		_wheels()
 		_clean(1.0)
+		market.tick()
 		_goal_now()
 	words_t = maxf(words_t - delta, 0.0)
 	_save_t -= delta
@@ -1525,7 +1597,11 @@ func _clean(dt: float) -> void:
 	var h := hero.global_position
 	for i in range(piles.size() - 1, -1, -1):
 		var q := piles[i]
+		if q.get("stash", false) and not q.bag.empty():
+			continue
 		q.t += dt
+		if q.get("stash", false):
+			stash = {}
 		if (q.bag.empty() and q.at.distance_to(h) > 3.0) or q.t > (1500.0 if q.mine else 600.0):
 			if is_instance_valid(q.node):
 				q.node.queue_free()
@@ -1587,6 +1663,8 @@ func _story_action(h: Vector3) -> Dictionary:
 			return {"key": "do_open", "do": func() -> void: glass.open_bag()}
 		if camp.at.distance_to(h) < 2.6:
 			return {"key": "do_sleep", "do": _sleep} if land.gloom > 0.35 else {"key": "do_pack", "do": _strike_camp}
+	if not hunted() and market.near(h).size():
+		return {"key": "do_trade", "do": func() -> void: glass.open_trade(market.near(hero.global_position))}
 	var r := _near_ride()
 	if r and not r.driven():
 		return {"key": "do_ride", "icon": r.kind, "text": Tr.t(r.name_key()), "do": _get_on.bind(r)}
@@ -1611,6 +1689,7 @@ func _gift(z: String) -> void:
 	leave_pile(data.on_ground(hero.global_position + hero.forward() * 0.8), b)
 	Sfx.ui("take")
 	hud.toast(Tr.t("gift"))
+	market.tell()
 
 
 func act() -> void:
@@ -1741,8 +1820,100 @@ func _on_died(p: Person) -> void:
 		leave_pile(at, b)
 
 
+# ---------------------------------------------------------------- what smugglers know, and the pocket
+
+func hear_of_convoy() -> void:
+	if not convoy.active() and not convoy.plan(Convoy.EARLY):
+		return
+	convoy.known = true
+	convoy.announce()
+
+
+## A chest somebody buried and never came back for: off the road, where a man can walk to it.
+func hide_stash() -> void:
+	var h := Vector2(hero.global_position.x, hero.global_position.z)
+	var at := Vector3.INF
+	for n in 60:
+		var line: PackedVector2Array = ground.roads.values()[_rng.randi() % ground.roads.size()]
+		var i := _rng.randi_range(3, line.size() - 4)
+		var d := line[i].distance_to(h)
+		if d < 110.0 or d > 420.0 and n < 40:
+			continue
+		var side := (line[i + 1] - line[i - 1]).orthogonal().normalized() * (1.0 if _rng.randf() < 0.5 else -1.0)
+		# Step by step away from the road: every step must be open ground.
+		var far := _rng.randi_range(16, 34)
+		var good := true
+		for k in range(1, far + 1):
+			var p := line[i] + side * k
+			var c := ground.cell(Vector3(p.x, 0, p.y))
+			good = good and ground.blocked[c.y * ground.size.x + c.x] == 0 and not ground.wet_at(data.on_ground(Vector3(p.x, 0, p.y)))
+		var end := line[i] + side * far
+		if good and ground.zone_at(Vector3(end.x, 0, end.y), 12.0) == "":
+			at = data.on_ground(Vector3(end.x, 0, end.y))
+			break
+	if at == Vector3.INF:
+		at = open_spot(Vector3(ground.zones.ruin1.at[0] + 9.0, 0, ground.zones.ruin1.at[1]))
+	var b := Bag.make(12, [["rounds", _rng.randi_range(20, 40)], ["medkit", 1], ["can", 2], ["fuel", 1], ["grenade", _rng.randi_range(1, 3)]])
+	b.add(["smg", "big_bag", "coat", "rounds_smg", "rifle"][_rng.randi() % 5], 1)
+	stash = leave_pile(at, b)
+	stash["stash"] = true
+	hud.toast(Tr.t("stash_told"))
+
+
+## How many hold the nearest place he does not know about.
+func spy() -> void:
+	var best := INF
+	var who := ""
+	for z: String in _flags:
+		var d: float = _flags[z].distance_to(hero.global_position)
+		if states[z].own == "army" and not spied(z) and d < best:
+			best = d
+			who = z
+	if who == "":
+		return
+	spies[who] = clock + 48.0
+	hud.toast(Tr.t("spy_told") % [Tr.t("z_" + who), _left_in(who)])
+
+
+func spied(z: String) -> bool:
+	return float(spies.get(z, -1.0)) > clock
+
+
+## A soldier is after him. That others fight somewhere does not disturb a trade.
+func hunted() -> bool:
+	for p in people:
+		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT and p.foe == hero:
+			return true
+	return false
+
+
+## Into the hidden pocket goes one small thing; what was in it comes out.
+func hide_away(what: String) -> bool:
+	if not Items.SMALL.has(what) or not take_out():
+		return false
+	var n := pack.take(what, Items.SMALL[what])
+	if n:
+		pocket = [what, n]
+	_even(true)
+	return n > 0
+
+
+func take_out() -> bool:
+	if pocket.is_empty():
+		return true
+	var trial := Bag.back(pack.keep())
+	if trial.add(pocket[0], pocket[1]) > 0:
+		hud.toast(Tr.t("full"))
+		return false
+	pack.add(pocket[0], pocket[1])
+	pocket = []
+	_even(true)
+	return true
+
+
 ## The hero is down. Whoever killed him takes it all; if it was the army, it lies where he fell.
 func _fell(at: Vector3) -> void:
+	# The pocket stays shut: whoever searches him does not find it.
 	var b := Bag.make(40)
 	pack.pour(b)
 	for g: String in hero.guns:
@@ -1795,6 +1966,9 @@ func _store(dead: bool) -> void:
 		who.append(k)
 	var wheels := []
 	for q in _parked:
+		if q.has("convoy"):
+			wheels.append({"id": q.id, "gone": true, "at": Vector3.ZERO, "kind": q.kind})
+			continue
 		var k := q.duplicate()
 		if q.get("node") is Object and is_instance_valid(q.node):
 			k.merge(q.node.keep(), true)
@@ -1802,7 +1976,7 @@ func _store(dead: bool) -> void:
 		wheels.append(k)
 	var heaps := []
 	for q in piles:
-		heaps.append({"at": q.at, "bag": q.bag.keep(), "t": q.t, "mine": q.mine})
+		heaps.append({"at": q.at, "bag": q.bag.keep(), "t": q.t, "mine": q.mine, "stash": q.get("stash", false)})
 	var guns := {}
 	for g: String in hero.guns:
 		guns[g] = hero.in_mag if g == hero.gun else int(hero.guns[g].mag)
@@ -1812,6 +1986,10 @@ func _store(dead: bool) -> void:
 		d["at"] = hero.global_position if riding == null else riding.global_position
 	if camp.size():
 		d["camp"] = {"at": camp.at, "yaw": camp.yaw, "chest": camp.chest.keep()}
+	d["convoy"] = convoy.keep()
+	d["market"] = market.keep()
+	d["pocket"] = pocket
+	d["spies"] = spies
 	if war.size():
 		d["war"] = {"zone": war.zone, "by": war.by, "left": war.left}
 	Keep.write(FILE, d)
@@ -1837,7 +2015,7 @@ func _warm_more(at: Vector3) -> Array[Node3D]:
 		Figure.dress(b.find_children("*", "MeshInstance3D", true, false)[0])
 	for w: String in Items.LIST:
 		out.append(Items.model(w))
-	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike"]:
+	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike", "fire_pit", "crate_wood", "crate_ammo", "sack_bag", "lantern"]:
 		var m := MeshInstance3D.new()
 		m.mesh = LandStage.mesh_of(w)
 		out.append(m)

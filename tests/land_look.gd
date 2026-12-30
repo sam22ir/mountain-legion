@@ -49,11 +49,53 @@ func _ready() -> void:
 		q.temper = int(todo.get_slice(":", 1))
 		g.crowd[3] = q
 		q["man"] = g._stranger(q)
+	elif todo == "guns":
+		g.hero.give("smg", 40)
+		g.hero.give("lmg", 60)
+		g._even(true)
+		g.hide_away("rags")
+		(g.hud as LandHud).open_bag()
+		await get_tree().create_timer(0.4).timeout
+		(g.hud as LandHud).view._chosen = ["pocket", 0]
 	elif todo == "bag":
 		g.leave_pile(g.hero.global_position + Vector3(0.6, 0, 0.6), Bag.make(8, [["rifle", 1], ["rounds", 9], ["bread", 1], ["rags", 2]]))
 		(g.hud as LandHud).open_bag()
 		await get_tree().create_timer(0.4).timeout
 		(g.hud as LandHud).view._chosen = ["pack", 0]
+	elif todo == "convoy":
+		# The jeep and the truck, passing in front of him.
+		var c := g.convoy
+		c.plan()
+		c.left = 0.0
+		c.at = float(o.get("s", "200"))
+		g.hero.armour = 0.0
+		var here := c.spot(c.at + 52.0) + Basis(Vector3.UP, c.way(c.at + 52.0)) * Vector3(float(o.get("side", "8")), 0, 0)
+		g.hero.global_position = g.open_spot(here) + Vector3(0, 0.1, 0)
+		g.land.settle(g.hero.global_position)
+		g.hero.low = true
+		g.hud.set_meta("bot", true)
+		await get_tree().create_timer(float(o.get("wait", "7"))).timeout
+	elif todo == "trade" or todo == "smuggler":
+		var q := g.market.all[int(o.get("who", "0"))]
+		g.hero.global_position = g.market.place(q) + Vector3(0.6, 0.1, 2.2)
+		g.land.settle(g.hero.global_position)
+		await get_tree().create_timer(2.5).timeout
+		if todo == "trade":
+			g.pack = Bag.make(20, [["can", 3], ["rags", 4], ["rounds", 40], ["medkit", 1], ["fuel", 1], ["smg", 1]])
+			(g.hud as LandHud).open_trade(q)
+			await get_tree().create_timer(0.4).timeout
+			var v: TradeView = g.hud.view
+			v.give = {0: 2, 5: 1}
+			v.want = {0: q.stock.slots[0][1], 2: 1}
+			v.told = {"stash": true}
+	elif todo == "map" and o.has("full"):
+		g.convoy.plan()
+		g.convoy.at = 180.0
+		g.convoy.known = true
+		g.market.all[1].known = true
+		g.hide_stash()
+		g.spy()
+		main._map()
 	elif todo == "map":
 		g.states.harbour.own = "free"
 		g.states.east.own = "other"

@@ -74,9 +74,15 @@ func _draw() -> void:
 		_place(all[i], game.pack.slots[i] if i < game.pack.slots.size() else [], ["pack", i])
 	var y := y0 - 22 + rows * (CELL + GAP) + 6
 	var guns := _guns()
-	for i in 2:
-		var r := Rect2(Vector2(x0 + i * (wide * 0.5 + 4.0), y), Vector2(wide * 0.5 - 4.0, 70))
+	var many := maxi(2, guns.size())
+	for i in many:
+		var r := Rect2(Vector2(x0 + i * (wide + 8.0) / many, y), Vector2((wide + 8.0) / many - 8.0, 70))
 		_place(r, [guns[i], 1] if i < guns.size() else [], ["gun", i], i < guns.size() and guns[i] == game.hero.gun)
+	# The pocket nobody finds.
+	var hid := Rect2(Vector2(x0, y + 78), Vector2(CELL, 60))
+	_place(hid, game.pocket, ["pocket", 0])
+	_word(hid.position + Vector2(CELL + 12, 26), Tr.t("pocket"), 18, Hud.PAPER, true)
+	_word(hid.position + Vector2(CELL + 12, 48), Tr.t("pocket_sub"), 15, Color(Hud.PAPER, 0.6), false)
 	if box.size():
 		_word(Vector2(x1, 52), box[0], 26, Hud.SAND, true)
 		var b: Bag = box[1]
@@ -103,6 +109,7 @@ func _there(c: Array) -> bool:
 	match c[0]:
 		"pack": return c[1] < game.pack.slots.size()
 		"gun": return c[1] < _guns().size()
+		"pocket": return game.pocket.size() > 0
 	return _box != null and c[1] < _box.slots.size()
 
 
@@ -110,6 +117,7 @@ func _thing(c: Array) -> Array:
 	match c[0]:
 		"pack": return game.pack.slots[c[1]]
 		"gun": return [_guns()[c[1]], 1]
+		"pocket": return game.pocket
 	return _box.slots[c[1]]
 
 
@@ -122,6 +130,9 @@ func _place(r: Rect2, what: Array, id: Array, held := false) -> void:
 		return
 	var pic: Texture2D = _pics.get(what[0])
 	if pic:
+		if Items.GUNS.has(what[0]):
+			# Dark steel on dark glass is hard to see.
+			draw_rect(r.grow(-2.0), Color(0.80, 0.78, 0.72, 0.26))
 		var side := minf(r.size.x, r.size.y) * (0.92 if r.size.x < 100 else 1.0)
 		var s := Vector2(pic.get_width(), pic.get_height()) * side / pic.get_height()
 		s *= minf(1.0, (r.size.x - 6.0) / s.x)
@@ -144,10 +155,14 @@ func _foot() -> void:
 	var acts := []
 	if _chosen[0] == "box":
 		acts = [[Tr.t("take"), "over"]]
+	elif _chosen[0] == "pocket":
+		acts = [[Tr.t("take_out"), "out"]]
 	else:
 		acts = [[Tr.t("drop"), "drop"]]
 		if _box != null:
 			acts.push_front([Tr.t("put_in"), "over"])
+		if _chosen[0] == "pack" and Items.SMALL.has(t[0]):
+			acts.push_front([Tr.t("hide"), "hide"])
 		var u := _use_word(t[0])
 		if u != "" and not (_chosen[0] == "gun" and t[0] == game.hero.gun):
 			acts.push_front([u, "use"])
@@ -162,7 +177,7 @@ func _foot() -> void:
 func _use_word(w: String) -> String:
 	if int(Items.of(w, "food")) > 0:
 		return Tr.t("eat")
-	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "fuel": "pour", "rifle": "hold_it", "smg": "hold_it"}[w]) if w in ["flask", "flask_empty", "rags", "medkit", "tent", "coat", "big_bag", "fuel", "rifle", "smg"] else ""
+	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "fuel": "pour", "rifle": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "big_bag", "fuel", "rifle", "smg"] else ""
 
 
 func _key(r: Rect2, text: String, what: String, loud := false) -> void:
@@ -197,7 +212,7 @@ func tap(at: Vector2) -> void:
 				do(d)
 			elif d is Array:
 				if _chosen == d and _tap_t > 0.0:
-					do("over" if _box != null else "use")
+					do("out" if d[0] == "pocket" else ("over" if _box != null else "use"))
 				else:
 					_chosen = d
 					_tap_t = 0.45
@@ -222,7 +237,17 @@ func do(what: String) -> void:
 	if _chosen.is_empty():
 		return
 	var t := _thing(_chosen).duplicate()
+	if _chosen[0] == "pocket" and what != "out":
+		return
 	match what:
+		"hide":
+			if game.hide_away(t[0]):
+				_chosen = []
+				Sfx.ui("zip")
+		"out":
+			if game.take_out():
+				_chosen = []
+				Sfx.ui("take")
 		"use":
 			if game.use(t[0]):
 				Sfx.ui("take")

@@ -77,6 +77,7 @@ func _draw() -> void:
 ## Who holds what, the camp, and where his things went.
 func _land() -> void:
 	var g := game as Land
+	_convoy(g)
 	for z: String in g._flags:
 		var own: String = g.states[z].own
 		var at := _spot(g._flags[z])
@@ -85,7 +86,19 @@ func _land() -> void:
 			draw_arc(at, 17.0 + 4.0 * sin(_t * 5.0), 0, TAU, 32, BLOOD, 4.0, true)
 		draw_line(at + Vector2(-5, 10), at + Vector2(-5, -14), INK, 3.0, true)
 		draw_colored_polygon([at + Vector2(-5, -15), at + Vector2(14, -10), at + Vector2(-5, -4)], c)
-		_tag(at + Vector2(0, 30), Tr.t("z_" + z), c.darkened(0.25))
+		_tag(at + Vector2(0, 30), Tr.t("z_" + z) + ("  · %d" % g._left_in(z) if own == "army" and g.spied(z) else ""), c.darkened(0.25))
+	for q in g.market.all:
+		if q.known:
+			var at := _spot(g.market.place(q))
+			draw_circle(at, 9.0, INK)
+			draw_circle(at, 6.5, SAND)
+			_tag(at + Vector2(0, 27), Tr.t("legend_trader"))
+	if g.stash.size():
+		var at := _spot(g.stash.at)
+		draw_rect(Rect2(at - Vector2(9, 6), Vector2(18, 13)), INK)
+		draw_rect(Rect2(at - Vector2(7, 4), Vector2(14, 9)), SAND)
+		draw_line(at + Vector2(-7, 0), at + Vector2(7, 0), INK, 1.5)
+		_tag(at + Vector2(0, 26), Tr.t("legend_stash"))
 	if g.camp.size():
 		var at := _spot(g.camp.at)
 		draw_colored_polygon([at + Vector2(-11, 8), at + Vector2(0, -11), at + Vector2(11, 8)], INK)
@@ -99,10 +112,33 @@ func _land() -> void:
 			var where: Vector3 = q.man.global_position if q.get("man") is Object and is_instance_valid(q.man) else q.at
 			_lost(_spot(where), "legend_thief")
 	for q in g._parked:
-		if q.has("seen"):
+		if q.has("seen") and not q.has("gone"):
 			var r: Variant = q.get("node")
 			var at := _spot(r.global_position if r is Object and is_instance_valid(r) else q.at)
 			draw_rect(Rect2(at - Vector2(5, 3.5), Vector2(10, 7)), INK)
+
+
+## The road it takes, and the truck itself when somebody told where it is.
+func _convoy(g: Land) -> void:
+	var v := g.convoy
+	if not v.active():
+		return
+	var road := PackedVector2Array()
+	for p in v.line:
+		road.append(_spot(Vector3(p.x, 0, p.y)))
+	for i in range(0, road.size() - 2, 4):
+		draw_line(road[i], road[i + 2], Color(PAPER, 0.9), 6.0, true)
+		draw_line(road[i], road[i + 2], BLOOD, 3.2, true)
+	var e := road[-1]
+	var d := (e - road[-6]).normalized()
+	draw_colored_polygon([e + d * 9.0, e - d * 5.0 + d.orthogonal() * 8.0, e - d * 5.0 - d.orthogonal() * 8.0], BLOOD)
+	if v.known or v.phase == Convoy.WAITING or v.truck != null:
+		var at := _spot(v.here())
+		draw_circle(at, 14.0, Color(PAPER, 0.95))
+		draw_circle(at, 11.5, BLOOD)
+		draw_rect(Rect2(at - Vector2(7, 4), Vector2(9, 7)), PAPER)
+		draw_rect(Rect2(at + Vector2(3, -2), Vector2(4, 5)), PAPER)
+		_tag(at + Vector2(0, 32), Tr.t("legend_convoy"), BLOOD.darkened(0.25))
 
 
 func _lost(at: Vector2, key: String) -> void:

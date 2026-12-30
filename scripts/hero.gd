@@ -222,8 +222,10 @@ func think(delta: float) -> void:
 			if gun == "smg":
 				# Light enough to run and shoot with.
 				speed = 2.6 if push < 0.8 else 3.9
+			elif gun == "lmg":
+				speed = 1.5
 		elif sprint and not tired and reloading <= 0.0 and push > 0.6:
-			speed = SPRINT
+			speed = SPRINT * (0.88 if gun == "lmg" else 1.0)
 		elif push < 0.62:
 			speed = WALK
 		else:
@@ -268,7 +270,7 @@ func nerve() -> float:
 
 
 func _power() -> float:
-	return 52.0 if gun == "smg" else super()
+	return {"smg": 52.0, "lmg": 60.0}.get(gun, super())
 
 
 func spread_now() -> float:

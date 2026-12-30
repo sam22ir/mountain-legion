@@ -45,6 +45,10 @@
 - Places of the open land: `Land._manned()` says which spots of a place are filled (the army all, another band the first `BAND`); count men with `_left_in()`, never by the spots alone.
   A `Stranger` with a `post` holds it or comes to take it; one whose `bond` is "foe" goes for the hero again when he sees him. Attackers take a place after `TAKE` seconds at the flag without the hero. `war` is saved.
   `land_test` has two checks of luck ("strangers fight the army", "a killer shoots"): about 1 run in 8 one of them misses; run it again before looking for a fault.
+- The richer land (he agreed to the list on 30 Dec 2026, `docs/open_world.md`): `convoy.gd` is a number on a line of roads until it is near the hero, then a jeep and a truck that are `led` along that line (`Ride.led`: no collisions, so nothing at the
+  roadside can hold them); a ride with `convoy` in `_parked` belongs to it, `gone` is a free slot, `loan` is what a beaten convoy left. `market.gd` + `trader.gd` + `trade_view.gd` are the smugglers: `Items.WORTH`, `Market.GAIN`, `Market.NEWS`.
+  `Land.pocket` survives a fall. `lmg` is found only in convoys. Extra men a convoy brings are spots with `extra` (`_manned()`).
+  Whoever is hit in a seat goes through `Ride.throw_out()`. New Darija lines of the smugglers (`s_hello`, `s_deal`) have no voice yet: the ElevenLabs credits were nearly used up and renew around 25 Jan 2027.
 - The small map (his ask, same day) is `Hud._mini()`, place and size in `Layout` (`mini`), on or off in the settings (`Quality.mini`). It shows soldiers only when the player could know of them.
 - `Sfx._turn` changes a player's loudness only in steps the ear notices: told every frame, Godot 4.7's sound thread crashed once in a few million frames.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone (`t_*`, `t2_*`): `voices`; the mountain: `night`.
@@ -86,7 +90,7 @@ xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-
 
 `tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time (`two` for the mountain; `tests/look.tscn` looks at any spot of the bare land); for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
 
-`tests/land_look.tscn -- at=60,340 hour=23 do=bag|phrase|map|ride:jeep|meet:1 out=/tmp/x` photographs a moment of the open land.
+`tests/land_look.tscn -- at=60,340 hour=23 do=bag|guns|phrase|map|ride:jeep|meet:1|convoy|smuggler|trade out=/tmp/x` photographs a moment of the open land.
 
 `tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
 

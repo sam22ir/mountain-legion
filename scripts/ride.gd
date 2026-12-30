@@ -28,6 +28,10 @@ var _up := Vector3.UP
 var _still := 0.0
 var _bump := 0.0
 var _rev := -1.0
+## Led along a line (convoy.gd says where it is): nothing at the side of the road holds it up.
+var led := false
+## Whom it has just hit, and when: once is enough.
+var _hit := {}
 
 
 static func make(g: Land, k: String, n: int, saved: Dictionary) -> Ride:
@@ -115,6 +119,7 @@ func has_seat() -> bool:
 func climb(p: Person) -> void:
 	riders.append(p)
 	p.seated = true
+	p.ride = self
 	p.velocity = Vector3.ZERO
 	p.want = Vector3.ZERO
 	p.aiming = false
@@ -137,6 +142,23 @@ func climb(p: Person) -> void:
 		Sfx.at("mule", global_position, -7.0)
 
 
+## Hit in his seat: he drops beside it and does not get up.
+func throw_out(p: Person) -> void:
+	var i := riders.find(p)
+	riders.erase(p)
+	p.ride = null
+	p.seated = false
+	p.figure.stay("")
+	p.figure.position = Vector3.ZERO
+	p.figure.rotation = Vector3(0, yaw, 0)
+	p._yaw = yaw
+	if p.gun_node:
+		p.gun_node.visible = true
+	p.global_position = _beside(maxi(i, 0)) + Vector3(0, 0.05, 0)
+	p.reset_physics_interpolation()
+	_emptied()
+
+
 ## Out he goes, on whichever side there is room.
 func leave(p: Person) -> void:
 	var i := riders.find(p)
@@ -144,6 +166,7 @@ func leave(p: Person) -> void:
 		return
 	riders.remove_at(i)
 	p.seated = false
+	p.ride = null
 	p._shape.disabled = false
 	p.figure.stay("")
 	p.figure.hold.influence = 1.0
@@ -153,6 +176,22 @@ func leave(p: Person) -> void:
 	p.figure.rotation = Vector3(0, yaw, 0)
 	p._yaw = yaw
 	p.set_physics_process(true)
+	p.global_position = _beside(i) + Vector3(0, 0.08, 0)
+	p.reset_physics_interpolation()
+	_emptied()
+
+
+func _emptied() -> void:
+	if riders.is_empty():
+		led = false
+		collision_layer = 1
+		speed = 0.0
+		if _hum:
+			_hum.stop()
+
+
+## Free ground next to the seat.
+func _beside(i: int) -> Vector3:
 	var out := Vector3.INF
 	var wide: float = KINDS[kind].size.x * 0.5 + 0.75
 	for d: Vector3 in [Vector3(-wide, 0, i * 0.8), Vector3(wide, 0, i * 0.8), Vector3(0, 0, KINDS[kind].size.z * 0.5 + 0.8), Vector3(0, 0, -KINDS[kind].size.z * 0.5 - 0.8)]:
@@ -163,13 +202,7 @@ func leave(p: Person) -> void:
 	if out == Vector3.INF:
 		var c := game.data.nearest_free(game.data.cell(global_position))
 		out = game.data.on_ground(Vector3(game.data.origin.x + c.x, 0, game.data.origin.y + c.y))
-	p.global_position = out + Vector3(0, 0.08, 0)
-	p.reset_physics_interpolation()
-	if riders.is_empty():
-		collision_layer = 1
-		speed = 0.0
-		if _hum:
-			_hum.stop()
+	return out
 
 
 ## stick: where the driver wants to go, as the thumb shows it.
@@ -200,7 +233,8 @@ func drive(stick: Vector2, delta: float) -> void:
 	if k.tank > 0.0 and not dry:
 		fuel = maxf(fuel - absf(speed) * delta * float(k.burn), 0.0)
 		if fuel <= 0.0:
-			game.hud.toast(Tr.t("no_fuel"))
+			if game.riding == self:
+				game.hud.toast(Tr.t("no_fuel"))
 			if _hum:
 				_hum.stop()
 
@@ -229,9 +263,12 @@ func _physics_process(delta: float) -> void:
 	var shape_yaw := Basis(Vector3.UP, yaw)
 	(get_child(0) as CollisionShape3D).transform = Transform3D(shape_yaw, Vector3(0, KINDS[kind].size.y * 0.5 + 0.28, 0))
 	var was := speed
-	move_and_slide()
+	if led:
+		velocity.y = 0.0
+	else:
+		move_and_slide()
 	_bump = maxf(_bump - delta, 0.0)
-	if is_on_wall() and absf(was) > 1.0:
+	if not led and is_on_wall() and absf(was) > 1.0:
 		var into := -get_wall_normal().dot(d * signf(was))
 		if into > 0.35:
 			speed = was * (1.0 - into) * 0.6
@@ -298,10 +335,13 @@ func _settle(k: float) -> void:
 
 func _run_over(d: Vector3) -> void:
 	for p: Person in game.people.duplicate():
-		if p == game.hero or not p.alive or riders.has(p) or p.side == game.hero.side:
+		if not p.alive or riders.has(p) or p.seated or p.side == riders[0].side or not p.is_in_group("shootable"):
 			continue
 		var o := p.global_position - global_position
 		if absf(o.y) < 1.5 and absf(o.dot(d)) < KINDS[kind].size.z * 0.5 + 0.5 and absf(o.dot(d.cross(Vector3.UP))) < KINDS[kind].size.x * 0.5 + 0.35:
-			p.take_hit(absf(speed) * 16.0, global_position, game.hero)
+			if p is Hero and (p as Hero).slip > 0.0 or game.stats.time - float(_hit.get(p, -9.0)) < 1.2:
+				continue
+			_hit[p] = game.stats.time
+			p.take_hit(absf(speed) * 16.0, global_position, riders[0])
 			speed *= 0.8
 			game.shake(0.2)

@@ -739,7 +739,7 @@ func _find_action() -> void:
 		return
 	var h := hero.global_position
 	for p in people:
-		if p is Soldier and not (p is Dog) and p.alive and p.mood != Soldier.Mood.FIGHT and not p._held:
+		if p is Soldier and not (p is Dog) and p.alive and p.mood != Soldier.Mood.FIGHT and not p._held and not p.seated:
 			var to := h - p.global_position
 			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.95 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.45:
 				action = {"key": "do_knife", "who": p}

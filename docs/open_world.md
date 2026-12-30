@@ -18,6 +18,10 @@ a poor and quiet corner for new players; loners live from smuggling.
 ## Order of work
 
 1. DONE in 0.13. Open world offline, 1 x 1 km: loot, backpack, survival, camp, one town, villages, the airbase, strangers played by the computer who understand the phrases.
+   Before going online he chose to make it rich for one player first (30 Dec 2026):
+   - DONE in 0.14: convoys to ambush, two smugglers who swap things and sell news, a hidden pocket.
+   - 0.15: a camp that grows (bigger chest, workbench, stable, guards who eat).
+   - 0.16: a goal (the airbase grows weaker with every free village, the army hits back, a last battle, a new season, small jobs for villagers).
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

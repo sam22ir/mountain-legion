@@ -20,8 +20,14 @@ const LIST := {
 	"big_bag": {"model": "bag", "size": 1.0, "stack": 1},
 	"rifle": {"model": "rifle", "size": 1.0, "stack": 1},
 	"smg": {"model": "smg", "size": 1.0, "stack": 1},
+	"lmg": {"model": "lmg", "size": 1.0, "stack": 1},
 }
-const GUNS := ["rifle", "smg"]
+const GUNS := ["rifle", "smg", "lmg"]
+## What one of it is worth in a swap: a loaf is three.
+const WORTH := {"bread": 3.0, "can": 5.0, "dates": 3.0, "flask": 4.0, "flask_empty": 1.0, "rags": 2.0, "medkit": 14.0, "rounds": 0.5, "rounds_smg": 0.2, "grenade": 6.0, "fuel": 9.0, "tent": 8.0, "coat": 8.0,
+	"big_bag": 14.0, "rifle": 12.0, "smg": 22.0, "lmg": 45.0}
+## What goes into the hidden pocket, and how much of it.
+const SMALL := {"bread": 1, "dates": 1, "rags": 2, "medkit": 1, "grenade": 1, "rounds": 10, "rounds_smg": 32}
 ## Which rounds go in which gun.
 const FEEDS := {"rifle": "rounds", "smg": "rounds_smg", "lmg": "rounds"}
 

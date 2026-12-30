@@ -84,6 +84,10 @@ func _ready() -> void:
 		await _band()
 	if want("siege"):
 		await _siege()
+	if want("convoy"):
+		await _convoy()
+	if want("market"):
+		await _market()
 	if want("disk"):
 		await _disk()
 	print("LOG END ", "PASSED" if bad == 0 else "%d FAILED" % bad)
@@ -736,3 +740,260 @@ func _disk() -> void:
 	await get_tree().process_frame
 	ok("back leads from the end to the title", main._screen == "title", main._screen)
 	Keep.drop(Game.SAVE)
+
+
+# ---------------------------------------------------------------- 0.14: the convoy, the smugglers, the pocket
+
+func _crew() -> Array:
+	return g.convoy.men.values().filter(func(m: Variant) -> bool: return is_instance_valid(m) and m.alive)
+
+
+## Sets the hero down beside its road, s metres along, and waits until it is near.
+func _lie_in_wait(ahead: float, side: float) -> void:
+	var c := g.convoy
+	c.left = 0.0
+	c.at = 60.0
+	var s := 60.0 + ahead
+	while g.ground.zone_at(c.spot(s), 40.0) != "" and s < c.total() - 60.0:
+		s += 10.0
+		c.at += 10.0
+	var out := Basis(Vector3.UP, c.way(s)) * Vector3(side, 0, 0)
+	await put(g.open_spot(c.spot(s) + out))
+	_alone()
+
+
+func _convoy() -> void:
+	Keep.drop(Land.FILE)
+	await begin({"mode": "land"})
+	await wait(1.0)
+	h.armour = 0.0
+	var c := g.convoy
+	_alone()
+	ok("none at once", not c.active() and c.next > g.clock + 1.0, c.next)
+	# The net of roads joins every place with every other.
+	var short := []
+	for a: String in g._flags:
+		for b: String in g._flags:
+			if a != b:
+				var w := c.route(a, b)
+				if w.size() < 20 or w[-1].distance_to(Vector2(g._flags[b].x, g._flags[b].z)) > 60.0:
+					short.append([a, b, w.size()])
+	ok("a road from every place to every other", short.is_empty(), short)
+	c.next = g.clock
+	await wait(0.3)
+	ok("the news comes first", c.phase == Convoy.WAITING and c.left > 100.0 and g.side_line() != "", [c.from, c.to, c.line.size()])
+	# It drives past a man who hides.
+	await _lie_in_wait(120.0, 26.0)
+	h.low = true
+	var top := 0
+	var far := 0.0
+	var fast := 0.0
+	var t := 0.0
+	var gap := [999.0, 0.0]
+	while c.active() and t < 60.0:
+		await wait(0.25)
+		t += 0.25
+		top = maxi(top, _crew().size())
+		if c.truck and c._due == 0:
+			if c.phase == Convoy.GO:
+				var p := c.truck.global_position
+				far = maxf(far, p.distance_to(c.spot(c._s[c.truck])))
+				fast = maxf(fast, c.truck.speed)
+				gap = [minf(gap[0], p.distance_to(c.jeep.global_position)), maxf(gap[1], p.distance_to(c.jeep.global_position))]
+		elif top > 0 and c.truck == null:
+			break
+	ok("it comes by with six men", top == 6, top)
+	ok("on its road, one behind the other", far < 5.0 and fast > 4.0 and gap[0] > 5.0 and gap[1] < 34.0, [far, fast, gap])
+	ok("and is gone again, men and all", c.active() and c.truck == null and _crew().is_empty() and c.crew.size() == 6, [c.phase, c.at, t])
+	# An ambush: a shot at the driver.
+	await _lie_in_wait(120.0, 9.0)
+	t = 0.0
+	while t < 40.0 and (c.truck == null or c._due > 0 or c.truck.global_position.distance_to(h.global_position) > 22.0):
+		await wait(0.1)
+		t += 0.1
+	var driver: Soldier = c.men[2]
+	driver.take_hit(999.0, h.global_position, h)
+	await wait(0.3)
+	ok("the driver drops beside his truck", not driver.alive and driver.ride == null and driver.global_position.distance_to(c.truck.global_position) < 5.0 and driver.global_position.y - g.data.height(driver.global_position.x, driver.global_position.z) < 0.4)
+	await wait(4.0)
+	var seated := _crew().filter(func(m: Soldier) -> bool: return m.seated).size()
+	ok("the others get down and look for him", c.phase == Convoy.FIGHT and seated == 0 and _crew().size() == 5, [c.phase, seated, _crew().size()])
+	for m in _crew():
+		m.take_hit(9999.0, h.global_position, h)
+	await wait(0.6)
+	ok("it is his", not c.active() and c.next > g.clock + 10.0)
+	var truck: Ride = null
+	for r in g.rides:
+		if r.kind == "truck" and r.global_position.distance_to(h.global_position) < 40.0:
+			truck = r
+	ok("the truck stays, with what it carried", truck != null and truck.trunk.count("medkit") == 2 and truck.trunk.count("rounds") >= 40, truck.trunk.slots if truck else [])
+	h.global_position = truck.global_position + Basis(Vector3.UP, truck.yaw) * Vector3(2.0, 0, 0)
+	await wait(0.4)
+	ok("he can open it", g.near_box().size() == 2 and g.near_box()[1] == truck.trunk)
+	g.pack = Bag.make(20)
+	truck.trunk.add("lmg", 1)
+	(g.hud as LandHud).open_bag()
+	await get_tree().process_frame
+	g.hud.view.do("all")
+	g.hud.view.do("close")
+	await wait(0.3)
+	ok("and take the machine gun", h.guns.has("lmg") and h.spare == g.pack.count("rounds"), [h.guns.keys(), h.gun, h.spare])
+	h.equip("lmg")
+	g._even(true)
+	h.reload()
+	await wait(5.2)
+	ok("which loads from the rifle rounds", h.in_mag > 20, h.in_mag)
+	g._get_on(truck)
+	await wait(0.3)
+	ok("he drives it away", g.riding == truck and truck.fuel > 5.0, truck.fuel)
+	g._save()
+	var id := truck.id
+	await begin(Land.read())
+	await wait(0.6)
+	h.armour = 0.0
+	c = g.convoy
+	ok("it is still his after a pause", g.riding != null and g.riding.id == id and g.riding.kind == "truck" and h.guns.has("lmg"), g.riding)
+	g._get_off()
+	# A car across the road, and nobody to be found.
+	c.plan()
+	await _lie_in_wait(120.0, 40.0)
+	h.low = true
+	t = 0.0
+	while t < 40.0 and (c.truck == null or c._due > 0):
+		await wait(0.1)
+		t += 0.1
+	var bar := Ride.make(g, "truck", g.free_slot(), {"at": c.spot(c._s[c.jeep] + 26.0) + Vector3(0, 0.3, 0), "yaw": c.way(c._s[c.jeep] + 26.0) + PI * 0.5, "fuel": 9.0})
+	g._parked[bar.id] = {"id": bar.id, "kind": "truck", "at": bar.position, "yaw": bar.yaw, "fuel": 9.0, "node": bar, "seen": true}
+	g.add_child(bar)
+	g.rides.append(bar)
+	t = 0.0
+	while t < 20.0 and c.phase == Convoy.GO:
+		await wait(0.1)
+		t += 0.1
+	ok("a car across the road stops it", c.phase == Convoy.HALT, [c.phase, t])
+	await wait(4.0)
+	ok("they get down to look", c.phase == Convoy.FIGHT, c.phase)
+	h.global_position = g.open_spot(h.global_position + Basis(Vector3.UP, c.way(c.at)) * Vector3(14, 0, 0)) + Vector3(0, 0.1, 0)
+	t = 0.0
+	while t < 150.0 and c.phase != Convoy.GO:
+		await wait(0.5)
+		t += 0.5
+	ok("they find nobody, and drive on", c.phase == Convoy.GO and c.crew.size() == 6, [c.phase, t, c.crew.size()])
+	var was := c.at
+	await wait(8.0)
+	ok("past the car", c.active() and c.at > was + 14.0, [was, c.at])
+	# Kept in the middle of it.
+	g._save()
+	await begin(Land.read())
+	await wait(0.5)
+	h.armour = 0.0
+	c = g.convoy
+	ok("on its way after a pause too", c.phase == Convoy.GO and c.crew.size() == 6 and c.line.size() > 20, [c.phase, c.at])
+	var to := c.to
+	var before := g._left_in(to)
+	g.states[to].dead = {0: g.clock}
+	await put(Vector3(-400, 0, 330) if to != "harbour" else Vector3(400, 0, -200))
+	c.vanish() if c.truck else null
+	c.at = c.total() - 10.0
+	await wait(1.5)
+	ok("where it arrives there are more soldiers", not c.active() and g._left_in(to) == before + Convoy.MORE, [to, before, g._left_in(to)])
+	var gone := g._parked.filter(func(q: Dictionary) -> bool: return q.has("convoy")).size()
+	ok("nothing of it is left over", gone == 0, gone)
+
+
+func _market() -> void:
+	Keep.drop(Land.FILE)
+	await begin({"mode": "land"})
+	await wait(1.0)
+	h.armour = 0.0
+	_alone()
+	g.convoy.next = 9999.0
+	var m := g.market
+	ok("two smugglers, one known", m.all.size() == 2 and m.all[0].known and not m.all[1].known and m.all[0].spot != m.all[1].spot, m.all.map(func(q: Dictionary) -> String: return q.spot))
+	var q := m.all[1]
+	await put(m.place(q) + Vector3(0, 0, 14))
+	await wait(2.0)
+	ok("he is at his fire", q.man != null and q.man.alive and q.known)
+	h.global_position = q.man.global_position + Vector3(0, 0, 1.6)
+	await wait(0.4)
+	ok("he will trade", g.action.get("key", "") == "do_trade", g.action.get("key", ""))
+	g.act()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var v: TradeView = g.hud.view
+	ok("the goods are shown", v != null and v._keys.size() > 5)
+	q.stock = Bag.make(15, [["medkit", 1], ["rounds", 40]])
+	g.pack = Bag.make(12, [["can", 3], ["rags", 2], ["bread", 1]])
+	g._even(true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var press := func(what: Array) -> void:
+		for k in v._keys:
+			if k.do is Array and k.do == what:
+				v.tap(k.r.get_center())
+				return
+	press.call(["want", 0])
+	press.call(["give", 0])
+	ok("one tin is not enough for a medical box", v.offered() == 5 and v.asked() == 19, [v.offered(), v.asked()])
+	v.do("swap")
+	ok("so he keeps it", g.pack.count("medkit") == 0 and g.pack.count("can") == 3)
+	press.call(["give", 0])
+	press.call(["give", 0])
+	press.call(["give", 1])
+	press.call(["give", 1])
+	v.do("swap")
+	ok("three tins and two bandages are", g.pack.count("medkit") == 1 and g.pack.count("can") == 0 and g.pack.count("rags") == 0 and q.stock.count("can") == 3 and h.bandages == 0, [g.pack.slots, q.stock.slots])
+	await get_tree().process_frame
+	press.call(["want", 0])
+	press.call(["want", 0])
+	ok("rounds go by tens", v.want.get(0, 0) == 20, v.want)
+	press.call(["want", 0])
+	press.call(["want", 0])
+	press.call(["want", 0])
+	ok("and back to none", v.want.get(0, 0) == 0, v.want)
+	# A full pack loses nothing.
+	g.pack = Bag.make(2, [["rounds", 40], ["rounds", 40]])
+	q.stock = Bag.make(15, [["coat", 1], ["rags", 1]])
+	ok("no room: nothing changes hands", m.swap(q, [["rounds", 30]], [["coat", 1]], []) == "full" and g.pack.count("rounds") == 80 and q.stock.count("coat") == 1, g.pack.slots)
+	# News.
+	g.pack = Bag.make(12, [["smg", 1], ["lmg", 1]])
+	ok("he sells what he knows", m.news() == ["convoy", "stash", "men"] and m.swap(q, [["lmg", 1]], [], ["convoy", "stash", "men"]) == "", m.news())
+	ok("the convoy", g.convoy.phase == Convoy.WAITING and g.convoy.known and g.convoy.left > 200.0)
+	ok("the chest", g.stash.size() > 0 and not g.stash.bag.empty() and g.data.is_free(g.stash.at) and g.stash.at.distance_to(h.global_position) > 60.0, g.stash.get("at", ""))
+	ok("the soldiers", g.spies.size() == 1, g.spies)
+	ok("and has no more to tell", m.news() == ["men"], m.news())
+	v.do("close")
+	# The pocket.
+	g.pack = Bag.make(12, [["medkit", 2], ["rounds", 30], ["fuel", 1]])
+	g._even(true)
+	ok("big things do not fit in the pocket", not g.hide_away("fuel") and g.pocket.is_empty())
+	ok("a medical box does", g.hide_away("medkit") and g.pocket == ["medkit", 1] and g.pack.count("medkit") == 1, g.pocket)
+	ok("one thing at a time", g.hide_away("rounds") and g.pocket == ["rounds", 10] and g.pack.count("medkit") == 2 and g.pack.count("rounds") == 20, [g.pocket, g.pack.slots])
+	g.hide_away("medkit")
+	var told := m.keep()
+	g._save()
+	await begin(Land.read())
+	await wait(0.5)
+	ok("smugglers, chest and pocket are kept", g.market.keep().size() == 2 and g.market.all[1].spot == told[1].spot and g.stash.size() > 0 and g.pocket == ["medkit", 1] and g.spies.size() == 1, [g.pocket, g.spies])
+	h.armour = 0.4
+	h.take_hit(9999.0, h.global_position + Vector3.FORWARD, null)
+	await wait(2.6)
+	var k := Land.read()
+	k["wake"] = "shore"
+	await begin(k)
+	await wait(0.5)
+	ok("he wakes with what was in the pocket", g.pocket == ["medkit", 1] and g.pack.count("medkit") == 0, g.pocket)
+	# They move on.
+	g.market.all[0].until = 0.0
+	var was: String = g.market.all[0].spot
+	await put(Vector3(-330, 0, 372))
+	await wait(1.5)
+	ok("after some days they are elsewhere", g.market.all[0].spot != was and not g.market.all[0].known, [was, g.market.all[0].spot])
+	# An old save knows nothing of all this.
+	k = Land.read()
+	for n: String in ["convoy", "market", "pocket", "spies"]:
+		k.erase(n)
+	k["wake"] = "shore"
+	await begin(k)
+	await wait(0.5)
+	ok("an older save goes on", g.market.all.size() == 2 and not g.convoy.active() and g.convoy.next > g.clock)
