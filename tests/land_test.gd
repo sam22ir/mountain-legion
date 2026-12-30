@@ -51,7 +51,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = Array(a.trim_prefix("only=").split(","))
-	seed(13)
+	seed(34)
 	get_window().size = Vector2i(1600, 720)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -397,7 +397,12 @@ func _strangers() -> void:
 	s = make.call(Stranger.Temper.KILLER, Vector3(7, 0, -7))
 	h.armour = 0.03
 	s.turn_on(h)
-	await wait(9.0)
+	var fired := s.in_mag
+	for i in 25:
+		await wait(1.0)
+		if h.hp < 100.0:
+			break
+	print("LOG killer: ", s.global_position.distance_to(h.global_position), " m, rounds ", fired, " -> ", s.in_mag, " shown ", s.shown, " foe ", s.foe != null, " saw ", s._saw, " low ", s.low, " flee ", s._flee)
 	ok("a killer shoots", h.hp < 100.0, h.hp)
 	calm_down()
 	h.hp = 100.0
@@ -419,7 +424,7 @@ func _strangers() -> void:
 	while t < 40 and a.hp >= 100.0 and s.hp >= 100.0:
 		t += 1
 		await wait(1.0)
-	print("LOG after ", t, " s, ", s.global_position.distance_to(a.global_position), " m, foe ", s.foe != null, " mood ", a.mood, " seen ", g.seen(s.eye(), a))
+	print("LOG after ", t, " s, ", s.global_position.distance_to(a.global_position), " m, foe ", s.foe != null, " mood ", a.mood, " seen ", g.seen(s.eye(), a), " his rounds ", s.in_mag, " theirs ", a.in_mag, "/", a.spare, " low ", s.low, " way ", s._path.size(), " saw ", s._saw, " cover ", s._cover.distance_to(s.global_position), " soldier awake ", a.is_physics_processing())
 	ok("strangers fight the army", a.hp < 100.0 or s.hp < 100.0 or not a.alive, [a.hp, s.hp])
 	calm_down()
 

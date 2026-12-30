@@ -37,6 +37,7 @@ var _saw := false
 var _react := 0.0
 var _rest := 0.0
 var _burst := 0
+var _hold_t := 0.0
 var _duck := 0.0
 var _flee := 0.0
 
@@ -436,11 +437,14 @@ func _war(delta: float) -> void:
 		_flee = 14.0
 		return
 	# As with soldiers: he does not shoot from where the hero cannot see him.
-	if (foe == game.hero and d > 4.5 and shown <= 0.0) or (d > 24.0 and (not _saw or _path.size() > 0) and foe != game.hero):
+	if (foe == game.hero and d > 4.5 and shown <= 0.0) or (d > 28.0 and not (_saw and _hold_t > 0.0)):
 		low = false
 		aiming = false
 		walk_to(last_seen, 4.2, delta, 7.0)
+		# No way there: he shoots from where he is.
+		_hold_t = 4.0 if _path.is_empty() else 0.0
 		return
+	_hold_t = maxf(_hold_t - delta, 0.0)
 	if lost > 3.0:
 		low = false
 		walk_to(last_seen, 2.8, delta, 1.5)
@@ -448,6 +452,9 @@ func _war(delta: float) -> void:
 	_cover_t -= delta
 	if _cover_t <= 0.0:
 		_cover = game.find_cover(self, last_seen)
+		if _cover != Vector3.INF and _cover.distance_to(last_seen) > 24.0:
+			# Too far off to hit anyone from.
+			_cover = Vector3.INF
 		_cover_t = randf_range(5.0, 9.0)
 	var there := _cover != Vector3.INF and Vector2(_cover.x - global_position.x, _cover.z - global_position.z).length() < 0.7
 	if _cover != Vector3.INF and not there:
