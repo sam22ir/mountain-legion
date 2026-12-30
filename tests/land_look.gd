@@ -10,7 +10,7 @@ func _ready() -> void:
 	add_child(main)
 	await main.open()
 	var p: PackedStringArray = o.at.split(",")
-	DirAccess.remove_absolute("user://land.dat")
+	Keep.drop(Land.FILE)
 	var saved := {"mode": "land", "at": Vector3(float(p[0]), 0, float(p[1])), "clock": float(o.hour), "pack": [12, [["bread", 2], ["flask", 1], ["rags", 3], ["rounds", 22], ["grenade", 2], ["fuel", 1], ["can", 2], ["dates", 1], ["coat", 1]]],
 		"food": 72.0, "water": 41.0, "warm": 90.0, "hp": 86.0, "guns": {"rifle": 5}, "gun": "rifle"}
 	if o.has("camp"):

@@ -41,6 +41,10 @@
   `godot --headless -s tools/godot/bake_land.gd`. Houses: `tools/blender/build_town.py` (walls on whole metres, doors centred on whole metres), what is in them: `tools/land/buildings.json` (written by it). Pictures of things: `tools/godot/draw_items.tscn`.
 - Never build nodes in a worker thread: Godot's renderer does not promise it. `LandStage._jobs` does it in slices of 1.5 ms. `land.gdshader` is a copy of `ground.gdshader` with the heights read from a picture: change both.
 - Emulated mouse presses arrive before the touch that made them: a screen that closes on a press must not let the same finger through (`LandHud._bag_t`).
+- Saved games go through `Keep` (`write`, `read`, `drop`), never straight through `FileAccess`: the new one is written beside the old, and `.old` is read when the first is broken.
+- Places of the open land: `Land._manned()` says which spots of a place are filled (the army all, another band the first `BAND`); count men with `_left_in()`, never by the spots alone.
+  A `Stranger` with a `post` holds it or comes to take it; one whose `bond` is "foe" goes for the hero again when he sees him. Attackers take a place after `TAKE` seconds at the flag without the hero. `war` is saved.
+  `land_test` has two checks of luck ("strangers fight the army", "a killer shoots"): about 1 run in 8 one of them misses; run it again before looking for a fault.
 - The small map (his ask, same day) is `Hud._mini()`, place and size in `Layout` (`mini`), on or off in the settings (`Quality.mini`). It shows soldiers only when the player could know of them.
 - `Sfx._turn` changes a player's loudness only in steps the ear notices: told every frame, Godot 4.7's sound thread crashed once in a few million frames.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone (`t_*`, `t2_*`): `voices`; the mountain: `night`.

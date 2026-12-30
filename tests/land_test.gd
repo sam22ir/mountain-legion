@@ -56,7 +56,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.open()
-	DirAccess.remove_absolute(Land.FILE)
+	Keep.drop(Land.FILE)
 	await begin({"mode": "land"})
 	await wait(1.0)
 	ok("starts with a rifle and a tent", h.gun == "rifle" and h.in_mag == 5 and g.pack.count("tent") == 1 and h.spare == 12, [h.gun, h.in_mag, h.spare, g.pack.slots])
@@ -80,6 +80,12 @@ func _ready() -> void:
 		await _keep()
 	if want("fall"):
 		await _fall()
+	if want("band"):
+		await _band()
+	if want("siege"):
+		await _siege()
+	if want("disk"):
+		await _disk()
 	print("LOG END ", "PASSED" if bad == 0 else "%d FAILED" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -566,3 +572,167 @@ func _fall() -> void:
 	await wait(3.0)
 	var kept := Land.read()
 	ok("the killer takes everything", kept.crowd[1].get("thief", false) and Bag.back(kept.crowd[1].bag).count("medkit") >= 1 and kept.stats.thief == s.called, kept.stats.get("thief", ""))
+
+
+# ---------------------------------------------------------------- what the audit of 0.13 found (30 Dec 2026)
+
+func _alone() -> void:
+	g._patrol_t = 9999.0
+	g._meet_t = 9999.0
+	for q in g.crowd:
+		q["gone"] = 99999.0
+	calm_down()
+
+
+func _off(z: String, d: float) -> Vector3:
+	for k in 36:
+		var p: Vector3 = g._flags[z] + Vector3(cos(k * TAU / 36.0), 0, sin(k * TAU / 36.0)) * d
+		if g.data.is_free(p):
+			return p
+	return g._flags[z] + Vector3(d, 0, 0)
+
+
+func _theirs() -> Array:
+	return g.people.filter(func(p: Person) -> bool: return p is Stranger and p.alive and p.has_meta("spot"))
+
+
+## A place another band has taken: it can be won back, and they do not forget who their enemy is.
+func _band() -> void:
+	Keep.drop(Land.FILE)
+	await begin({"mode": "land"})
+	await wait(1.0)
+	for z: String in ["west", "town"]:
+		h.armour = 0.0
+		h.hp = 100.0
+		var first: Dictionary = g._spots.filter(func(q: Dictionary) -> bool: return q.zone == z)[0]
+		await put(first.at + Vector3(0, 0, 40.0))
+		_alone()
+		g.states[z] = {"own": "other", "dead": {}, "gift": -9}
+		h.low = true
+		await wait(20.0)
+		h.low = false
+		var them := _theirs()
+		ok("a band holds " + z, them.size() in [1, 2, 3] and g._left_in(z) == 3, [them.size(), g._left_in(z)])
+		var s: Stranger = them[0]
+		s.foe = null
+		ok("and stays where it stands", s.global_position.distance_to(s.post) < 6.0, s.global_position.distance_to(s.post))
+		h.global_position = g.data.on_ground(s.global_position + s.forward() * 6.0) + Vector3(0, 0.1, 0)
+		await wait(2.0)
+		ok("they know the hero again", s.foe == h or g._heat > 0.0, s.foe)
+		h.global_position = g.data.on_ground(g._flags[z] + Vector3(1.4, 0, 0)) + Vector3(0, 0.1, 0)
+		await wait(4.0)
+		for s2 in g._spots:
+			# A town is wide: he goes round to each of them.
+			if s2.zone == z and int(s2.i) < Land.BAND and not g.states[z].dead.has(s2.i):
+				h.global_position = g.data.on_ground(s2.at + Vector3(0, 0, 36)) + Vector3(0, 0.1, 0)
+				await wait(2.5)
+				for p in _theirs():
+					p.take_hit(9999.0, h.global_position, h)
+				await wait(0.5)
+		h.global_position = g.data.on_ground(g._flags[z] + Vector3(1.4, 0, 0)) + Vector3(0, 0.1, 0)
+		for q in g.piles:
+			q.bag = Bag.make(2)
+		g.drops.clear()
+		await wait(0.6)
+		ok("all three dead: the flag can be raised", g._left_in(z) == 0 and g.action.get("key", "") == "do_flag", [g._left_in(z), g.action.get("key", "")])
+	# He walks away while they stand there: they are put away without a word.
+	g.states.west = {"own": "other", "dead": {}, "gift": -9}
+	await put(_off("west", 40.0))
+	calm_down()
+	await wait(3.0)
+	for p in _theirs():
+		p.foe = null
+	h.global_position = g.data.on_ground(g._flags.harbour) + Vector3(0, 0.1, 0)
+	g.land.settle(h.global_position)
+	await wait(2.0)
+	ok("far away they are put away", _theirs().is_empty(), _theirs().size())
+
+
+## An attack that nobody stops takes the place; it goes on after a pause; a hero at the flag stops it.
+func _siege() -> void:
+	Keep.drop(Land.FILE)
+	await begin({"mode": "land"})
+	await wait(1.0)
+	for by: String in ["army", "other"]:
+		h.armour = 0.0
+		h.hp = 100.0
+		g.bleeding = false
+		await put(_off("west", 68.0))
+		_alone()
+		h.low = true
+		g.states.west = {"own": "free", "dead": {}, "gift": 0}
+		g.war = {"zone": "west", "by": by, "left": 0.05, "on": false}
+		await wait(3.0)
+		ok("%s: they come though the hero is 68 m off" % by, g.war.get("on", false) and g.war.men.size() >= 3, g.war)
+		var t := 3.0
+		while g.war.size() and t < 150.0:
+			await wait(1.0)
+			g.bleeding = false
+			g.food = 80.0
+			g.water = 80.0
+			h.hp = 100.0
+			t += 1.0
+		ok("%s: they stay at the flag and take it" % by, g.states.west.own == by and t > 40.0 and t < 150.0, [t, g.states.west.own])
+		if by == "other":
+			ok("and hold it", _theirs().size() == 3, _theirs().size())
+	h.low = false
+	calm_down()
+	g.states.west = {"own": "free", "dead": {}, "gift": 0}
+	g.war = {"zone": "west", "by": "army", "left": 100.0, "on": false}
+	g._save()
+	await begin(Land.read())
+	await wait(0.5)
+	ok("an attack on its way is still coming after a pause", g.war.get("zone", "") == "west" and g.war.left > 90.0, g.war)
+	g.war = {}
+	# Sleep is no meal.
+	h = g.hero
+	_alone()
+	g.clock = 22.0
+	g.food = 0.0
+	g.water = 0.0
+	h.hp = 20.0
+	await g._sleep()
+	ok("nobody sleeps his hunger away", g.food <= 0.0 and g.water <= 0.0 and h.hp <= 20.0, [g.food, g.water, h.hp])
+	g.food = 60.0
+	g.water = 60.0
+	g.clock = 46.0
+	calm_down()
+	await g._sleep()
+	ok("a fed man heals", h.hp > 60.0 and g.food < 60.0, [g.food, h.hp])
+
+
+## Saves that were cut short, and the story that asks before it is thrown away.
+func _disk() -> void:
+	var f := "user://keep_test.dat"
+	Keep.drop(f)
+	ok("nothing saved, nothing read", Keep.read(f).is_empty())
+	Keep.write(f, {"n": 1})
+	Keep.write(f, {"n": 2})
+	ok("the last one is read", Keep.read(f).get("n") == 2)
+	var raw := FileAccess.get_file_as_bytes(f)
+	for part in [raw.size() / 2, 2, 0]:
+		var w := FileAccess.open(f, FileAccess.WRITE)
+		w.store_buffer(raw.slice(0, part))
+		w.close()
+		ok("cut short at %d of %d: the one before" % [part, raw.size()], Keep.read(f).get("n") == 1, Keep.read(f))
+	Keep.write(f, {"n": 3})
+	ok("and it goes on from there", Keep.read(f).get("n") == 3 and not FileAccess.file_exists(f + ".new"))
+	DirAccess.rename_absolute(f, f + ".new")
+	ok("stopped between two names", Keep.read(f).get("n") == 3)
+	Keep.drop(f)
+	ok("thrown away", Keep.read(f).is_empty())
+	Keep.write(Game.SAVE, {"step": 7, "chapter": 1})
+	main._title()
+	await get_tree().process_frame
+	main._from_start(2, main._title)
+	await get_tree().process_frame
+	ok("a story kept is not replaced without asking", main.game == null and main._screen == "gear" and main._saved().step == 7, main._screen)
+	Keep.drop(Game.SAVE)
+	await main.play({"chapter": 1})
+	main.game.over = true
+	main._end(true, {"time": 1.0, "kills": 0, "shots": 0, "seen": 1, "letters": []})
+	ok("after chapter one comes chapter two", main._saved().get("chapter", 0) == 2, main._saved())
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await get_tree().process_frame
+	ok("back leads from the end to the title", main._screen == "title", main._screen)
+	Keep.drop(Game.SAVE)

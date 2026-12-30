@@ -17,6 +17,8 @@ const CELL := Vector3(20.0, 0, -82.0)
 ## How far away the click of a thrown stone is noticed.
 const STONE_HEARD := 13.0
 const CAVE := Vector3(-74.0, 0, -95.0)
+## Where the story is kept.
+const SAVE := "user://save.dat"
 
 var data: WorldData
 var stage: Stage
@@ -1283,7 +1285,7 @@ func _sleepers() -> void:
 		if p == hero or p.seated:
 			continue
 		var d := p.global_position.distance_to(h)
-		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Stranger and p.foe != null) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
+		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Stranger and (p.foe != null or p.on_the_way())) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
 		p.set_physics_process(awake)
 		p.figure.visible = d < 48.0
 		p.figure.tree.active = d < 48.0
@@ -1431,6 +1433,5 @@ func _save() -> void:
 	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
 		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "side": side.states() if side else {}, "chapter": chapter, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
 	_save_more(d)
-	var f := FileAccess.open("user://save.dat", FileAccess.WRITE)
-	f.store_var(d)
-	hud.toast(Tr.t("checkpoint"))
+	if Keep.write(SAVE, d):
+		hud.toast(Tr.t("checkpoint"))

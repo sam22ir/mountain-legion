@@ -254,10 +254,7 @@ func _arranged() -> void:
 
 
 func _saved() -> Dictionary:
-	if not FileAccess.file_exists("user://save.dat"):
-		return {}
-	var v: Variant = FileAccess.open("user://save.dat", FileAccess.READ).get_var()
-	return v if v is Dictionary else {}
+	return Keep.read(Game.SAVE)
 
 
 func _title() -> void:
@@ -292,7 +289,7 @@ func _title() -> void:
 	row.add_theme_constant_override("separation", 12)
 	story.add_child(row)
 	for n in 2:
-		var b := _button(row, Tr.t("chapter_%d" % (n + 1)), func() -> void: play({"chapter": n + 1}))
+		var b := _button(row, Tr.t("chapter_%d" % (n + 1)), func() -> void: _from_start(n + 1, _title))
 		b.custom_minimum_size.x = 144
 	open_.add_child(_label(Tr.t("land_mode") + ":  " + Tr.t("land_sub"), 19, SAND))
 	for l: Label in [story.get_child(0), open_.get_child(0)]:
@@ -345,13 +342,26 @@ func _fallen(box: Control, kept: Dictionary) -> void:
 
 ## Asks once before a whole land is thrown away.
 func _sure(back: Callable) -> void:
-	var box := _open("pause" if game else "gear")
-	box.add_child(_label(Tr.t("land_new"), 42, PAPER, true))
-	box.add_child(_label(Tr.t("land_sure"), 24, SAND))
-	_button(box, Tr.t("back"), back, true)
-	_button(box, Tr.t("yes"), func() -> void:
-		DirAccess.remove_absolute(Land.FILE)
+	_ask(Tr.t("land_new"), Tr.t("land_sure"), back, func() -> void:
+		Keep.drop(Land.FILE)
 		play({"mode": "land"}))
+
+
+## A chapter from its beginning. Its first checkpoint takes the place of the story kept so far, so that is asked first.
+func _from_start(chapter: int, back: Callable) -> void:
+	var go := func() -> void: play({"chapter": chapter})
+	if int(_saved().get("step", 0)) > 0:
+		_ask(Tr.t("chapter_%d" % chapter), Tr.t("story_sure"), back, go)
+	else:
+		go.call()
+
+
+func _ask(what: String, warning: String, back: Callable, yes: Callable) -> void:
+	var box := _open("gear" if game == null else ("end" if game.over else "pause"))
+	box.add_child(_label(what, 42, PAPER, true))
+	box.add_child(_label(warning, 24, SAND))
+	_button(box, Tr.t("back"), back, true)
+	_button(box, Tr.t("yes"), yes)
 
 
 func _clear() -> void:
@@ -413,7 +423,7 @@ func _pause() -> void:
 		_button(box, Tr.t("leave"), _title)
 		_button(box, Tr.t("restart"), func() -> void: _sure(_pause))
 	else:
-		_button(box, Tr.t("restart"), func() -> void: play({"chapter": game.chapter}))
+		_button(box, Tr.t("restart"), func() -> void: _from_start(game.chapter, _pause))
 		_button(box, Tr.t("to_title"), _title)
 	_settings(box, _pause)
 
@@ -508,7 +518,11 @@ func _end(won: bool, stats: Dictionary) -> void:
 		box.add_child(g)
 		if stats.seen == 0:
 			box.add_child(_label(Tr.t("stat_quiet"), 22, SAND, true))
-		DirAccess.remove_absolute("user://save.dat")
+		if game.chapter == 1:
+			# Whoever stops here goes on with chapter two.
+			Keep.write(Game.SAVE, {"chapter": 2})
+		else:
+			Keep.drop(Game.SAVE)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 16
 	box.add_child(gap)
@@ -519,7 +533,7 @@ func _end(won: bool, stats: Dictionary) -> void:
 	else:
 		var here := {"chapter": game.chapter}
 		_button(box, Tr.t("again"), func() -> void: play(_saved() if int(_saved().get("chapter", 1)) == here.chapter and not _saved().is_empty() else here), true)
-		_button(box, Tr.t("restart"), func() -> void: play(here))
+		_button(box, Tr.t("restart"), func() -> void: _from_start(here.chapter, func() -> void: _end(false, stats)))
 
 
 func _process(delta: float) -> void:
@@ -535,7 +549,9 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _screen == "gear":
+		if _screen == "loading":
+			return
+		if _screen == "gear" or _screen == "end":
 			_title()
 		elif _screen == "arrange":
 			_arranged()

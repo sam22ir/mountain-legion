@@ -42,7 +42,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shots="):
 			dir = a.substr(6)
-	DirAccess.remove_absolute("user://save.dat")
+	Keep.drop(Game.SAVE)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.open()

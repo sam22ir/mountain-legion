@@ -29,7 +29,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.open()
-	DirAccess.remove_absolute(Land.FILE)
+	Keep.drop(Land.FILE)
 	await _go({"mode": "land"})
 	# A round through every place, by way of the roads.
 	for z: String in ["harbour", "farm6", "west", "post3", "cross", "farm5", "farm1", "post0", "town", "post1", "farm7", "east", "post4", "base", "ruin3", "high", "ruin4"]:

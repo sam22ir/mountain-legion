@@ -13,16 +13,14 @@ var claimed := {}
 
 
 func _ready() -> void:
-	if FileAccess.file_exists(FILE):
-		var v: Variant = FileAccess.open(FILE, FileAccess.READ).get_var()
-		if v is Dictionary:
-			points = v.get("points", 0)
-			have = v.get("have", {})
-			claimed = v.get("claimed", {})
+	var v := Keep.read(FILE)
+	points = v.get("points", 0)
+	have = v.get("have", {})
+	claimed = v.get("claimed", {})
 
 
 func _save() -> void:
-	FileAccess.open(FILE, FileAccess.WRITE).store_var({"points": points, "have": have, "claimed": claimed})
+	Keep.write(FILE, {"points": points, "have": have, "claimed": claimed})
 	changed.emit()
 
 

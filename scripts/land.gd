@@ -20,6 +20,10 @@ const TOWERS := [Vector3(268, 4.42, -271), Vector3(130, 4.42, -274), Vector3(390
 ## The night is short and the day is long: seconds for one hour.
 const DAY_HOUR := 88.0
 const NIGHT_HOUR := 38.0
+## So many of another band hold a place they took.
+const BAND := 3
+## Seconds the attackers must stand at the flag, with the hero away from it, to take the place.
+const TAKE := 40.0
 const PLACE_NAMES := ["harbour", "west", "cross", "east", "high", "town", "base"]
 
 var glass: LandHud
@@ -79,10 +83,7 @@ var _starting := true
 
 
 static func read() -> Dictionary:
-	if not FileAccess.file_exists(FILE):
-		return {}
-	var v: Variant = FileAccess.open(FILE, FileAccess.READ).get_var()
-	return v if v is Dictionary else {}
+	return Keep.read(FILE)
 
 
 # ---------------------------------------------------------------- the beginning
@@ -200,6 +201,10 @@ func _people(saved: Dictionary) -> void:
 		_raise_camp()
 	for q in piles:
 		_show_pile(q)
+	var w: Dictionary = saved.get("war", {})
+	if w.size() and _flags.has(w.zone) and states[w.zone].own == "free":
+		# If they were already there, they come again: a moment to get ready.
+		war = {"zone": w.zone, "by": w.by, "left": maxf(w.left, 15.0), "on": false}
 	if saved.get("riding", -1) >= 0 and not fresh:
 		_wheels(true)
 		for r in rides:
@@ -237,7 +242,7 @@ func _begin(_n: int, _fresh := false) -> void:
 func _goal_now() -> void:
 	goal_at = Vector3.INF
 	if war.size():
-		hud.set_goal(Tr.t("g_war") % [Tr.t("z_" + war.zone), int(maxf(war.left, 0.0)) / 60, int(maxf(war.left, 0.0)) % 60] if not war.on else Tr.t("g_hold") % Tr.t("z_" + war.zone))
+		hud.set_goal(Tr.t("g_war") % [Tr.t("z_" + war.zone), int(maxf(war.left, 0.0)) / 60, int(maxf(war.left, 0.0)) % 60] if not war.on else (Tr.t("g_taking") % [Tr.t("z_" + war.zone), ceili(TAKE - war.held)] if war.held > 1.0 else Tr.t("g_hold") % Tr.t("z_" + war.zone)))
 		goal_at = _flags[war.zone]
 		return
 	# The nearest place that is not free yet; no arrow, only its name: finding it is the game.
@@ -282,9 +287,15 @@ func _make_spots() -> void:
 func _left_in(z: String) -> int:
 	var n := 0
 	for s in _spots:
-		if s.zone == z and not states[z].dead.has(s.i):
+		if s.zone == z and _manned(s) and not states[z].dead.has(s.i):
 			n += 1
 	return n
+
+
+## The army fills every spot of a place, another band only the first few.
+func _manned(s: Dictionary) -> bool:
+	var own: String = states[s.zone].own
+	return own == "army" or own == "other" and int(s.i) < BAND
 
 
 ## Men stand up in the places the hero comes near, and are put away again when he is far.
@@ -295,13 +306,13 @@ func _garrisons() -> void:
 		var d := Vector2(h.x - s.at.x, h.z - s.at.z).length()
 		var man: Variant = s.man
 		if man != null and is_instance_valid(man):
-			if d > 84.0 and man.global_position.distance_to(h) > 70.0 and man.mood != Soldier.Mood.FIGHT:
+			if d > 84.0 and man.global_position.distance_to(h) > 70.0 and not (man.mood == Soldier.Mood.FIGHT if man is Soldier else man.foe != null):
 				_put_away(man)
 				if s.dog and is_instance_valid(s.dog):
 					_put_away(s.dog)
 				s.man = null
 				s.dog = null
-		elif st.own in ["army", "other"] and not st.dead.has(s.i) and d < (56.0 if not _starting else 50.0) and (d > 30.0 or _starting or not in_view(data.on_ground(s.at) + Vector3.UP, 1.1)):
+		elif _manned(s) and not st.dead.has(s.i) and d < (56.0 if not _starting else 50.0) and (d > 30.0 or _starting or not in_view(data.on_ground(s.at) + Vector3.UP, 1.1)):
 			s.man = false
 			_queue.append(_stand_up.bind(s))
 
@@ -309,14 +320,16 @@ func _garrisons() -> void:
 func _stand_up(s: Dictionary) -> void:
 	if s.man is Object and is_instance_valid(s.man):
 		return
+	if not _manned(s):
+		# The place has changed hands while he was waiting for his turn.
+		s.man = null
+		return
 	var z: Dictionary = ground.zones[s.zone]
 	if states[s.zone].own == "other":
 		# Another band holds it: three of them, and they do not talk.
-		if int(s.i) > 2:
-			s.man = null
-			return
 		var o := _stranger({"id": 900 + s.i, "called": NAMES[(s.i * 5 + s.zone.length()) % NAMES.size()], "who": FACES[s.i % FACES.size()], "temper": Stranger.Temper.KILLER, "bond": "foe", "trust": -5, "bag": [12, [["rounds", 10], ["rags", 1]]], "gun": "smg" if s.i == 0 else "rifle", "hp": 100.0, "met": true, "at": data.on_ground(s.at), "trail": PackedVector2Array(), "trail_i": 0, "stay": Vector3.INF})
 		o.set_meta("spot", [s.zone, s.i])
+		o.post = data.on_ground(s.at)
 		s.man = o
 		return
 	var kinds: Array = POSTS[z.kind]
@@ -464,15 +477,18 @@ func _wars(delta: float) -> void:
 	var d := at.distance_to(hero.global_position)
 	if war.on:
 		var left := 0
+		var there := false
 		for m: Variant in war.men:
 			if is_instance_valid(m) and m.alive and people.has(m):
 				left += 1
+				there = there or m.global_position.distance_to(at) < 9.0
+		war.held = war.held + delta if there and d > 9.0 else maxf(war.held - delta, 0.0)
 		if left == 0 and _queue.is_empty():
 			glass.banner(Tr.t("held") % Tr.t("z_" + war.zone), "")
 			_worth("held_%s_%d" % [war.zone, int(clock / 24.0)], 1)
 			war = {}
 			_save()
-		elif d > 110.0 or war.left < -420.0:
+		elif d > 110.0 or war.left < -420.0 or war.held >= TAKE:
 			_fall_of(war.zone, war.by)
 		return
 	if war.left > 0.0:
@@ -486,6 +502,7 @@ func _wars(delta: float) -> void:
 		return
 	war.on = true
 	war["men"] = []
+	war["held"] = 0.0
 	glass.banner(Tr.t("they_come"), Tr.t("z_" + war.zone))
 	Sfx.ui("spotted")
 	# They come from the side away from the hero, out of the picture.
@@ -501,21 +518,30 @@ func _attacker(z: String, by: String, from: Vector3, to: Vector3, i: int) -> voi
 	var c := ground.nearest_free(ground.cell(from))
 	var p := Vector3(data.origin.x + c.x, 0, data.origin.y + c.y)
 	if by == "army":
-		var s := _soldier(p, [p, to + Vector3(i * 1.5 - 3.0, 0, 2.0)] as Array[Vector3], 0.0, ["rifle", "smg", "rifle", "rifle", "rifle"][i], ["soldier", "sergeant", "grenadier", "soldier", "soldier"][i], 9.0)
+		# One place to go to, and there he stays.
+		var s := _soldier(p, [to + Vector3(i * 1.5 - 3.0, 0, 2.0)] as Array[Vector3], 0.0, ["rifle", "smg", "rifle", "rifle", "rifle"][i], ["soldier", "sergeant", "grenadier", "soldier", "soldier"][i], 9.0)
 		s.squad = "war"
 		s.pace = 2.6
 		s.wary = true
-		s._beat_i = 1
 		war.men.append(s)
 	else:
 		var o := _stranger({"id": 950 + i, "called": NAMES[(i * 7 + 3) % NAMES.size()], "who": FACES[i], "temper": Stranger.Temper.KILLER, "bond": "foe", "trust": -5, "bag": [12, [["rounds", 14], ["rags", 2]]], "gun": "smg" if i == 1 else "rifle", "hp": 100.0, "met": true, "at": data.on_ground(p), "trail": PackedVector2Array(), "trail_i": 0, "stay": Vector3.INF})
 		o.foe = hero
 		o.last_seen = to
+		o.post = data.on_ground(to + Vector3(i * 1.8 - 1.8, 0, 2.0))
 		war.men.append(o)
 
 
 func _fall_of(z: String, by: String) -> void:
 	states[z] = {"own": by, "dead": {}, "gift": -9}
+	for m: Variant in war.get("men", []):
+		if is_instance_valid(m) and m is Stranger and m.alive and people.has(m):
+			# Those who took it are those who hold it.
+			for s in _spots:
+				if s.zone == z and _manned(s) and not (s.man is Object and is_instance_valid(s.man)):
+					s.man = m
+					m.set_meta("spot", [z, s.i])
+					break
 	war = {}
 	_banner(z)
 	glass.banner(Tr.t("lost_place") % Tr.t("z_" + z), Tr.t("lost_army" if by == "army" else "lost_other"))
@@ -1061,7 +1087,10 @@ func put_down_gun(what: String, to: Bag = null) -> bool:
 	if to:
 		if to.add(what, 1) > 0:
 			return false
-		pack.add(Items.FEEDS[what], mag)
+		var over_ := pack.add(Items.FEEDS[what], mag)
+		if over_ > 0:
+			# No room left in the pack for what was in the gun.
+			lay(Items.FEEDS[what], over_, hero.global_position + hero.forward() * 0.7)
 	else:
 		lay(what, 1, hero.global_position + hero.forward() * 0.7, mag)
 	hero.guns.erase(what)
@@ -1203,10 +1232,12 @@ func _sleep() -> void:
 	var h := fposmod(clock, 24.0)
 	clock += (30.4 if h > 6.4 else 6.4) - h
 	land.set_hour(clock)
-	food = maxf(food - 14.0, 5.0)
-	water = maxf(water - 18.0, 5.0)
+	# An empty stomach or an open wound heals nobody, and sleep is no meal.
+	if food > 0.0 and water > 0.0 and not bleeding:
+		hero.hp = minf(hero.hp + 45.0, hero.max_hp)
+	food = maxf(food - 14.0, minf(food, 5.0))
+	water = maxf(water - 18.0, minf(water, 5.0))
 	warm = 100.0
-	hero.hp = minf(hero.hp + 45.0, hero.max_hp)
 	for q in crowd:
 		q.at = q.at if q.get("man") else data.on_ground(Vector3(_newcomer(0, hero.global_position).at))
 	await _wait(0.5)
@@ -1510,7 +1541,9 @@ func _clean(dt: float) -> void:
 			bodies.remove_at(i)
 	# Men of a patrol who have lost their way are gone when nobody looks.
 	for p in people.duplicate():
-		if p is Soldier and p.alive and p.squad in ["road", "war", "help"] and p.global_position.distance_to(h) > 105.0:
+		if p.global_position.distance_to(h) < 105.0 or not p.alive or war.get("men", []).has(p):
+			continue
+		if p is Soldier and p.squad in ["road", "war", "help"] or p is Stranger and p.id >= 950 and not p.has_meta("spot"):
 			_put_away(p)
 	for id: String in emptied.keys():
 		if clock - float(emptied[id]) > 41.0:
@@ -1673,6 +1706,9 @@ func _on_died(p: Person) -> void:
 		if s.has_meta("spot"):
 			var m: Array = s.get_meta("spot")
 			states[m[0]].dead[m[1]] = clock
+			if states[m[0]].own == "other" and _left_in(m[0]) == 0:
+				glass.banner(Tr.t("cleared") % Tr.t("z_" + m[0]), Tr.t("cleared_sub"))
+				_goal_now()
 		for q in crowd:
 			if q.get("man") is Object and q.man == s:
 				q["man"] = null
@@ -1776,7 +1812,9 @@ func _store(dead: bool) -> void:
 		d["at"] = hero.global_position if riding == null else riding.global_position
 	if camp.size():
 		d["camp"] = {"at": camp.at, "yaw": camp.yaw, "chest": camp.chest.keep()}
-	FileAccess.open(FILE, FileAccess.WRITE).store_var(d)
+	if war.size():
+		d["war"] = {"zone": war.zone, "by": war.by, "left": war.left}
+	Keep.write(FILE, d)
 
 
 ## Where he can wake up again: the camp, every free place, the shore.

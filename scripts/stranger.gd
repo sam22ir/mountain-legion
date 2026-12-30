@@ -27,6 +27,8 @@ var shown := 0.0
 var met := false
 ## A killer who smiles: seconds until he shows what he is.
 var mask := -1.0
+## The place he holds or has come to take. Whoever has none walks the roads.
+var post := Vector3.INF
 var lost := 0.0
 var last_seen := Vector3.INF
 var _watch := 0.0
@@ -307,6 +309,12 @@ func think(delta: float) -> void:
 			if a:
 				foe = a
 				last_seen = a.global_position
+		if foe == null and bond == "foe" and gun != "" and _finds(h, to, d):
+			# He had lost him, not forgiven him.
+			foe = h
+			lost = 0.0
+			_react = randf_range(0.5, 1.1)
+			figure.stay("")
 		if foe:
 			_saw = foe.global_position.distance_to(global_position) < 34.0 and not (foe.concealed() and d > 6.0) and game.seen(eye(), foe)
 			if _saw:
@@ -342,7 +350,29 @@ func think(delta: float) -> void:
 		want = Vector3.ZERO
 		_yaw = lerp_angle(_yaw, yaw_of(to), 1.0 - exp(-4.0 * delta))
 		return
+	if post != Vector3.INF:
+		_stand_guard(delta)
+		return
 	_travel(delta)
+
+
+## An enemy he had lost comes into sight again.
+func _finds(h: Hero, to: Vector3, d: float) -> bool:
+	if not h.alive or h.concealed() and d > 6.0:
+		return false
+	var far := 27.0
+	if h.exposed <= 0.0 and not land._lit(h.global_position):
+		far *= lerpf(1.0, 0.46, land.land.gloom)
+	return d < far and (d < 4.0 or absf(wrapf(yaw_of(to) - _yaw, -PI, PI)) < 1.9) and game.seen(eye(), h)
+
+
+func on_the_way() -> bool:
+	return post != Vector3.INF and post.distance_to(global_position) > 3.0
+
+
+func _stand_guard(delta: float) -> void:
+	if walk_to(post, 2.6 if post.distance_to(global_position) > 12.0 else 1.5, delta, 1.0):
+		_yaw += sin(game.stats.time * 0.6 + id) * delta * 0.7
 
 
 func _meet() -> void:
