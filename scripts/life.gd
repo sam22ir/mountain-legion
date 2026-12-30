@@ -245,10 +245,8 @@ func _make_crows(c: Vector2) -> void:
 	_flocks.append({"at": data.on_ground(Vector3(c.x, 0, c.y)), "birds": birds, "up": false, "t": 0.0})
 
 
-func _make_goat(home: Vector2, i: int) -> void:
-	var n: Node3D = (load("res://art/places/%s.glb" % ["goat_a", "goat_b"][i % 2]) as PackedScene).instantiate()
-	add_child(n)
-	var mats: Array[ShaderMaterial] = []
+static func dress_goat(n: Node3D, i: int) -> Array:
+	var mats := []
 	var coat: Color = [Color(0.10, 0.075, 0.06), Color(0.62, 0.52, 0.40), Color(0.24, 0.15, 0.09), Color(0.74, 0.70, 0.62)][i % 4]
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		m.extra_cull_margin = 0.5
@@ -258,10 +256,24 @@ func _make_goat(home: Vector2, i: int) -> void:
 			s.set_shader_parameter("tint", coat if k == 0 else Color(0.30, 0.26, 0.20))
 			m.set_surface_override_material(k, s)
 			mats.append(s)
+	return mats
+
+
+func _make_goat(home: Vector2, i: int) -> void:
+	var n: Node3D = (load("res://art/places/%s.glb" % ["goat_a", "goat_b"][i % 2]) as PackedScene).instantiate()
+	add_child(n)
+	var mats := dress_goat(n, i)
 	n.position = data.on_ground(Vector3(home.x + _r.randfn(0, 2.4), 0, home.y + _r.randfn(0, 2.0)))
 	n.rotation.y = _r.randf() * TAU
 	n.scale = Vector3.ONE * _r.randf_range(0.8, 1.05)
 	_goats.append({"node": n, "mats": mats, "home": home, "to": n.position, "wait": _r.randf() * 5.0, "pace": 0.0, "stride": _r.randf() * 6.0, "graze": 1.0, "fear": 0.0, "say": _r.randf_range(4, 25)})
+
+
+## Film scenes look from the side, where the beams are only painted strips.
+var _film := false
+func film(on: bool) -> void:
+	_film = on
+	_level = -1
 
 
 ## Behind the loading screen: everything that would otherwise be drawn for the first time in the middle of the game.
@@ -308,7 +320,7 @@ func _up(f: Dictionary, from: Vector3) -> void:
 func _process(delta: float) -> void:
 	var fighting := false
 	if game and is_instance_valid(game) and game.hero:
-		centre = game._cam_at
+		centre = game.film.middle() if _film else game._cam_at
 		fighting = game._heat > 0.3
 	else:
 		var c := get_viewport().get_camera_3d()
@@ -334,9 +346,9 @@ func _air_moves(delta: float) -> void:
 		for i in _wisps.size():
 			_wisps[i].visible = i < [6, 5, 3, 0][_level]
 		# From the low camera of the title they would only be scratches in the sky.
-		_shafts.visible = _level < 3 and game != null
+		_shafts.visible = _level < 3 and game != null and not _film
 		var mist := stage.get_node("Valley/Mist") as Node3D
-		mist.visible = _level < 3
+		mist.visible = _level < 3 and not _film
 	_wisp_mat.set_shader_parameter("middle", centre)
 	for w in _wisps:
 		w.position += Vector3(1.0, 0, 0.35) * float(w.get_meta("pace")) * delta
@@ -461,7 +473,7 @@ func _goat(g: Dictionary, delta: float) -> void:
 		return
 	g.fear = maxf(g.fear - delta, 0.0)
 	if g.fear <= 0.0 and game and is_instance_valid(game) and game.hero:
-		# Idir raised them; only a man who runs at them makes them step aside.
+		# Mourad raised them; only a man who runs at them makes them step aside.
 		var h := game.hero
 		if h.global_position.distance_to(n.position) < 2.6 and h.speed_flat() > 3.0:
 			scare(h.global_position, 3.5)

@@ -102,6 +102,19 @@ def war():
         write(f"mg_{k}", c, 0.95, 0.15)
 
 
+def voices():
+    """Spoken lines, t_*.src; alone: python3 prepare_elevenlabs.py <folder> voices"""
+    for f in sorted(os.listdir(SRC)):
+        if f.startswith("t_"):
+            x = trim(load(f[:-4]), 0.04, 0.02, 0.03)
+            write("voice_tmp", x, 0.9, 0.06)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/voice_tmp.wav", "-c:a", "libvorbis", "-q:a", "4", f"{OUT}/voice/{f[:-4]}.ogg"])
+            os.remove(f"{OUT}/voice_tmp.wav")
+
+
+if len(sys.argv) > 2 and sys.argv[2] == "voices":
+    voices()
+    sys.exit()
 if len(sys.argv) > 2 and sys.argv[2] == "war":
     war()
     sys.exit()
@@ -121,9 +134,4 @@ for n, count, peak in (("step", 6, 0.6), ("step_wood", 5, 0.65), ("bush", 4, 0.5
         write(f"{n}_{i}", c, peak, 0.05)
 for n, peak in (("wind", 0.45), ("fire", 0.6), ("radio", 0.5), ("engine", 0.6), ("heart", 0.8)):
     loop(n, load(n + "_0"), peak, 0.25 if n == "heart" else 0.6)
-for f in sorted(os.listdir(SRC)):
-    if f.startswith("t_"):
-        x = trim(load(f[:-4]), 0.04, 0.02, 0.03)
-        write("voice_tmp", x, 0.9, 0.06)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/voice_tmp.wav", "-c:a", "libvorbis", "-q:a", "4", f"{OUT}/voice/{f[:-4]}.ogg"])
-        os.remove(f"{OUT}/voice_tmp.wav")
+voices()

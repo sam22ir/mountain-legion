@@ -245,6 +245,11 @@ func _process(delta: float) -> void:
 		f[0].light_energy = f[1] * (0.78 + 0.16 * sin(_t * 11.0 + f[2]) + 0.13 * sin(_t * 23.7 + f[2] * 2.0))
 
 
+## These fires are about to be taken away.
+func forget(gone: Array[Node]) -> void:
+	_fires = _fires.filter(func(f: Array) -> bool: return not gone.has(f[0]))
+
+
 func show_all(at: Vector3) -> void:
 	for n: String in _sets:
 		puff(n, at)

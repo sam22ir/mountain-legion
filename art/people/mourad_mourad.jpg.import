@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqcnkjns52bkl"
-path.s3tc="res://.godot/imported/idir_idir.jpg-22a12813c5a47fb4f4e3b076f7c18d56.s3tc.ctex"
-path.etc2="res://.godot/imported/idir_idir.jpg-22a12813c5a47fb4f4e3b076f7c18d56.etc2.ctex"
+uid="uid://tfvnx3qlpxc7"
+path.s3tc="res://.godot/imported/mourad_mourad.jpg-c738d3ed8093492f431b94f4c742ece1.s3tc.ctex"
+path.etc2="res://.godot/imported/mourad_mourad.jpg-c738d3ed8093492f431b94f4c742ece1.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b9dd95e4544091053e5abbd8cdac0cbb"
+"md5": "5c57c1783998d38ea285cbc18524338a"
 }
 
 [deps]
 
-source_file="res://art/people/idir_idir.jpg"
-dest_files=["res://.godot/imported/idir_idir.jpg-22a12813c5a47fb4f4e3b076f7c18d56.s3tc.ctex", "res://.godot/imported/idir_idir.jpg-22a12813c5a47fb4f4e3b076f7c18d56.etc2.ctex"]
+source_file="res://art/people/mourad_mourad.jpg"
+dest_files=["res://.godot/imported/mourad_mourad.jpg-c738d3ed8093492f431b94f4c742ece1.s3tc.ctex", "res://.godot/imported/mourad_mourad.jpg-c738d3ed8093492f431b94f4c742ece1.etc2.ctex"]
 
 [params]
 

@@ -455,7 +455,7 @@ func _process(delta: float) -> void:
 	_hint_t = maxf(_hint_t - delta, 0.0)
 	_line_t += delta
 	_lock_t += delta
-	_talk_k = move_toward(_talk_k, 1.0 if game.talking else 0.0, delta * 3.5)
+	_talk_k = move_toward(_talk_k, 1.0 if game.talking and not game.filming else 0.0, delta * 3.5)
 	for q in _toasts:
 		q.t += delta
 	_toasts = _toasts.filter(func(q: Dictionary) -> bool: return q.t < 3.0)

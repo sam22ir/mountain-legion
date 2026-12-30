@@ -18,6 +18,8 @@ var _tension := 0.0
 var _voice: AudioStreamPlayer
 var _heart: AudioStreamPlayer
 var _fear := 0.0
+var _score: AudioStreamPlayer
+var _filming := false
 
 
 func _ready() -> void:
@@ -47,6 +49,9 @@ func _ready() -> void:
 	_voice = AudioStreamPlayer.new()
 	_voice.volume_db = -2.5
 	add_child(_voice)
+	_score = AudioStreamPlayer.new()
+	_score.stream = load("res://audio/music_film.ogg")
+	add_child(_score)
 	_heart = _loop("heart", -80.0)
 	_wind = _loop("wind", -13.0)
 	_songbirds = _loop("birds", -24.0)
@@ -138,6 +143,14 @@ func hush() -> void:
 	_voice.stop()
 
 
+## The music of a film scene, from the beginning or from a certain second; the game's own steps back for it.
+func film(on_now: bool, from := 0.0) -> void:
+	_filming = on_now
+	if on_now:
+		_score.volume_db = -30.0
+		_score.play(from)
+
+
 ## How close the hero is to falling, 0 to 1: his own heart is all he hears.
 func fear(k: float) -> void:
 	_fear = k
@@ -151,6 +164,12 @@ func tension(k: float) -> void:
 func _process(delta: float) -> void:
 	var s := 1.0 - exp(-1.6 * delta)
 	var under := -9.0 if _voice.playing else 0.0
+	if _score.playing:
+		_score.volume_db = move_toward(_score.volume_db, (-9.0 + under * 0.55) if _filming else -60.0, delta * (22.0 if _filming else 14.0))
+		if _score.volume_db <= -59.0:
+			_score.stop()
+	if _filming:
+		under = -40.0
 	# Birds fall silent when shooting starts and are slow to sing again.
 	_songbirds.volume_db = lerpf(_songbirds.volume_db, lerpf(-15.0, -60.0, clampf(_tension * 2.0, 0.0, 1.0)), s * (1.0 if _tension > 0.2 else 0.12))
 	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension) + under, s * 0.6)

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dn31abn7v2vpt"
-path="res://.godot/imported/idir.glb-78b538f09fef237c0b8c4835973350a6.scn"
+uid="uid://361g6cjckxyh"
+path="res://.godot/imported/mourad.glb-dca055922ae8377a258564401ac874e9.scn"
 
 [deps]
 
-source_file="res://art/people/idir.glb"
-dest_files=["res://.godot/imported/idir.glb-78b538f09fef237c0b8c4835973350a6.scn"]
+source_file="res://art/people/mourad.glb"
+dest_files=["res://.godot/imported/mourad.glb-dca055922ae8377a258564401ac874e9.scn"]
 
 [params]
 

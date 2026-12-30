@@ -155,6 +155,10 @@
   "id": "aHuYpRFQ8AYQqfUiSWKI",
   "prompt": "1940s light machine gun, three separate single heavy shots with silence between them, outdoors, punchy, short tail"
  },
+ "music_film": {
+  "id": "nrR7T7IfMQfRpShIHKOH",
+  "prompt": "Instrumental film score, mournful and proud North African mountain theme: oud, gasba, low cellos, bendir; 70 s"
+ },
  "pain_0": {
   "id": "apcZEUNujZ3DNwM5wsqX",
   "prompt": "Young man grunting once in pain through clenched teeth, short, close, no words"
@@ -290,14 +294,29 @@
   "prompt": "غدوة، نتا هو الجبل.",
   "voice": "Youssef - Earthy and Captivating"
  },
+ "t_c_4": {
+  "id": "VWAWkYjxOLtRtrlrrGkK",
+  "prompt": "[tired, worried] راح يرجعو.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "t_c_5": {
+  "id": "pRBDNWWztEnKbpiKpq7J",
+  "prompt": "[calm, determined] خليهم يرجعو. حنا هنا.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
  "t_i_1": {
   "id": "A0RObYmbBo21eUuCJm2L",
   "prompt": "[angry] داو خويا.",
   "voice": "Ben Chamsou - Podcast Host"
  },
+ "t_i_2": {
+  "id": "YH3DisGRc7L5bsloJOKY",
+  "prompt": "[quiet, uneasy] عمري ما تيريت على راجل.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
  "t_l_1": {
-  "id": "VoiFhgGtPeh9Eq3HDdNX",
-  "prompt": "نتا ولد الراعي. إيدير.",
+  "id": "nbW0ixPS2WQcpthkUceV",
+  "prompt": "نتا ولد الراعي. مراد.",
   "voice": "Youssef - Earthy and Captivating"
  },
  "t_l_2": {
@@ -315,6 +334,16 @@
   "prompt": "زوج عساسين عند القنطرة. بلا حس. نستناك فوق الكدية.",
   "voice": "Youssef - Earthy and Captivating"
  },
+ "t_l_5": {
+  "id": "2THxShr1Nf0j02fxg1pl",
+  "prompt": "[serious] مليح. نهار تولي ساهلة عليك، رجعلي مكحلتي.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t_o_1": {
+  "id": "GzsL28hI5zkULwd3O2D4",
+  "prompt": "[cold, quiet] جيبولي الراعي.",
+  "voice": "Rannox Elion - Dark Villain Cinematic"
+ },
  "t_open_1": {
   "id": "aEe5HqZa0dmdmPkGKCVc",
   "prompt": "[sad] جاو مع الفجر. وكي وصل نص النهار، تالة ولات دخان.",
@@ -323,6 +352,11 @@
  "t_open_2": {
   "id": "lsM33453FqqJsMyGQAc2",
   "prompt": "[sad] كنت فوق الجبل مع المعيز. شفت كلش.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t_open_3": {
+  "id": "oUm4XNePtOlMAnE65lwY",
+  "prompt": "[sad] وداو يانيس معاهم. تلفت لورا، مرة وحدة برك.",
   "voice": "Ben Chamsou - Podcast Host"
  },
  "t_r_1": {
@@ -341,8 +375,8 @@
   "voice": "Youssef - Earthy and Captivating"
  },
  "t_y_1": {
-  "id": "nbRMQBldrjiZWcppSHrs",
-  "prompt": "[surprised, weak] إيدير؟ قالولي كامل ماتو.",
+  "id": "TaRT2q8oLaCB0PnDEA86",
+  "prompt": "[surprised, weak] مراد؟ قالولي كامل ماتو.",
   "voice": "Rayan - Friendly & Natural Arabic "
  },
  "t_y_2": {

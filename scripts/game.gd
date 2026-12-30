@@ -29,6 +29,9 @@ var fx: Fx
 var hud: Hud
 var camera: Camera3D
 var talking := false
+## A film scene has the picture (scenes.gd); everything else waits.
+var filming := false
+var film: Scenes
 var step := 0
 var radio_done := false
 var brother_done := false
@@ -104,6 +107,9 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
 	camera.current = true
+	film = Scenes.new()
+	film.game = self
+	add_child(film)
 	step = saved.get("step", 0)
 	stats = saved.get("stats", stats).duplicate(true)
 	taken = saved.get("taken", []).duplicate()
@@ -156,7 +162,7 @@ func _people(saved: Dictionary) -> void:
 	hero = Hero.new()
 	var starts := [Vector3(-27.5, 0, 97.5), Vector3(-15, 0, 80), Vector3(-34, 0, 27), Vector3(-30, 0, 21), Vector3(-14, 0, 17), Vector3(-6, 0, 6), Vector3(16, 0, -78), Vector3(8, 0, -72)]
 	var at: Vector3 = saved.get("at", starts[clampi(step, 0, starts.size() - 1)])
-	_add(hero, "idir", at, -0.6 if step == 0 else 0.3)
+	_add(hero, "mourad", at, -0.6 if step == 0 else 0.3)
 	hero.name = "Hero"
 	hero.figure.hold.influence = 1.0
 	# What the pouch holds when a try begins.
@@ -327,8 +333,7 @@ func _begin(n: int, fresh := false) -> void:
 		0:
 			goal("g_talk", lakhdar.global_position)
 			if fresh:
-				await _wait(0.6)
-				await say([["idir", "t_open_1"], ["idir", "t_open_2"]])
+				await film.tala()
 				hint("h_move")
 		1:
 			goal("g_bridge", Vector3(8, 0, 42))
@@ -392,11 +397,12 @@ func _process(delta: float) -> void:
 	if hero == null:
 		return
 	_camera(delta)
-	RenderingServer.global_shader_parameter_set("hero_at", hero.get_global_transform_interpolated().origin)
+	if not filming:
+		RenderingServer.global_shader_parameter_set("hero_at", hero.get_global_transform_interpolated().origin)
 
 
 func _physics_process(delta: float) -> void:
-	if hero == null or over:
+	if hero == null or over or filming:
 		return
 	stats.time += delta
 	_watch(delta)
@@ -494,7 +500,7 @@ func _after_ambush() -> void:
 		await _wait(1.4)
 	lakhdar.look_at_yaw = Person.yaw_of(h - lakhdar.global_position)
 	meziane.look_at_yaw = Person.yaw_of(h - meziane.global_position)
-	await say([["lakhdar", "t_a_1"], ["lakhdar", "t_a_2"], ["idir", "t_a_3"], ["lakhdar", "t_a_4"]])
+	await film.ambush()
 	hero.grenades += 1
 	hero.bandages += 1
 	hero.hp = hero.max_hp
@@ -548,7 +554,7 @@ func _blow() -> void:
 	if _radio_noise:
 		_radio_noise.stop()
 	Sfx.at("mast", at, 3.0)
-	_fell_mast(false)
+	film.radio(at)
 	noise(at, 90.0, hero, true)
 	_goals_base()
 	_save()
@@ -584,7 +590,7 @@ func _ending() -> void:
 	for p in people:
 		if p is Soldier:
 			p.set_physics_process(false)
-	await say([["lakhdar", "t_c_1"], ["idir", "t_c_2"], ["lakhdar", "t_c_3"]])
+	await film.ending()
 	over = true
 	_worth("chapter", 2)
 	stats["shots"] = hero.shots + int(stats.get("shots", 0))
@@ -597,7 +603,7 @@ func say(lines: Array) -> void:
 	for l: Array in lines:
 		_talk_skip = false
 		hud.line(l[0], l[1])
-		var c: Person = {"idir": hero, "lakhdar": lakhdar, "meziane": meziane, "yanis": yanis}.get(l[0])
+		var c: Person = {"mourad": hero, "lakhdar": lakhdar, "meziane": meziane, "yanis": yanis}.get(l[0])
 		if c and c.busy <= 0.0:
 			c.figure.play_upper("talk", 1.1)
 		var spoken := Sfx.say(l[1])
@@ -614,6 +620,7 @@ func say(lines: Array) -> void:
 
 func skip_line() -> void:
 	_talk_skip = true
+	film._next = true
 
 
 func _wait(t: float) -> void:
@@ -777,19 +784,13 @@ func act() -> void:
 
 func _talk_first() -> void:
 	step = -1
-	hero._yaw = Person.yaw_of(lakhdar.global_position - hero.global_position)
-	lakhdar.look_at_yaw = Person.yaw_of(hero.global_position - lakhdar.global_position)
-	await say([["lakhdar", "t_l_1"], ["idir", "t_i_1"], ["lakhdar", "t_l_2"], ["lakhdar", "t_l_3"]])
-	hero.give("rifle", 10)
-	await say([["lakhdar", "t_l_4"]])
+	await film.rifle()
 	_begin(1)
 
 
 func _talk_ridge() -> void:
 	step = -1
-	for c: Comrade in [lakhdar, meziane]:
-		c.look_at_yaw = Person.yaw_of(hero.global_position - c.global_position)
-	await say([["meziane", "t_r_1"], ["lakhdar", "t_r_2"], ["lakhdar", "t_r_3"]])
+	await film.ridge()
 	hero.add_rounds("rifle", 10)
 	hero.hp = hero.max_hp
 	hud.toast(Tr.t("got_ammo") % 10)
@@ -818,12 +819,10 @@ func _free() -> void:
 	Sfx.at("lock", hero.global_position, 0.0)
 	brother_done = true
 	_worth("brother", 1)
-	create_tween().tween_property(_cell_door, "rotation:y", _cell_door.rotation.y - 1.9, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	yanis.figure.stay("")
-	await _wait(0.5)
 	yanis.global_position = data.on_ground(CELL + Basis(Vector3.UP, deg_to_rad(-30.0)) * Vector3(0, 0, 0.9)) + Vector3(0, 0.1, 0)
 	yanis.hold_at = data.on_ground(CELL + Basis(Vector3.UP, deg_to_rad(-30.0)) * Vector3(0, 0, 3.0))
-	await say([["yanis", "t_y_1"], ["idir", "t_y_2"], ["yanis", "t_y_3"]])
+	await film.cell()
 	yanis.hold_at = Vector3.INF
 	yanis.leader = hero
 	_goals_base()
@@ -1181,6 +1180,7 @@ func warm_up() -> void:
 		add_child(n)
 		n.global_position = at + Vector3(x, 0, 0)
 		x += 0.8
+	film._dome.visible = true
 	fx.show_all(at)
 	stage.life.show_all(at)
 	bullets.show_one(at)
@@ -1190,6 +1190,7 @@ func warm_up() -> void:
 	for n in shown:
 		n.queue_free()
 	fx.hide_all()
+	film._dome.visible = false
 
 
 func _camera(delta: float) -> void:
@@ -1234,7 +1235,7 @@ func _camera(delta: float) -> void:
 			lead = lead * 0.85 + lean * 0.3 if _aim_hold > 0.0 else lean
 	# No further than leaves the hero himself in the open part of the glass, clear of the thumbs.
 	lead /= maxf(Vector2(lead.x / 8.4, lead.z / (4.5 if lead.z < 0.0 else 7.0)).length(), 1.0)
-	if talking:
+	if talking and not filming:
 		far = 10.5
 	# Smoothed twice: it sets off as gently as it arrives.
 	_look_to = _look_to.lerp(lead, 1.0 - exp(-4.5 * delta))
@@ -1246,10 +1247,22 @@ func _camera(delta: float) -> void:
 	_shake = maxf(_shake - delta * 1.9, 0.0)
 	var t := Time.get_ticks_msec() * 0.001
 	var jolt := Vector3(sin(t * 61.0), cos(t * 53.0), sin(t * 47.0)) * _shake * _shake * 0.9
-	var el := deg_to_rad(54.0 if not talking else 44.0)
-	var focus := _cam_at + _look + Vector3(0, 0.7, -0.9 if not talking else 0.2)
+	var el := deg_to_rad(54.0 if filming or not talking else 44.0)
+	var focus := _cam_at + _look + Vector3(0, 0.7, -0.9 if filming or not talking else 0.2)
 	camera.global_position = focus + Vector3(0, sin(el), cos(el)) * _dist + jolt
 	camera.look_at(focus + jolt * 0.4)
+
+
+## After a film scene: straight to where the player's eye belongs.
+func settle_camera() -> void:
+	_cam_at = hero.global_position
+	_look = Vector3.ZERO
+	_look_to = Vector3.ZERO
+	_aim_hold = 0.0
+	_dist = 17.5
+	_dist_to = 17.5
+	_shake = 0.0
+	_camera(0.0)
 
 
 func _save() -> void:

@@ -2,11 +2,16 @@
 
 - Samir's choices (29 Dec 2026): fictional colony, never named as a real country; Android first; real-time 3D; tilted camera;
   stealth, tactical and deadly, comrades only in some places; story missions in an open map. The title is not decided.
-  The hero's story in `scripts/tr.gd` is a proposal he has not approved yet.
+  The hero is Mourad (was Idir; he renamed him on 30 Dec 2026 and kept the rest: young shepherd, burned village Tala, brother Yanis).
 - The font is IBM Plex Sans Arabic. All text lives in `scripts/tr.gd` in English, Arabic and French.
 - Every new person must keep the body settings in `tools/blender/build_characters.py`: all share one skeleton and `art/people/moves.res`.
 - Long-gun poses are not clips: `weapon_hold.gd` turns the chest and bends both arms to the gun every frame.
 - After changing a model used in the valley, delete `world/mesh/` and bake again.
+
+- Film scenes (he asked, 30 Dec 2026): `cine.gd` is the camera, light, bars and skipping; `scenes.gd` the seven films; `extra.gd` the actors (never the game's own people);
+  `gaze.gd` turns heads. Every scene must end well when skipped at any moment: `film.tscn -- scene=all` checks it. Look at one with `scene=tala out=<folder> every=1.3 lang=ar`.
+  Build all actors at the start, behind `curtain()`: making six men stops a phone for a moment. No focus blur: in Vulkan "mobile" it blurs the faces too.
+- Faces: `SPEAKERS` in `build_characters.py` get 2048 pictures; the upper left quarter of every person's picture is skin (`person.gdshader` puts no weave there), eyes in its corner.
 
 - Sounds: ElevenLabs downloads go through `tools/audio/prepare_elevenlabs.py`; prompts and ids are in `docs/sounds.json`. The story is
   spoken in Algerian Darija (`audio/voice/<text key>.ogg`) whatever the text language; the Arabic subtitles are the spoken words.
@@ -21,7 +26,7 @@
   standing plainly in the picture (`Game.plain`: well inside the rim, not under a button) for 0.4 s (`Soldier.shown`), until then he walks closer; (b) `_camera()` slides and
   zooms where the gun points, and backs off while an attacker is out of view; the hero must stay clear of the thumbs; (c) `Hud._far_arrows`: red = coming for you, sand filling up = noticing you.
   Check: the bot's `LOG picture` line must show both "unseen" numbers 0; `tests/view.tscn` prints how far the player sees each way.
-- Nature sounds: `prepare_elevenlabs.py <folder> nature`.
+- Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone: `voices`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
 - Rules he agreed to on 29 Dec 2026 ("do all what you said", after `docs/audit.md`): a shot gives a bush away; nobody off the screen shoots the hero;
@@ -50,6 +55,7 @@
 ```
 godot --headless --import
 godot --headless --fixed-fps 60 res://tests/bot.tscn -- god until=600      # must end with won=true
+godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```
 

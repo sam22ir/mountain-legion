@@ -1,6 +1,6 @@
 class_name Hero
 extends Person
-## Idir. Reads the controls and turns them into a careful or a desperate man.
+## Mourad. Reads the controls and turns them into a careful or a desperate man.
 
 const WALK := 1.7
 const RUN := 4.3
@@ -396,6 +396,8 @@ func near_miss(by: Person) -> void:
 
 
 func take_hit(damage: float, from: Vector3, by: Person) -> void:
+	if game.filming:
+		return
 	_calm = 0.0
 	super(damage * game.level("hurt"), from, by)
 	game.shake(0.35)

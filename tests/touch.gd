@@ -59,6 +59,7 @@ func _ready() -> void:
 	# This test is about fingers, not about staying alive.
 	h.armour = 0.0
 	if OS.get_cmdline_user_args().has("only=buttons"):
+		await _film(g)
 		await _arrange(g, h)
 		print("LOG touch test ", "PASSED" if fails == 0 else "FAILED %d" % fails)
 		get_tree().quit(fails)
@@ -239,6 +240,7 @@ func _ready() -> void:
 	Gear.have = keep[1]
 	main._resume()
 	await _wait(0.3)
+	await _film(g)
 	await _arrange(g, h)
 	var p: Vector2 = g.hud._buttons()["pause"][0]
 	_touch(2, p, true)
@@ -333,3 +335,20 @@ func _arrange(g: Game, h: Hero) -> void:
 	Layout.mirror = mine[1]
 	Layout.count += 1
 	Layout.save()
+
+
+## A touch goes on to the next line, a touch on "Skip" ends the scene.
+func _film(g: Game) -> void:
+	g.film.ambush()
+	await _wait(3.6)
+	var said := g.film._words.text
+	await _snap("film")
+	_touch(4, Vector2(500, 300), true)
+	_touch(4, Vector2(500, 300), false)
+	await _wait(0.7)
+	_ok("film: a touch goes on to the next line", said != "" and g.film.on and g.film._words.text != said)
+	var at := g.film._skip_area().get_center()
+	_touch(4, at, true)
+	_touch(4, at, false)
+	await _wait(0.8)
+	_ok("film: Skip ends it and the game goes on", not g.film.on and not g.talking and g.hud.visible and g.camera.current)

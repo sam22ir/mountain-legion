@@ -6,7 +6,7 @@ func _ready():
 	for i in 8: await get_tree().process_frame
 	var st := Stage.make(); add_child(st)
 	var c := Camera3D.new(); add_child(c); c.fov = 34.0; c.far = 160
-	var who := ["idir","officer","gunner","soldier","meziane"]
+	var who := ["mourad","officer","gunner","soldier","meziane"]
 	var guns := ["rifle","smg","lmg","rifle","rifle"]
 	var at := st.data.on_ground(Vector3(31, 0, -58))
 	for i in 5:

@@ -22,6 +22,12 @@ OUT = os.path.join(ROOT, "art", "people")
 os.makedirs(OUT, exist_ok=True)
 
 ATLAS = 1024
+# Those the films show up close get a finer picture and a rounder head.
+SPEAKERS = ("mourad", "lakhdar", "meziane", "yanis", "officer")
+# The head in MakeHuman's skin picture (x, y, w, h from the top). In our skin cell it lies on its side and takes the upper 72 %;
+# body and hands, mostly under cloth, share the rest.
+HEAD = (0.63, 0.18, 0.37, 0.68)
+HEAD_PART = 0.72
 # Cells of the atlas: x, y, w, h in fractions, y from the top.
 CELLS = {
     "skin": (0.0, 0.0, 0.5, 0.5),
@@ -45,6 +51,8 @@ ANKLE = "shoes01/clothes/toigo_ankle_boots_male/*.mhclo"
 HELMET = "hats02/clothes/*m1_helmet/*.mhclo"
 CAP = "hats01/clothes/*newsboy_cap/*.mhclo"
 HAIR = "sys/hair/short04/short04.mhclo"
+EYES = "sys/eyes/low-poly/low-poly.mhclo"
+BROWS = "sys/eyebrows/eyebrow{0}/eyebrow{0}.mhclo"
 BEARD = "bodyparts05/clothes/*scruffy_beard/*.mhclo"
 
 SKIN = "sys/skins/{0}/{0}.mhmat"
@@ -52,14 +60,14 @@ SKIN = "sys/skins/{0}/{0}.mhmat"
 # part: (cell, tint rgb 0..1, how much of the original colour stays, brightness)
 PEOPLE = {
     # The hero: a short striped wool kachabia over work trousers, a pale chèche.
-    "idir": dict(
+    "mourad": dict(
         skin="young_caucasian_male2", skin_tint=(0.86, 0.70, 0.56),
         parts=[(ROBE, "top", (0.50, 0.37, 0.24), "kachabia"), (HOOD_DOWN, "extra", (0.46, 0.34, 0.22), None),
                (WOOL, "legs", (0.36, 0.34, 0.29), None), (ANKLE, "feet", (0.33, 0.22, 0.14), None)],
         cut_robe=0.60, turban=(0.84, 0.78, 0.64), bandolier=True),
     # The old soldier who leads the band.
     "lakhdar": dict(
-        skin="middleage_caucasian_male", skin_tint=(0.80, 0.63, 0.49),
+        skin="old_caucasian_male", skin_tint=(0.84, 0.66, 0.51), brow=(0.34, 0.32, 0.30), brows="006",
         parts=[(JACKET, "top", (0.36, 0.36, 0.25), None), (WOOL, "legs", (0.42, 0.36, 0.27), None),
                (BOOTS, "feet", (0.26, 0.18, 0.12), None), (BEARD, "extra", (0.42, 0.40, 0.38), None)],
         keep_top_only=True, turban=(0.50, 0.33, 0.20), bandolier=True),
@@ -92,7 +100,7 @@ PEOPLE = {
     "officer": dict(
         skin="middleage_caucasian_male", skin_tint=(1.0, 0.90, 0.83),
         parts=[(JACKET, "top", (0.70, 0.62, 0.44), None), (CARGO, "legs", (0.62, 0.55, 0.38), None),
-               (BOOTS, "feet", (0.20, 0.12, 0.08), None), (CAP, "extra", (0.16, 0.18, 0.26), None)],
+               (BOOTS, "feet", (0.20, 0.12, 0.08), None), (HAIR, "head", (0.24, 0.17, 0.10), None), (CAP, "extra", (0.16, 0.18, 0.26), None)],
         keep_top_only=True, webbing=(0.34, 0.20, 0.11)),
     "gunner": dict(
         skin="young_caucasian_male", skin_tint=(1.0, 0.88, 0.80),
@@ -236,9 +244,105 @@ def cloth_picture(path, size, tint, pattern, seed):
     return np.clip(base, 0, 1)
 
 
-def skin_picture(path, size, tint):
-    a = np.asarray(Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS)).astype(float) / 255
+def skin_picture(path, tint):
+    """The skin as MakeHuman lays it out, 2048 dots wide; brows and hair are painted on it before pack_skin cuts it up."""
+    im = Image.open(path).convert("RGB").resize((2048, 2048), Image.LANCZOS)
+    a = np.asarray(im).astype(float) / 255
+    # Lips and ears of the original are a child's red.
+    g = a @ np.array([0.3, 0.59, 0.11])
+    red = np.clip((a[..., 0] - a[..., 1] - 0.22) * 4.0, 0, 1)[..., None]
+    a = a * (1 - 0.45 * red) + (g[..., None] * np.array([1.22, 0.93, 0.80])) * 0.45 * red
     return np.clip(a * np.array(tint), 0, 1)
+
+
+def pack_skin(a, size):
+    n = a.shape[0]
+    x, y, w, h = [int(v * n) for v in HEAD]
+    top = int(size * HEAD_PART)
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype("uint8"))
+    head = im.crop((x, y, x + w, y + h)).transpose(Image.ROTATE_90).resize((size, top), Image.LANCZOS)
+    rest = im.resize((size, size - top), Image.LANCZOS)
+    out = Image.new("RGB", (size, size))
+    out.paste(head, (0, 0))
+    out.paste(rest, (0, top))
+    return np.asarray(out).astype(float) / 255
+
+
+def move_skin_uvs(obj):
+    """Follows pack_skin: every face goes with the head or with the rest."""
+    x, y, w, h = HEAD
+    cx, cy, cw, ch = CELLS["skin"]
+    uv = obj.data.uv_layers.active.data
+    for p in obj.data.polygons:
+        q = [(uv[i].uv[0], 1 - uv[i].uv[1]) for i in p.loop_indices]
+        mx, my = sum(a for a, _ in q) / len(q), sum(b for _, b in q) / len(q)
+        # Tongue and gums lie elsewhere in the picture; the makers' mark at the right edge is nobody's skin.
+        head = mx > x and y < my < y + h
+        for i, (a, b) in zip(p.loop_indices, q):
+            if head:
+                u, v = (b - y) / h, (1 - (a - x) / w) * HEAD_PART
+            else:
+                u, v = a, HEAD_PART + b * (1 - HEAD_PART)
+            u, v = min(max(u, 0.002), 0.998), min(max(v, 0.002), 0.998)
+            uv[i].uv = (cx + u * cw, 1 - (cy + v * ch))
+
+
+def thin_hair(obj, picture):
+    a = np.asarray(Image.open(picture).convert("RGBA")).astype(float)[..., 3] / 255
+    a = np.asarray(Image.fromarray((a * 255).astype("uint8")).resize((256, 256), Image.BOX)).astype(float) / 255
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uvl = bm.loops.layers.uv.active
+    dead = []
+    for f in bm.faces:
+        s = [a[int((1 - l[uvl].uv[1] % 1.0) * 255), int((l[uvl].uv[0] % 1.0) * 255)] for l in f.loops]
+        if min(s) < 0.8 or sum(s) / len(s) < 0.9:
+            dead.append(f)
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def paint_on(skin, body, obj, picture, colour, strength=1.0, soft=2.0, near=0.02):
+    """Paints brows, or the root of the hair, on the skin below them: a card with holes looks cut out with scissors."""
+    import mathutils
+    n = skin.shape[0]
+    a = np.asarray(Image.open(picture).convert("RGBA")).astype(float)[..., 3] / 255
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.faces.ensure_lookup_table()
+    uvl = bm.loops.layers.uv.active
+    tree = mathutils.bvhtree.BVHTree.FromBMesh(bm)
+    acc = np.zeros((n, n))
+    from mathutils.geometry import barycentric_transform
+    me = obj.data
+    me.calc_loop_triangles()
+    uvs = me.uv_layers.active.data
+    r = np.random.default_rng(2)
+    for t in me.loop_triangles:
+        p = [me.vertices[i].co for i in t.vertices]
+        q = [uvs[i].uv for i in t.loops]
+        k = int(max(12, t.area * 9.0e6))
+        for u, v in r.random((min(k, 9000), 2)):
+            if u + v > 1:
+                u, v = 1 - u, 1 - v
+            s = q[0] * (1 - u - v) + q[1] * u + q[2] * v
+            al = a[int((1 - s[1] % 1.0) * (a.shape[0] - 1)), int((s[0] % 1.0) * (a.shape[1] - 1))]
+            if al < 0.15:
+                continue
+            hit, _, face, d = tree.find_nearest(p[0] * (1 - u - v) + p[1] * u + p[2] * v, near)
+            if hit is None:
+                continue
+            ls = bm.faces[face].loops
+            w = barycentric_transform(hit, ls[0].vert.co, ls[1].vert.co, ls[2].vert.co, *[Vector((l[uvl].uv[0], l[uvl].uv[1], 0)) for l in ls])
+            i, j = int((1 - w[1]) * n), int(w[0] * n)
+            if 0 <= i < n and 0 <= j < n:
+                acc[i, j] = max(acc[i, j], al)
+    bm.free()
+    m = Image.fromarray((acc * 255).astype("uint8")).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(soft))
+    m = np.clip(np.asarray(m).astype(float) / 255 * 1.5, 0, 1)[..., None] * strength
+    return skin * (1 - m) + np.array(colour) * m
 
 
 def head_bone(rig):
@@ -342,12 +446,14 @@ def wrap_ring(rig, kind):
     uvl = bm.loops.layers.uv.new("UVMap")
     r = np.random.default_rng(3)
 
+    lean = 0.0
+
     def tube(center, rx, ry, thick, tilt=0.0, wob=0.0, n=26, k=8, phase=0.0, tall=1.0):
         rows = []
         for i in range(n):
             a = math.tau * i / n
             rad = 1 + wob * math.sin(a * 3 + phase)
-            c = Vector((math.cos(a) * rx * rad, math.sin(a) * ry * rad, math.sin(a + phase) * tilt))
+            c = Vector((math.cos(a) * rx * rad, math.sin(a) * ry * rad, math.sin(a + phase) * tilt - math.sin(a) * lean))
             d = Vector((math.cos(a), math.sin(a), 0))
             row = []
             for j in range(k):
@@ -376,6 +482,10 @@ def wrap_ring(rig, kind):
                     l[uvl].uv = (u * 0.98 + 0.01, v * 0.98 + 0.01)
 
     crown = Vector((0, h.y - 0.012, t.z - 0.095))
+    if kind == "turban":
+        # Clear of the brows, and higher in front than behind.
+        crown.z += 0.021
+        lean = 0.016
     if kind == "scarf":
         c = Vector((0, neck.y - 0.012, neck.z + 0.028))
         tube(c, 0.088, 0.088, 0.034, tilt=0.012, wob=0.05, phase=0.4)
@@ -460,6 +570,9 @@ def flare(obj, z_from, z_to, amount):
 
 
 def build(name, spec, HumanService, TargetService):
+    global ATLAS
+    film = name in SPEAKERS
+    ATLAS = 2048 if film else 1024
     clean_scene()
     HumanService, TargetService = enable_mpfb()
     macro = TargetService.get_default_macro_info_dict()
@@ -473,10 +586,17 @@ def build(name, spec, HumanService, TargetService):
         kind = "Hair" if pat == HAIR else "Clothes"
         o = HumanService.add_mhclo_asset(f, body, asset_type=kind, subdiv_levels=0, material_type="MAKESKIN")
         parts.append((o, cell, tint, pattern, diffuse_of(f), pat))
-    for o in [body] + [p[0] for p in parts]:
+    eyes = HumanService.add_mhclo_asset(find(EYES), body, asset_type="Eyes", subdiv_levels=0, material_type="MAKESKIN")
+    brows = HumanService.add_mhclo_asset(find(BROWS.format(spec.get("brows", "010"))), body, asset_type="Eyebrows", subdiv_levels=0, material_type="MAKESKIN")
+    for o in [body, eyes, brows] + [p[0] for p in parts]:
         apply_modifiers(o)
 
-    pics = {"skin": skin_picture(diffuse_of(find(SKIN.format(spec["skin"]))), ATLAS // 2, spec["skin_tint"])}
+    skin = skin_picture(diffuse_of(find(SKIN.format(spec["skin"]))), spec["skin_tint"])
+    skin = paint_on(skin, body, brows, diffuse_of(find(BROWS.format(spec.get("brows", "010")))), spec.get("brow", (0.09, 0.06, 0.045)), 0.92, 1.2)
+    for o, cell, tint, pattern, pic, pat in parts:
+        if pat in (HAIR, BEARD):
+            skin = paint_on(skin, body, o, pic, np.array(tint) * 0.9, 0.9, 5.0, 0.035)
+    pics = {}
     meshes = []
     legs_done = any(p[1] == "legs" for p in parts)
     for i, (o, cell, tint, pattern, pic, pat) in enumerate(parts):
@@ -517,6 +637,9 @@ def build(name, spec, HumanService, TargetService):
                 for v in o.data.vertices:
                     if v.co.z > 0.12:
                         v.co += v.normal * 0.013 * min(1.0, (v.co.z - 0.12) / 0.1)
+        if pat == HAIR:
+            # Cards that are mostly holes would show as a black, torn edge; the painted root of the hair does their work.
+            thin_hair(o, pic)
         budget = {"top": 3000, "legs": 1700, "feet": 900, "head": 900, "extra": 800}[cell]
         decimate(o, budget)
         size = int(CELLS[cell][2] * ATLAS)
@@ -524,8 +647,16 @@ def build(name, spec, HumanService, TargetService):
         move_uvs(o, cell)
         meshes.append(o)
     # The body keeps head, neck, hands and whatever the clothes leave bare.
-    decimate(body, 3600)
-    move_uvs(body, "skin")
+    decimate(body, 6400 if film else 3600)
+    move_skin_uvs(body)
+    # The eyes' own picture goes into a corner of the skin that no face uses.
+    size = ATLAS // 2
+    pics["skin"] = pack_skin(skin, size)
+    e = size // 8
+    look = np.asarray(Image.open(find("sys/eyes/materials/brown_eye.png")).convert("RGB").resize((e, e), Image.LANCZOS)).astype(float) / 255
+    pics["skin"][:e, size - e:] = np.clip(look * 0.86, 0, 1)
+    CELLS["eye"] = (0.5 - 0.5 / 8, 0.0, 0.5 / 8, 0.5 / 8)
+    move_uvs(eyes, "eye")
     clothes = [m for m in meshes]
     pics.setdefault("leather", cloth_picture(None, ATLAS // 4, spec.get("webbing", (0.27, 0.17, 0.10)), None, 9))
     tops = [o for (o, c, *_r) in parts if c == "top"]
@@ -583,7 +714,8 @@ def build(name, spec, HumanService, TargetService):
     img.image = bpy.data.images.load(tex)
     mat.node_tree.links.new(img.outputs[0], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.88
-    allm = [body] + meshes + straps
+    allm = [body, eyes] + meshes + straps
+    bpy.data.objects.remove(brows)
     for o in allm:
         o.data.materials.clear()
         o.data.materials.append(mat)

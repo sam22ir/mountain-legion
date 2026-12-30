@@ -36,7 +36,7 @@ const POINTS := {
 
 func _initialize() -> void:
 	var folder: String = OS.get_cmdline_user_args()[0]
-	var tgt := _skeleton(_load("res://art/people/idir.glb"))
+	var tgt := _skeleton(_load("res://art/people/mourad.glb"))
 	var lib := AnimationLibrary.new()
 	var src_scene := {1: _load(folder.path_join("UAL1.glb")), 2: _load(folder.path_join("UAL2.glb"))}
 	for name: String in CLIPS:

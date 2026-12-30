@@ -30,7 +30,7 @@ new test build installs over the old one. It is a throwaway key: make a private 
 
 | Folder | What |
 |---|---|
-| `scripts/` | `game.gd` rules and story, `hero.gd`, `soldier.gd` (what enemies see, hear and do), `dog.gd`, `comrade.gd`, `side.gd` side missions, `gear.gd` upgrades, `map_view.gd`, `quality.gd` settings, `layout.gd` + `button_editor.gd` (the player's own buttons), `life.gd` nature, `figure.gd` + `weapon_hold.gd` (animation), `hud.gd`, `tr.gd` (every text) |
+| `scripts/` | `game.gd` rules and story, `hero.gd`, `soldier.gd` (what enemies see, hear and do), `dog.gd`, `comrade.gd`, `side.gd` side missions, `gear.gd` upgrades, `map_view.gd`, `quality.gd` settings, `cine.gd` + `scenes.gd` + `extra.gd` (film scenes), `layout.gd` + `button_editor.gd` (the player's own buttons), `life.gd` nature, `figure.gd` + `weapon_hold.gd` (animation), `hud.gd`, `tr.gd` (every text) |
 | `world/` | The baked valley. Never edit by hand: change `PLACES` in `tools/godot/bake_world.gd` and bake again |
 | `art/` | People, guns, props, plants, surfaces |
 | `tools/` | The scripts that make all of it |
