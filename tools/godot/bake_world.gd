@@ -44,7 +44,7 @@ const PROPS := [
 const FOOT := {
 	"house_ruin_a": [3.9, 3.2], "house_ruin_b": [3.1, 2.9], "house_ruin_c": [4.4, 2.9], "house_a": [3.4, 2.9], "well": [1.1, 1.1], "wall_a": [2.1, 0.4], "wall_b": [2.1, 0.4],
 	"bags_a": [1.5, 0.45], "tower": [1.6, 1.6], "tent_a": [1.9, 2.6], "tent_b": [2.4, 3.3], "mast": [0.5, 0.5], "cell": [2.0, 1.8], "flag": [0.6, 0.6], "truck": [1.3, 3.5], "wire": [2.1, 0.7],
-	"haystack": [1.3, 1.3], "woodpile": [0.95, 0.65], "washing": [2.3, 0.2], "cart": [1.2, 1.7], "grave": [0.6, 1.2], "cairn": [0.45, 0.45], "pen": [2.1, 0.2],
+	"haystack": [1.3, 1.3], "woodpile": [0.95, 0.65], "washing": [2.3, 0.2], "cart": [1.2, 1.7], "grave": [0.6, 1.2], "cairn": [0.45, 0.45], "pen": [2.1, 0.2], "beam_lamp": [0.3, 0.3],
 }
 const LOW := ["wall_a", "wall_b", "bags_a", "well"]
 const ROAD := [Vector2(118, 14), Vector2(80, 12), Vector2(50, 7), Vector2(25, 4), Vector2(0, 5.5), Vector2(-14, 2), Vector2(-20, -10), Vector2(-10, -22), Vector2(8, -30), Vector2(26, -35), Vector2(30.5, -44), Vector2(30.5, -58), Vector2(34, -68)]
@@ -60,6 +60,21 @@ var fine := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
 var root_node := Node3D.new()
 var mats := {}
+## Another land built with the same tools (bake_mountain.gd) has its own name and its own answers to the functions below.
+var world := "valley"
+
+
+func _places() -> Array:
+	return PLACES
+
+
+## For the layout: what the wheels and boots press into the ground, and where water runs.
+func _lines() -> Dictionary:
+	return {"road": ROAD, "track": TRACK, "trails": TRAIL}
+
+
+func _file(what: String) -> String:
+	return "res://world/%s%s" % [what, "" if world == "valley" else "_" + world]
 
 
 func _initialize() -> void:
@@ -116,10 +131,13 @@ func _layout() -> void:
 		var b: PackedFloat32Array = data.plants[k]
 		for i in range(0, b.size(), 12):
 			out.plants[key].append([snappedf(b[i + 3], 0.01), snappedf(b[i + 11], 0.01), snappedf(Vector3(b[i], b[i + 4], b[i + 8]).length(), 0.01)])
-	for l: Array in [["road", ROAD], ["track", TRACK], ["trails", TRAIL]]:
-		for p: Vector2 in l[1]:
-			out[l[0]].append([p.x, p.y])
-	var f := FileAccess.open("res://build/layout.json", FileAccess.WRITE)
+	var lines := _lines()
+	for l: String in lines:
+		out[l] = []
+		for p: Vector2 in lines[l]:
+			out[l].append([p.x, p.y])
+	out["world"] = world
+	var f := FileAccess.open("res://build/layout%s.json" % ("" if world == "valley" else "_" + world), FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
 
 
@@ -259,6 +277,7 @@ func _materials() -> void:
 	add.call("dark", "", "", Color(0.03, 0.03, 0.03), 1.0, 0.8, 0.05)
 	add.call("rope", "", "", Color(0.45, 0.36, 0.24), 1.0)
 	add.call("tyre", "", "", Color(0.05, 0.05, 0.05), 1.0, 0.95, 0.15)
+	add.call("lamp_glass", "", "", Color(1.0, 0.93, 0.74), 1.0, 0.2, 0.0)
 	add.call("glass", "", "", Color(0.10, 0.13, 0.15), 1.0, 0.15, 0.10)
 	add.call("flag", "surfaces/flag.jpg", "", Color(1, 1, 1), 1.0, 0.95, 0.0)
 	add.call("cactus", "surfaces/clay.jpg", "", Color(0.62, 0.80, 0.50), 1.4, 0.75, 0.10)
@@ -309,41 +328,46 @@ func _normal(ix: int, iz: int) -> Vector3:
 	return Vector3(l - r, 2.0, u - d).normalized()
 
 
+## r path, g grass, b burnt, a stones of the river bed
+func _paint(p: Vector2) -> Color:
+	var n := fine.get_noise_2d(p.x, p.y)
+	var road := maxf(smoothstep(4.6, 2.4, _along(ROAD, p)), maxf(smoothstep(2.6, 1.0, _along(TRACK, p)), maxf(smoothstep(1.9, 0.6, _along(TRAIL, p)), smoothstep(1.9, 0.6, _along(TRAIL_CAVE, p))) * 0.9))
+	var bd := maxf(maxf(BASE.position.x - p.x, p.x - BASE.end.x), maxf(BASE.position.y - p.y, p.y - BASE.end.y))
+	road = maxf(road, smoothstep(3.0, -3.0, bd) * (0.50 + n * 0.55))
+	var green := clampf(0.52 + hill.get_noise_2d(p.x * 2.2 + 500.0, p.y * 2.2) * 1.3 + n * 0.3, 0.0, 1.0)
+	var burnt := 0.0
+	for pl: Array in PLACES:
+		if String(pl[0]).begins_with("house_ruin") and pl[2] > 70.0:
+			burnt = maxf(burnt, smoothstep(8.0, 3.0, p.distance_to(Vector2(pl[1], pl[2])) + n * 3.0))
+	var bed := smoothstep(5.5, 3.2, absf(p.y - _river(p.x)) + n * 1.2)
+	if bed > 0.3:
+		road = 0.0 if absf(p.x - 8.0) > 2.2 else road * (1.0 - bed)
+	return Color(road, green * (1.0 - bed), burnt, bed)
+
+
 func _ground() -> void:
 	# What lies on the ground, two dots to the metre.
 	var img := Image.create(W * 2, D * 2, false, Image.FORMAT_RGBA8)
 	for py in D * 2:
 		for px in W * 2:
-			var p := Vector2(X0 + px * 0.5, Z0 + py * 0.5)
-			var n := fine.get_noise_2d(p.x, p.y)
-			var road := maxf(smoothstep(4.6, 2.4, _along(ROAD, p)), maxf(smoothstep(2.6, 1.0, _along(TRACK, p)), maxf(smoothstep(1.9, 0.6, _along(TRAIL, p)), smoothstep(1.9, 0.6, _along(TRAIL_CAVE, p))) * 0.9))
-			var bd := maxf(maxf(BASE.position.x - p.x, p.x - BASE.end.x), maxf(BASE.position.y - p.y, p.y - BASE.end.y))
-			road = maxf(road, smoothstep(3.0, -3.0, bd) * (0.50 + n * 0.55))
-			var green := clampf(0.52 + hill.get_noise_2d(p.x * 2.2 + 500.0, p.y * 2.2) * 1.3 + n * 0.3, 0.0, 1.0)
-			var burnt := 0.0
-			for pl: Array in PLACES:
-				if String(pl[0]).begins_with("house_ruin") and pl[2] > 70.0:
-					burnt = maxf(burnt, smoothstep(8.0, 3.0, p.distance_to(Vector2(pl[1], pl[2])) + n * 3.0))
-			var bed := smoothstep(5.5, 3.2, absf(p.y - _river(p.x)) + n * 1.2)
-			if bed > 0.3:
-				road = 0.0 if absf(p.x - 8.0) > 2.2 else road * (1.0 - bed)
-			img.set_pixel(px, py, Color(road, green * (1.0 - bed), burnt, bed))
-	img.save_png("res://world/splat.png")
-	var blotch := FastNoiseLite.new()
-	blotch.frequency = 0.02
-	blotch.fractal_octaves = 5
-	blotch.get_seamless_image(256, 256, false, false, 0.2).save_png("res://world/blotch.png")
+			img.set_pixel(px, py, _paint(Vector2(X0 + px * 0.5, Z0 + py * 0.5)))
+	img.save_png(_file("splat") + ".png")
+	if world == "valley":
+		var blotch := FastNoiseLite.new()
+		blotch.frequency = 0.02
+		blotch.fractal_octaves = 5
+		blotch.get_seamless_image(256, 256, false, false, 0.2).save_png("res://world/blotch.png")
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
 	for t in ["grass", "soil", "stones", "path", "bed", "burnt"]:
 		m.set_shader_parameter(t + "_tex", _tex("surfaces/g_%s.webp" % t))
 	m.set_shader_parameter("cliff_tex", _tex("surfaces/cliff.jpg"))
-	m.set_shader_parameter("detail", load("res://world/detail.png"))
-	m.set_shader_parameter("splat", load("res://world/splat.png"))
+	m.set_shader_parameter("detail", load(_file("detail") + ".png") if ResourceLoader.exists(_file("detail") + ".png") else load("res://world/detail.png"))
+	m.set_shader_parameter("splat", load(_file("splat") + ".png") if ResourceLoader.exists(_file("splat") + ".png") else load("res://world/splat.png"))
 	m.set_shader_parameter("blotch", load("res://world/blotch.png"))
 	m.set_shader_parameter("origin", Vector2(X0, Z0) - Vector2(0.25, 0.25))
 	m.set_shader_parameter("extent", Vector2(W, D))
-	_keep("ground", m)
+	_keep(_file("ground").get_file(), m)
 	var ground := Node3D.new()
 	ground.name = "Ground"
 	root_node.add_child(ground)
@@ -580,7 +604,7 @@ func _cave() -> void:
 
 
 func _near_place(p: Vector2, gap: float) -> bool:
-	for pl: Array in PLACES:
+	for pl: Array in _places():
 		var f: Array = FOOT.get(pl[0], [2.0, 5.0])
 		if p.distance_to(Vector2(pl[1], pl[2])) < maxf(f[0], f[1]) + gap:
 			return true
@@ -929,6 +953,23 @@ func _stream() -> void:
 		x += 40.0
 
 
+func _mist_depth(x: float, z: float) -> float:
+	var h := data.height(x, z)
+	var around := 0.0
+	for i in 8:
+		var o := Vector2.from_angle(i * TAU / 8.0) * 11.0
+		around += data.height(clampf(x + o.x, X0, X0 + W - 2), clampf(z + o.y, Z0, Z0 + D - 2)) / 8.0
+	var d := 0.16 + smoothstep(0.1, 1.5, around - h) * 0.75
+	d = maxf(d, smoothstep(12.0, 4.0, absf(z - _river(x))) * 0.95)
+	d = maxf(d, smoothstep(30.0, 12.0, Vector2(x + 20, z - 90).length()) * 0.42)
+	if x < -24.0 and z < -16.0:
+		d = maxf(d, 0.60 + hill.get_noise_2d(x * 2.0, z * 2.0) * 0.5)
+	d = maxf(d, smoothstep(72.0, 92.0, absf(x)) * 0.8)
+	d = maxf(d, smoothstep(98.0, 114.0, absf(z)) * 0.8)
+	var bd := maxf(maxf(BASE.position.x - x, x - BASE.end.x), maxf(BASE.position.y - z, z - BASE.end.y))
+	return clampf(d * lerpf(0.30, 1.0, smoothstep(-4.0, 9.0, bd)), 0.0, 1.0)
+
+
 ## The cloth the fog is made of: thick where cold air would gather, thin in the outpost where you need your eyes.
 func _mist() -> void:
 	var m := ShaderMaterial.new()
@@ -939,21 +980,6 @@ func _mist() -> void:
 	var holder := Node3D.new()
 	holder.name = "Mist"
 	root_node.add_child(holder)
-	var deep := func(x: float, z: float) -> float:
-		var h := data.height(x, z)
-		var around := 0.0
-		for i in 8:
-			var o := Vector2.from_angle(i * TAU / 8.0) * 11.0
-			around += data.height(clampf(x + o.x, X0, X0 + W - 2), clampf(z + o.y, Z0, Z0 + D - 2)) / 8.0
-		var d := 0.16 + smoothstep(0.1, 1.5, around - h) * 0.75
-		d = maxf(d, smoothstep(12.0, 4.0, absf(z - _river(x))) * 0.95)
-		d = maxf(d, smoothstep(30.0, 12.0, Vector2(x + 20, z - 90).length()) * 0.42)
-		if x < -24.0 and z < -16.0:
-			d = maxf(d, 0.60 + hill.get_noise_2d(x * 2.0, z * 2.0) * 0.5)
-		d = maxf(d, smoothstep(72.0, 92.0, absf(x)) * 0.8)
-		d = maxf(d, smoothstep(98.0, 114.0, absf(z)) * 0.8)
-		var bd := maxf(maxf(BASE.position.x - x, x - BASE.end.x), maxf(BASE.position.y - z, z - BASE.end.y))
-		return clampf(d * lerpf(0.30, 1.0, smoothstep(-4.0, 9.0, bd)), 0.0, 1.0)
 	for cz in range(0, D - 1, 40):
 		for cx in range(0, W - 1, 40):
 			var nx := mini(20, (W - 1 - cx) / 2) + 1
@@ -970,7 +996,7 @@ func _mist() -> void:
 					for o: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 						top = maxf(top, data.height(x + o.x, z + o.y) - 0.15)
 					v.append(Vector3(x, top, z))
-					c.append(Color(1, 1, 1, deep.call(x, z)))
+					c.append(Color(1, 1, 1, _mist_depth(x, z)))
 			for iz in nz - 1:
 				for ix in nx - 1:
 					var a := iz * nx + ix

@@ -8,9 +8,13 @@ const SAND := Color(0.95, 0.72, 0.34)
 const BLOOD := Color(0.80, 0.20, 0.13)
 
 var game: Game
-var _pic: Texture2D = preload("res://ui/map.jpg")
+var _pic: Texture2D
 var _font: Font = preload("res://ui/IBMPlexSansArabic-Bold.ttf")
 var _t := 0.0
+
+
+func _ready() -> void:
+	_pic = load("res://ui/map.jpg" if game == null or game.chapter == 1 else "res://ui/map_mountain.jpg")
 
 
 func _process(delta: float) -> void:
@@ -36,7 +40,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.8), false, 3.0)
 	if game == null:
 		return
-	for k: String in game.side.all:
+	for k: String in (game.side.all if game.side else {}):
 		var m: Dictionary = game.side.all[k]
 		var at := _spot(m.at)
 		var c: Color = {Side.DONE: Color(0.24, 0.42, 0.20), Side.LOST: Color(0.35, 0.33, 0.30)}.get(m.state, BLOOD)

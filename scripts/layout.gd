@@ -25,7 +25,7 @@ static func home(s: Rect2) -> Dictionary:
 		"pause": [Vector2(e.x - 28, a.y + 26), 24.0], "map": [Vector2(e.x - 86, a.y + 26), 24.0],
 		"fire": [Vector2(e.x - 292, e.y - 146), 50.0], "fire_l": [Vector2(a.x + 162, e.y - 306), 36.0],
 		"low": [Vector2(e.x - 366, e.y - 48), 33.0], "roll": [Vector2(e.x - 400, e.y - 140), 33.0],
-		"load": [Vector2(e.x - 44, e.y - 284), 33.0], "grenade": [Vector2(e.x - 134, e.y - 304), 33.0],
+		"load": [Vector2(e.x - 44, e.y - 284), 33.0], "grenade": [Vector2(e.x - 134, e.y - 304), 33.0], "stone": [Vector2(e.x - 132, e.y - 386), 29.0],
 		"bandage": [Vector2(a.x + 50, e.y - 306), 33.0], "swap": [Vector2(e.x - 44, e.y - 366), 30.0],
 		"act": [Vector2(e.x - 290, e.y - 270), 44.0],
 		"ord_go": [Vector2(a.x + 30, a.y + 128), 28.0], "ord_hit": [Vector2(a.x + 104, a.y + 128), 28.0],

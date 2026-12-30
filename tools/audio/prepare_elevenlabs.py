@@ -102,10 +102,24 @@ def war():
         write(f"mg_{k}", c, 0.95, 0.15)
 
 
+def night():
+    """The mountain of chapter two: python3 prepare_elevenlabs.py <folder> night"""
+    loop("night", load("night_0"), 0.42, 0.5)
+    loop("stream", load("stream_0"), 0.55, 0.5)
+    if os.path.exists(f"{SRC}/music_night_0.src"):
+        loop("music_night", load("music_night_0"), 0.6, 3.0)
+    for k, c in enumerate(slices(load("splash_all_0"), 4, 0.16, 0.5)):
+        write(f"splash_{k}", c, 0.6, 0.08)
+    write("pebble", trim(load("pebble_0")), 0.8, 0.1)
+    write("rope", trim(load("rope_0")), 0.7, 0.1)
+    write("rope_snap", trim(load("rope_snap_0")), 0.95, 0.5)
+    write("owl", trim(load("owl_0")), 0.45, 0.4)
+
+
 def voices():
     """Spoken lines, t_*.src; alone: python3 prepare_elevenlabs.py <folder> voices"""
     for f in sorted(os.listdir(SRC)):
-        if f.startswith("t_"):
+        if f.startswith(("t_", "t2_")):
             x = trim(load(f[:-4]), 0.04, 0.02, 0.03)
             write("voice_tmp", x, 0.9, 0.06)
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/voice_tmp.wav", "-c:a", "libvorbis", "-q:a", "4", f"{OUT}/voice/{f[:-4]}.ogg"])
@@ -114,6 +128,9 @@ def voices():
 
 if len(sys.argv) > 2 and sys.argv[2] == "voices":
     voices()
+    sys.exit()
+if len(sys.argv) > 2 and sys.argv[2] == "night":
+    night()
     sys.exit()
 if len(sys.argv) > 2 and sys.argv[2] == "war":
     war()

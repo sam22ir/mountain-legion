@@ -53,10 +53,18 @@ func _ready() -> void:
 	_soft.height = 32
 	_soft.gradient = Gradient.new()
 	_soft.gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	centre = data.on_ground(Vector3(VILLAGE.x, 0, VILLAGE.y))
+	var dark := stage.dark()
+	centre = data.on_ground(Vector3(19, 0, -14) if dark else Vector3(VILLAGE.x, 0, VILLAGE.y))
 	_make_wisps()
 	_make_shafts()
-	_air = _floating(46, 8.0, Color(1.0, 0.90, 0.66, 0.65), Vector2(0.035, 0.075), Vector3(0.5, -0.02, 0.15), 0.35)
+	# By day dust in the sun; by night a few fireflies.
+	_air = _floating(16, 7.0, Color(1.5, 1.7, 0.5, 0.95), Vector2(0.05, 0.09), Vector3(0.25, 0.05, 0.1), 0.9) if dark else _floating(46, 8.0, Color(1.0, 0.90, 0.66, 0.65), Vector2(0.035, 0.075), Vector3(0.5, -0.02, 0.15), 0.35)
+	if dark:
+		# One right before the lens of a film would be a football.
+		var fly := (_air.mesh as QuadMesh).material as StandardMaterial3D
+		fly.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		fly.distance_fade_min_distance = 3.0
+		fly.distance_fade_max_distance = 7.0
 	_ash = _floating(40, 9.0, Color(0.16, 0.15, 0.15, 0.85), Vector2(0.05, 0.11), Vector3(0.35, -0.35, 0.10), 0.5)
 	_leaves = _floating(10, 6.0, Color(0.56, 0.42, 0.18, 1.0), Vector2(0.09, 0.15), Vector3(2.6, -0.45, 0.9), 0.9, false)
 	for i in 3:
@@ -66,9 +74,9 @@ func _ready() -> void:
 		m.shader = load("res://shaders/bird.gdshader")
 		m.set_shader_parameter("phase", i * 2.1)
 		_wings.append(m)
-	for c: Vector2 in CROWS:
+	for c: Vector2 in ([] if dark else CROWS):
 		_make_crows(c)
-	for g: Array in GOATS:
+	for g: Array in ([[Vector2(34, -25.2), 5]] if dark else GOATS):
 		for i in int(g[1]):
 			_make_goat(g[0], i)
 	for i in 7:
@@ -278,12 +286,15 @@ func film(on: bool) -> void:
 
 ## Behind the loading screen: everything that would otherwise be drawn for the first time in the middle of the game.
 func show_all(at: Vector3) -> void:
-	for n: Node3D in [_sky[0].node, _eagle, _flocks[0].birds[0].sit, _goats[0].node]:
+	var once: Array[Node3D] = [_sky[0].node, _eagle, _goats[0].node]
+	if _flocks.size():
+		once.append(_flocks[0].birds[0].sit)
+	for n in once:
 		n.set_meta("was", n.position)
 		n.visible = true
 		n.position = at
 	get_tree().create_timer(0.1).timeout.connect(func() -> void:
-		for n: Node3D in [_sky[0].node, _eagle, _flocks[0].birds[0].sit, _goats[0].node]:
+		for n in once:
 			n.position = n.get_meta("was")
 		_sky[0].node.visible = false)
 	for g in _gusts:
@@ -329,7 +340,8 @@ func _process(delta: float) -> void:
 			centre = c.global_position + d * minf(26.0, (c.global_position.y - data.height(c.global_position.x, c.global_position.z)) / maxf(-d.y, 0.2))
 	_air_moves(delta)
 	_birds(delta)
-	_sky_birds(delta)
+	if not stage.dark():
+		_sky_birds(delta)
 	for g in _goats:
 		_goat(g, delta)
 	# Sounds that come from nowhere in particular.
@@ -337,7 +349,7 @@ func _process(delta: float) -> void:
 	if _far <= 0.0:
 		_far = _r.randf_range(50, 110)
 		if not fighting:
-			Sfx.at("guns_far", centre + Vector3(_r.randf_range(-1, 1), 0, -1).normalized() * 45.0, -3.0)
+			Sfx.at("owl" if stage.dark() else "guns_far", centre + Vector3(_r.randf_range(-1, 1), 0, -1).normalized() * 45.0, -3.0)
 
 
 func _air_moves(delta: float) -> void:
@@ -360,10 +372,11 @@ func _air_moves(delta: float) -> void:
 		if absf(off.z) > 26.0:
 			w.position.z -= signf(off.z) * 52.0
 		w.position.y = centre.y + float(w.get_meta("up"))
-	var burnt := Vector2(centre.x, centre.z).distance_to(VILLAGE) < 34.0
+	var burnt := not stage.dark() and Vector2(centre.x, centre.z).distance_to(VILLAGE) < 34.0
 	for p: CPUParticles3D in [_air, _ash, _leaves]:
 		p.position = centre + Vector3(0, 2.6, 0)
 	_ash.emitting = burnt
+	_leaves.emitting = not stage.dark()
 	_air.emitting = not burnt
 	_gust_t -= delta
 	if _gust_t <= 0.0:

@@ -42,6 +42,7 @@ var over := false
 var _rise := 0.0
 var _risen := 0.0
 var _roll_wait := 0.0
+var _stone := 0.0
 
 
 func _ready() -> void:
@@ -139,6 +140,23 @@ func throw_grenade(at := Vector3.INF) -> void:
 		game.grenade(self, figure.bone_position("hand_r"), to)
 
 
+## A pebble makes them look elsewhere. Without a place it goes straight ahead.
+func throw_stone(at := Vector3.INF) -> void:
+	if busy > 0.0 or _stone > 0.0:
+		return
+	_stone = 2.5
+	var flat := (at if at != Vector3.INF else global_position + look_dir() * 11.0) - global_position
+	flat.y = 0
+	var to := game.data.on_ground(global_position + flat.limit_length(16.0))
+	busy = 0.7
+	_yaw = yaw_of(flat)
+	figure.play_upper("throw", 1.6)
+	Sfx.at("throw", global_position, -9.0)
+	await get_tree().create_timer(0.36, false).timeout
+	if alive:
+		game.pebble(self, figure.bone_position("hand_r"), to)
+
+
 func knife(v: Person) -> void:
 	if busy > 0.0:
 		return
@@ -170,6 +188,7 @@ func knife(v: Person) -> void:
 func think(delta: float) -> void:
 	_calm += delta
 	_dry = maxf(_dry - delta, 0.0)
+	_stone = maxf(_stone - delta, 0.0)
 	if _calm > 9.0 and hp < 40.0:
 		hp = minf(hp + delta * 2.0, 40.0)
 	exposed = maxf(exposed - delta, 0.0)

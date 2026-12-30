@@ -1,0 +1,29 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/ground.gdshader" id="1_sg88p"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_bed.webp" id="2_o3tmv"]
+[ext_resource type="Texture2D" path="res://world/blotch.png" id="3_1neyl"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_burnt.webp" id="4_prvfh"]
+[ext_resource type="Texture2D" path="res://art/surfaces/cliff.jpg" id="5_xt5lq"]
+[ext_resource type="Texture2D" path="res://world/detail_mountain.png" id="6_151p0"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_grass.webp" id="7_kekg5"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_path.webp" id="8_kxjx0"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_soil.webp" id="9_xaley"]
+[ext_resource type="Texture2D" path="res://world/splat_mountain.png" id="10_frc00"]
+[ext_resource type="Texture2D" path="res://art/surfaces/g_stones.webp" id="11_tjcc4"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_sg88p")
+shader_parameter/soil_tex = ExtResource("9_xaley")
+shader_parameter/stones_tex = ExtResource("11_tjcc4")
+shader_parameter/grass_tex = ExtResource("7_kekg5")
+shader_parameter/path_tex = ExtResource("8_kxjx0")
+shader_parameter/bed_tex = ExtResource("2_o3tmv")
+shader_parameter/burnt_tex = ExtResource("4_prvfh")
+shader_parameter/cliff_tex = ExtResource("5_xt5lq")
+shader_parameter/splat = ExtResource("10_frc00")
+shader_parameter/detail = ExtResource("6_151p0")
+shader_parameter/blotch = ExtResource("3_1neyl")
+shader_parameter/origin = Vector2(-110.25, -130.25)
+shader_parameter/extent = Vector2(221, 261)

@@ -1,7 +1,7 @@
 """How much sky every spot of the valley floor sees, where it is wet and where wheels have pressed it.
 
     godot --headless -s tools/godot/bake_world.gd     # writes build/layout.json
-    python3 tools/blender/bake_ground.py              # writes world/detail.png (r sky, g wet, b pressed)
+    python3 tools/blender/bake_ground.py [mountain]   # writes world/detail.png (r sky, g wet, b pressed)
 """
 import json
 import math
@@ -15,11 +15,12 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-L = json.load(open(f"{ROOT}/build/layout.json"))
+PART = "_mountain" if "mountain" in sys.argv else ""
+L = json.load(open(f"{ROOT}/build/layout{PART}.json"))
 W, D = map(int, L["size"])
 X0, Z0 = L["origin"]
 PX = 8
-TMP = f"{ROOT}/build/sky.exr"
+TMP = f"{ROOT}/build/sky{PART}.exr"
 
 
 def sky():
@@ -161,6 +162,20 @@ def main():
     mid = river + np.sin(x * 0.33) * 0.9 + np.sin(x * 0.11 + 2) * 0.8
     far = np.abs(GZ - mid) - (1.35 + 0.55 * np.sin(x * 0.21 + 1) + 0.3 * np.sin(x * 0.67)) + noise(0.35, 1) * 0.16
     wet = np.clip(1 - far / 0.9, 0, 1) ** 1.2
+    if PART:
+        far = along(L["water"])[0] - 1.6 + noise(0.35, 1) * 0.16
+        wet = np.clip(1 - far / 0.9, 0, 1) ** 1.2
+        worn = np.zeros_like(a)
+        for line, wide, deep in ((L["track"], 0.8, 0.6), (L["trails"], 0.8, 0.6), (L["falls"], 0.45, 0.5), (L["ledge"], 0.45, 0.45), (L["beyond"], 0.5, 0.5)):
+            d = along(line)[0] + noise(1.2, 5) * 0.14
+            worn = np.maximum(worn, np.clip(1.3 - d / wide, 0, 1) * deep * np.clip(0.8 + noise(0.8, 12) * 0.3, 0.1, 1))
+        for x0, z0, rad in ((-9, -67, 16), (19, -13, 10), (-44, 102, 7)):
+            inside = np.clip((rad - np.hypot(GX - x0, GZ - z0)) / 4, 0, 1)
+            worn = np.maximum(worn, inside * np.clip(noise(1.1, 7) * 0.45 + 0.30, 0, 0.85))
+        # Little moonlight reaches the bottom of the gorge.
+        gorge = -91 + (np.sin(GX * 0.07) * 4 + np.sin(GX * 0.031 + 2) * 3) * np.clip((np.abs(GX + 8) - 5) / 17, 0, 1)
+        a = a * (1 - 0.72 * np.clip((7.2 - np.abs(GZ - gorge)) / 3.4, 0, 1))
+        return save(a, wet, worn)
     # Wheels: two pairs of ruts that wander a little, with the bars of the tread in them.
     d, side, run = along(L["road"])
     off = d * side + noise(6.0, 2) * 0.10
@@ -180,9 +195,13 @@ def main():
     for pts in ([[25, -42], [27, -52], [27, -68], [20, -78]], [[34, -45], [37, -54], [31, -62], [24, -66]], [[31, -62], [42, -60], [44, -70], [38, -78]], [[16, -50], [22, -58], [31, -62]]):
         d = along(pts)[0] + noise(1.0, 9) * 0.18
         worn = np.maximum(worn, np.clip(1.25 - d / 0.55, 0, 1) * np.clip(0.5 + noise(0.9, 11) * 0.25, 0.1, 0.8))
+    save(a, wet, worn)
+
+
+def save(a, wet, worn):
     worn *= np.clip(a * 1.3, 0, 1)
     out = np.stack([a, wet, np.clip(worn, 0, 1)], 2)
-    Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(f"{ROOT}/world/detail.png", optimize=True)
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(f"{ROOT}/world/detail{PART}.png", optimize=True)
     print("DETAIL", out.reshape(-1, 3).mean(0).round(3))
 
 

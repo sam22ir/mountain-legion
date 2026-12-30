@@ -2,7 +2,7 @@ extends Node
 ## Sounds in the world and on the screen. Sfx.at("rifle", where, louder_by)
 
 const SETS := {"rifle": 3, "smg": 3, "far": 2, "bolt": 2, "step": 6, "step_wood": 5, "bush": 4, "dirt": 3, "stone": 3, "whiz": 3, "flesh": 2, "cloth": 2, "fall": 2, "blast": 2,
-	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3, "bark": 3, "mg": 2}
+	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3, "bark": 3, "mg": 2, "splash": 4}
 const VOICES := 24
 
 var on := true
@@ -11,6 +11,9 @@ var _pool: Array[AudioStreamPlayer3D] = []
 var _ui: AudioStreamPlayer
 var _next := 0
 var _calm: AudioStreamPlayer
+var _night_calm: AudioStreamPlayer
+var _crickets: AudioStreamPlayer
+var _dark := false
 var _hot: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _songbirds: AudioStreamPlayer
@@ -41,7 +44,7 @@ func _ready() -> void:
 	for n: String in SETS:
 		for i in int(SETS[n]):
 			_streams["%s_%d" % [n, i]] = load("res://audio/%s_%d.wav" % [n, i])
-	for n: String in ["wings", "eagle", "guns_far", "whistle", "bite"]:
+	for n: String in ["wings", "eagle", "guns_far", "whistle", "bite", "pebble", "rope", "rope_snap", "owl"]:
 		_streams[n] = load("res://audio/%s.wav" % n)
 	_ui = AudioStreamPlayer.new()
 	_ui.max_polyphony = 4
@@ -57,6 +60,8 @@ func _ready() -> void:
 	_songbirds = _loop("birds", -24.0)
 	_calm = _loop("music_calm", -80.0)
 	_hot = _loop("music_fight", -80.0)
+	_night_calm = _loop("music_night", -80.0)
+	_crickets = _loop("night", -60.0)
 	var c := ConfigFile.new()
 	if c.load("user://settings.cfg") == OK:
 		set_on(c.get_value("game", "sound", true), false)
@@ -156,6 +161,11 @@ func fear(k: float) -> void:
 	_fear = k
 
 
+## Crickets instead of birds, and the night has its own music.
+func dark(v: bool) -> void:
+	_dark = v
+
+
 ## 0 is a quiet valley, 1 a fight.
 func tension(k: float) -> void:
 	_tension = k
@@ -171,7 +181,9 @@ func _process(delta: float) -> void:
 	if _filming:
 		under = -40.0
 	# Birds fall silent when shooting starts and are slow to sing again.
-	_songbirds.volume_db = lerpf(_songbirds.volume_db, lerpf(-15.0, -60.0, clampf(_tension * 2.0, 0.0, 1.0)), s * (1.0 if _tension > 0.2 else 0.12))
-	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension) + under, s * 0.6)
+	_songbirds.volume_db = lerpf(_songbirds.volume_db, lerpf(-15.0, -60.0, clampf(_tension * 2.0 + float(_dark), 0.0, 1.0)), s * (1.0 if _tension > 0.2 or _dark else 0.12))
+	_crickets.volume_db = lerpf(_crickets.volume_db, lerpf(-14.0, -30.0, clampf(_tension * 2.0, 0.0, 1.0)) if _dark else -70.0, s * (1.0 if _tension > 0.2 or not _dark else 0.3))
+	_night_calm.volume_db = lerpf(_night_calm.volume_db, lerpf(-16.0, -28.0, _tension) + under if _dark else -70.0, s * 0.6)
+	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-17.0, -26.0, _tension) + under if not _dark else -70.0, s * 0.6)
 	_heart.volume_db = lerpf(_heart.volume_db, linear_to_db(maxf(_fear * 0.7, 0.0001)), s)
 	_hot.volume_db = lerpf(_hot.volume_db, linear_to_db(maxf(_tension * 0.36, 0.0001)), s)

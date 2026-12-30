@@ -4,6 +4,7 @@ extends Node
 ## All of them, skipped after a random time and played to the end, without pictures: scene=all
 
 const START := {"tala": [0, Vector3(-27.5, 0, 97.5)], "rifle": [0, Vector3(-22, 0, 87)], "ridge": [2, Vector3(-41, 0, 27)], "ambush": [4, Vector3(-15, 0, 12)], "radio": [5, Vector3(36, 0, -62)],
+	"camp": [0, Vector3(-46, 0, 101)], "hut": [3, Vector3(19, 0, -13)], "captain": [3, Vector3(19, 0, -13)], "dawn": [5, Vector3(-8, 0, -101)],
 	"cell": [5, Vector3(21, 0, -79.4)], "ending": [7, Vector3(-52, 0, -62)]}
 var o := {"scene": "tala", "out": "", "every": "1.0", "lang": "en"}
 
@@ -17,10 +18,15 @@ func _ready() -> void:
 	Quality.watching = false
 	Tr.set_lang(o.lang)
 	var bad := 0
+	const TWO := ["camp", "hut", "captain", "dawn"]
 	for s: String in (START.keys() if o.scene == "all" else [o.scene]):
-		var save := {"step": START[s][0], "at": START[s][1], "hp": 100.0, "grenades": 2, "bandages": 2, "gun": "rifle", "guns": {"rifle": {"mag": 5, "spare": 25}}, "brother": s == "ending", "radio": s == "ending"}
+		var save := {"step": START[s][0], "at": START[s][1], "hp": 100.0, "grenades": 2, "bandages": 2, "gun": "rifle", "guns": {"rifle": {"mag": 5, "spare": 25}}, "brother": s == "ending", "radio": s == "ending", "chapter": 2 if s in TWO else 1}
 		if s in ["tala", "rifle"]:
 			save = {"step": -1, "at": START[s][1]}
+		if s in TWO:
+			save.step = 5 if s == "dawn" else -1
+			if s == "dawn":
+				save.at = Vector3(-8, 0, -101)
 		await main.play(save)
 		var g: Game = main.game
 		g.step = -1
@@ -54,7 +60,7 @@ func _ready() -> void:
 					n += 1
 			for k in 30:
 				await get_tree().process_frame
-			var fine: bool = done[0] and not g.talking and not g.filming and (g.hud.visible or s == "ending") and g.camera.current and g.hero.visible and g.hero.process_mode == Node.PROCESS_MODE_INHERIT and g.film._made.is_empty()
+			var fine: bool = done[0] and not g.talking and not g.filming and (g.hud.visible or s in ["ending", "dawn"]) and g.camera.current and g.hero.visible and g.hero.process_mode == Node.PROCESS_MODE_INHERIT and g.film._made.is_empty()
 			print("LOG ", "ok   " if fine else "FAIL ", s, " %.1f s" % t, " skipped at %.1f" % stop if stop < INF else "")
 			bad += 0 if fine else 1
 	print("LOG films ", "PASSED" if bad == 0 else "FAILED %d" % bad)

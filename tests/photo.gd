@@ -13,6 +13,20 @@ const PLACES := [
 ]
 
 
+const NIGHT := [
+	{"n": "wood", "step": 1, "at": Vector3(-26, 0, 95), "yaw": -0.2},
+	{"n": "line", "step": 1, "at": Vector3(-24, 0, 82), "yaw": 0.4},
+	{"n": "stream", "step": 1, "at": Vector3(9, 0, 57), "yaw": -0.6},
+	{"n": "ravine", "step": 2, "at": Vector3(29, 0, 30), "yaw": 0.0},
+	{"n": "fall", "step": 2, "at": Vector3(30, 0, 17), "yaw": 0.5},
+	{"n": "hut", "step": 3, "at": Vector3(19, 0, -12.5), "yaw": 3.0, "fight": true},
+	{"n": "road", "step": 4, "at": Vector3(-27, 0, -41), "yaw": 0.0},
+	{"n": "pass", "step": 4, "at": Vector3(-4, 0, -64), "yaw": 0.6},
+	{"n": "ledge", "step": 4, "at": Vector3(43, 0, -48), "yaw": 0.6},
+	{"n": "bridge", "step": 4, "at": Vector3(-8, 0, -90), "yaw": 0.0},
+]
+
+
 ## Frames nobody looks at are not drawn; needs --fixed-fps. Vulkan does not like the loop stopped, so there only the 3D rests.
 func _blind(on: bool) -> void:
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
@@ -33,13 +47,14 @@ func _ready() -> void:
 	Quality.mode = "photo"
 	Quality.step = int(o.get("level", "1"))
 	Quality._apply()
-	for i in PLACES.size():
+	var places: Array = NIGHT if o.has("two") else PLACES
+	for i in places.size():
 		if o.has("only") and not str(i) in o.only.split(","):
 			continue
-		var p: Dictionary = PLACES[i]
+		var p: Dictionary = places[i]
 		seed(4)
 		_blind(true)
-		await main.play({"step": p.step, "at": p.at, "guns": {"rifle": {"mag": 5, "spare": 25}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0})
+		await main.play({"step": p.step, "at": p.at, "guns": {"rifle": {"mag": 5, "spare": 25}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0, "chapter": 2 if o.has("two") else 1})
 		var g: Game = main.game
 		g.hud.touch = true
 		g.hud.set_meta("bot", true)
@@ -50,13 +65,13 @@ func _ready() -> void:
 		h._yaw = p.yaw
 		if p.has("fight"):
 			for s in g.people:
-				if s is Soldier and s.global_position.distance_to(h.global_position) < 32.0:
+				if s is Soldier and not o.has("two") and s.global_position.distance_to(h.global_position) < 32.0:
 					s.alert(h.global_position, h)
-		for k in 170:
+		for k in (560 if o.has("two") and p.has("fight") else 170):
 			if p.has("fight"):
 				h.aim_stick = Vector2(0, -1)
 				h.steer = true
-				h.trigger = k > 100
+				h.trigger = k > 100 and not o.has("two")
 			await get_tree().process_frame
 		if p.has("fight"):
 			g.fx.blast(g.data.on_ground(h.global_position + Vector3(6, 0, -5)))

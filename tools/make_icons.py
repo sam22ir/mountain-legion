@@ -20,6 +20,10 @@ OWN = {
     "low": '<circle cx="146" cy="52" r="26" fill="currentColor"/><g ' + ROUND + ' stroke-width="30"><path d="M138 100l-26 62h58v56"/><path d="M112 162l-6 54H60"/></g><path d="M140 104l22 34h40" ' + ROUND + ' stroke-width="22"/>',
     "roll": '<circle cx="112" cy="108" r="24" fill="currentColor"/><path d="M96 152c22 24 60 20 74-10 10-22 4-46-14-60" ' + ROUND + ' stroke-width="30"/><path d="M50 176c26 44 84 58 128 32 20-12 34-30 41-50" ' + ROUND + ' stroke-width="14"/><path d="M196 164l24-8 10 25" ' + ROUND + ' stroke-width="14"/>',
     "charge": '<g fill="currentColor"><rect x="40" y="96" width="50" height="124" rx="10"/><rect x="100" y="96" width="50" height="124" rx="10"/><rect x="160" y="96" width="50" height="124" rx="10"/></g><path d="M34 150h182" stroke="#000" stroke-opacity=".35" stroke-width="16"/><path d="M125 92c0-34 18-48 48-48" ' + ROUND + ' stroke-width="12"/><path d="M190 22v14M210 30l-9 11M216 50h-14" ' + ROUND + ' stroke-width="10"/>',
+    # A pebble and the sound it makes.
+    "stone": '<path d="M60 150c4-34 34-54 66-52 36 2 64 24 66 54 2 34-28 52-68 52-38 0-68-18-64-54z" fill="currentColor"/><path d="M96 66a62 62 0 0 1 64 0M74 34a104 104 0 0 1 108 0" ' + ROUND + ' stroke-width="15"/>',
+    "dark": '<path d="M150 34a96 96 0 1 0 74 122A78 78 0 0 1 150 34z" fill="currentColor"/>',
+    "lit": '<path d="M40 128s34-58 88-58 88 58 88 58-34 58-88 58-88-58-88-58z" ' + ROUND + ' stroke-width="18"/><circle cx="128" cy="128" r="26" fill="currentColor"/>',
 }
 i = json.load(open(os.path.join(sys.argv[1], "icons.json")))["icons"]
 for n, k in PH.items():

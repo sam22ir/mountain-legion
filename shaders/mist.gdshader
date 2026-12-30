@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disable
 #include "fade.gdshaderinc"
 
 global uniform float veil;
+global uniform float night;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(0.80, 0.81, 0.80);
 uniform float lift = 0.45;
@@ -22,6 +23,6 @@ void vertex() {
 void fragment() {
 	float a = texture(noise, world.xz * 0.034 + shift - TIME * vec2(0.010, 0.0035)).r;
 	float b = texture(noise, world.xz * 0.013 - shift + TIME * vec2(-0.0045, 0.0020)).r;
-	ALBEDO = tint;
+	ALBEDO = mix(tint, tint * vec3(0.17, 0.23, 0.33), night);
 	ALPHA = veil * amount * smoothstep(0.36, 0.74, a * 0.55 + b * 0.55);
 }

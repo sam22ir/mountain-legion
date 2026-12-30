@@ -123,7 +123,7 @@ func _ready() -> void:
 		await _wait(0.15)
 		_ok("button " + b[0], b[1].call())
 	await _wait(3.0)
-	for b: Array in [["bandage", func() -> bool: return h.bandages == 0], ["swap", func() -> bool: return h.gun == "smg"], ["grenade", func() -> bool: return h.grenades == 1]]:
+	for b: Array in [["bandage", func() -> bool: return h.bandages == 0], ["swap", func() -> bool: return h.gun == "smg"], ["grenade", func() -> bool: return h.grenades == 1], ["stone", func() -> bool: return h._stone > 0.0]]:
 		var at: Vector2 = g.hud._buttons()[b[0]][0]
 		_touch(2, at, true)
 		_touch(2, at, false)
@@ -136,7 +136,8 @@ func _ready() -> void:
 	h.swap()
 	await _wait(1.0)
 	h.in_mag = 5
-	var one: Soldier = g._guards[0]
+	# A guard the grenade of a moment ago may have found is no use here.
+	var one: Soldier = g._guards[0] if g._guards[0].alive else g._guards[1]
 	var here := h.global_position
 	for a in 24:
 		var spot := g.data.on_ground(here + Vector3(cos(a * TAU / 24), 0, sin(a * TAU / 24)) * 7.0)

@@ -8,7 +8,7 @@
 - Long-gun poses are not clips: `weapon_hold.gd` turns the chest and bends both arms to the gun every frame.
 - After changing a model used in the valley, delete `world/mesh/` and bake again.
 
-- Film scenes (he asked, 30 Dec 2026): `cine.gd` is the camera, light, bars and skipping; `scenes.gd` the seven films; `extra.gd` the actors (never the game's own people);
+- Film scenes (he asked, 30 Dec 2026): `cine.gd` is the camera, light, bars and skipping; `scenes.gd` the seven films, `scenes_two.gd` the four of chapter two; `extra.gd` the actors (never the game's own people);
   `gaze.gd` turns heads. Every scene must end well when skipped at any moment: `film.tscn -- scene=all` checks it. Look at one with `scene=tala out=<folder> every=1.3 lang=ar`.
   Build all actors at the start, behind `curtain()`: making six men stops a phone for a moment. No focus blur: in Vulkan "mobile" it blurs the faces too.
 - Faces: `SPEAKERS` in `build_characters.py` get 2048 pictures; the upper left quarter of every person's picture is skin (`person.gdshader` puts no weave there), eyes in its corner.
@@ -26,14 +26,22 @@
   standing plainly in the picture (`Game.plain`: well inside the rim, not under a button) for 0.4 s (`Soldier.shown`), until then he walks closer; (b) `_camera()` slides and
   zooms where the gun points, and backs off while an attacker is out of view; the hero must stay clear of the thumbs; (c) `Hud._far_arrows`: red = coming for you, sand filling up = noticing you.
   Check: the bot's `LOG picture` line must show both "unseen" numbers 0; `tests/view.tscn` prints how far the player sees each way.
-- Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone: `voices`.
+- Chapter two, "The hunt" (he chose it, 30 Dec 2026): `scripts/mountain.gd` (`Mountain extends Game`) holds only what differs: people, story, night rules, bridge; put rules both chapters share into
+  `game.gd`. The land is `world/mountain.scn`, built by `tools/godot/bake_mountain.gd`, which extends `bake_world.gd`; `Stage.make("mountain")` gives it the moon, and the global shader number `night` (0..1) turns every
+  sky colour down. A new unshaded shader or particle must look at `night` too, or it glows.
+- The dark: `night.gd` knows every light and answers `on(person)` 0..1; `Mountain.reach()` turns that into how far eyes reach. Lamps share 4 to 7 real lights (`_deal`), nearest first: never give each soldier his own light.
+  The dog follows `Game.scent`; water leaves a gap in it, and a gap wider than 4.5 m loses the dog. The big lamp needs a free line from the tower to every point of its round.
+- Yanis is `Comrade.frail`: down at 0, `BLEEDS` seconds to help him up, else `_lost("dead_yanis")`. He is shot at only while there is a fight (`_guard_ward`).
+- The rope bridge: `WorldData.deck` makes `height()` answer with the planks; `hang(false)` when cut. `ground()` is always the earth below.
+- The traitor who ties red thread is only hinted at (letter 6, last picture of chapter two). Who it is has not been decided with Samir.
+- Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone (`t_*`, `t2_*`): `voices`; the mountain: `night`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
 - Rules he agreed to on 29 Dec 2026 ("do all what you said", after `docs/audit.md`): a shot gives a bush away; nobody off the screen shoots the hero;
   crouched behind cover the hero rises to shoot (`Hero.over`, `Person.up`); the dead stay dead (`Game.fallen`); one enemy grenade at a time, with its ring shown.
   Use `ducked()`, not `low`, wherever being hit or seen is meant. New enemy kinds: `Soldier.be()`; the dog is a `Soldier` without bones (`dog_figure.gd`).
 - `Gear` (user://gear.dat) stays when he dies or starts over; each find counts once (`Gear.claim`). `Game.DIFFICULTY` holds the three levels.
-- The map picture: `tools/godot/draw_map.tscn` in a window, then `python3 tools/make_map.py`; draw it again after moving places.
+- The map picture: `tools/godot/draw_map.tscn` in a window, then `python3 tools/make_map.py` (both take `mountain`); draw it again after moving places.
 - Every picture used in the world must be packed (ETC2) with mipmaps: `python3 tools/fix_textures.py --check` must say 0. Missing this cost 22 fps on his phone in 0.1 and 0.2,
   and nothing on a computer shows it.
 - Speed on the phone: `scripts/quality.gd` picks how many lines the 3D picture gets and lowers it by itself. Samir's phone: Snapdragon 6 Gen 1, 12 GB.
@@ -55,11 +63,13 @@
 ```
 godot --headless --import
 godot --headless --fixed-fps 60 res://tests/bot.tscn -- god until=600      # must end with won=true
+godot --headless --fixed-fps 60 res://tests/bot.tscn -- two god until=700  # chapter two, must also win
+godot --headless --fixed-fps 60 res://tests/night.tscn                     # each rule of the dark
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```
 
-`tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time; for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
+`tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time (`two` for the mountain; `tests/look.tscn` looks at any spot of the bare land); for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
 
 `tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
 
@@ -79,4 +89,5 @@ python3 tools/blender/fetch_props.py && python3 tools/blender/fetch_textures.py 
 python3 tools/blender/build_guns.py && python3 tools/blender/build_places.py
 godot --headless --import && godot --headless -s tools/godot/bake_world.gd
 python3 tools/blender/bake_ground.py && godot --headless --import
+godot --headless -s tools/godot/bake_mountain.gd && python3 tools/blender/bake_ground.py mountain && godot --headless --import
 ```

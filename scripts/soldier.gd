@@ -28,6 +28,10 @@ var whistle := -1.0
 var _bomb_t := 3.0
 var _still := 0.0
 var foe: Person = null
+## Carries a lamp at night (night.gd draws it).
+var torch := false
+## His dog, when it has a trail: he goes after it.
+var dog: Dog = null
 var last_seen := Vector3.INF
 var lost := 0.0
 ## Seconds he has been plainly in the picture; he does not shoot at the hero before the player could see him.
@@ -44,6 +48,7 @@ var _burst := 0
 var _duck := 0.0
 ## How long he has had a man in sight and a round in the barrel without being able to use it.
 var _balked := 0.0
+var _stall := 0.0
 var _look_off := 0.0
 var _search_i := 0
 var _shouted := false
@@ -171,6 +176,7 @@ func _sight(p: Person) -> float:
 	var to := p.global_position - global_position
 	var d := Vector2(to.x, to.z).length()
 	var reach := 27.0 + (10.0 if fixed else 0.0) + (8.0 if mood == Mood.FIGHT else 0.0)
+	reach = game.reach(reach, p, self)
 	if p.ducked():
 		reach *= 0.58
 	if p.concealed():
@@ -247,7 +253,7 @@ func _look(dt: float) -> void:
 	# A dead friend in plain sight.
 	if mood == Mood.POST:
 		for b in game.bodies:
-			if not b.has("found") and b.at.distance_to(global_position) < 15.0:
+			if not b.has("found") and b.at.distance_to(global_position) < game.reach(15.0, null, self):
 				var a := absf(wrapf(yaw_of(b.at - global_position) - _yaw - _look_off, -PI, PI))
 				if a < 1.0 and game.ray(eye(), b.at + Vector3(0, 0.4, 0), 1).is_empty():
 					b["found"] = true
@@ -262,6 +268,10 @@ func _do_post(delta: float) -> void:
 	aiming = false
 	if pose != "":
 		want = Vector3.ZERO
+		return
+	if is_instance_valid(dog) and dog.alive and dog.trail >= 0:
+		_look_off = 0.0
+		walk_to(dog.global_position, 2.7 if dog.global_position.distance_to(global_position) > 5.0 else 1.9, delta, 2.0)
 		return
 	if beat.is_empty():
 		want = Vector3.ZERO
@@ -279,7 +289,10 @@ func _do_post(delta: float) -> void:
 		_look_off = sin(_wait * 1.3) * 0.7
 		return
 	_look_off = 0.0
-	if walk_to(beat[_beat_i], pace * (1.3 if wary else 1.0), delta, 0.6):
+	# A stone he cannot get round: he turns back rather than push against it all night.
+	_stall = _stall + delta if speed_flat() < 0.3 else 0.0
+	if walk_to(beat[_beat_i], pace * (1.3 if wary else 1.0), delta, 0.6) or _stall > 4.0:
+		_stall = 0.0
 		_wait = halt.y if int(halt.x) == _beat_i else beat_wait
 		_beat_i = (_beat_i + 1) % beat.size()
 

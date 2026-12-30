@@ -11,6 +11,9 @@ vec3 shown(vec3 c) { return c; }
 // Shadows of clouds going over the valley. Worked out per corner, not per dot: it costs the phone almost nothing.
 global uniform sampler2D cloud_map : filter_linear_mipmap, repeat_enable;
 
+// 0 by day, 1 in the middle of the night.
+global uniform float night;
+
 float cloud_shade(vec2 xz, float time) {
 	float n = textureLod(cloud_map, xz * 0.0105 - time * vec2(0.017, 0.006), 0.0).r;
 	return 1.0 - 0.38 * smoothstep(0.50, 0.70, n);
@@ -24,10 +27,10 @@ vec3 cloud_light(vec2 xz, float time) {
 // What the sky adds to the shade: blue on whatever faces up, nothing on what faces down, which keeps the warm light off the earth
 // (the flat ambient colour in Stage._light). A real sky picture did the same for a third of all the drawing time.
 vec3 sky_fill(float up) {
-	return vec3(0.125, 0.190, 0.290) * (up * 0.5 + 0.5);
+	return mix(vec3(0.125, 0.190, 0.290), vec3(0.060, 0.100, 0.165), night) * (up * 0.5 + 0.5);
 }
 
 // What polished steel and still water show of it.
 vec3 sky_mirror(float up) {
-	return mix(vec3(0.16, 0.13, 0.10), mix(vec3(0.62, 0.60, 0.55), vec3(0.20, 0.32, 0.52), clamp(up, 0.0, 1.0)), smoothstep(-0.12, 0.10, up));
+	return mix(1.0, 0.35, night) * mix(vec3(0.16, 0.13, 0.10), mix(vec3(0.62, 0.60, 0.55), vec3(0.20, 0.32, 0.52), clamp(up, 0.0, 1.0)), smoothstep(-0.12, 0.10, up));
 }

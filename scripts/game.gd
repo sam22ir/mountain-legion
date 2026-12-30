@@ -1,6 +1,6 @@
 class_name Game
 extends Node3D
-## The rules of the valley and the story of the first chapter.
+## The rules everyone plays by, and the story of the first chapter. The second is mountain.gd, which builds on this.
 
 signal finished(won: bool, stats: Dictionary)
 
@@ -14,6 +14,8 @@ const RIDGE := Vector3(-42.5, 0, 26.5)
 const WAIT_SPOT := Vector3(-14.5, 0, 16.4)
 const RADIO := Vector3(45.0, 0, -68.5)
 const CELL := Vector3(20.0, 0, -82.0)
+## How far away the click of a thrown stone is noticed.
+const STONE_HEARD := 13.0
 const CAVE := Vector3(-74.0, 0, -95.0)
 
 var data: WorldData
@@ -31,7 +33,12 @@ var camera: Camera3D
 var talking := false
 ## A film scene has the picture (scenes.gd); everything else waits.
 var filming := false
-var film: Scenes
+var film: Cine
+var chapter := 1
+## Why it was lost, when it was not the hero who fell: a key of tr.gd.
+var why := ""
+## Where the hero has walked, for the dogs: {id, at, t, cut}. Empty by day: there they go by the nose alone.
+var scent: Array[Dictionary] = []
 var step := 0
 var radio_done := false
 var brother_done := false
@@ -91,15 +98,7 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	fx = Fx.new()
 	fx.game = self
 	add_child(fx)
-	for b: Vector3 in [Vector3(-24, 0.3, 92), Vector3(-9, 0.3, 86), Vector3(-31, 0.3, 78), Vector3(-14, 0.3, 104)]:
-		fx.smoulder(data.on_ground(b) + Vector3(0, b.y, 0))
-	fx.fire(data.on_ground(Vector3(-24.6, 0, 91.2)) + Vector3(0, 0.2, 0))
-	fx.fire(data.on_ground(Vector3(-8.0, 0, 86.5)) + Vector3(0, 0.2, 0))
-	fx.fire(data.on_ground(Vector3(-44, 0, 24)) + Vector3(0, 0.15, 0))
-	fx.fire(data.on_ground(Vector3(27, 0, -70.5)) + Vector3(0, 0.15, 0))
-	for f: Vector3 in [Vector3(-24.6, 0, 91.2), Vector3(-8.0, 0, 86.5), Vector3(-44, 0, 24), Vector3(27, 0, -70.5)]:
-		Sfx.place("fire", self, data.on_ground(f) + Vector3(0, 0.4, 0), -4.0, 26.0)
-	Sfx.place("engine", self, data.on_ground(Vector3(44, 0, -72.6)) + Vector3(0, 0.6, 0), -9.0, 40.0)
+	_fires()
 	camera = Camera3D.new()
 	camera.fov = 34.0
 	camera.near = 1.0
@@ -107,7 +106,7 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
 	camera.current = true
-	film = Scenes.new()
+	film = _films()
 	film.game = self
 	add_child(film)
 	step = saved.get("step", 0)
@@ -118,15 +117,37 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	radio_done = saved.get("radio", false)
 	brother_done = saved.get("brother", false)
 	_people(saved)
+	_besides(saved)
+	_supply()
+	_cam_at = hero.global_position
+	stage.wake(self)
+	_begin(step, true)
+
+
+func _films() -> Cine:
+	return Scenes.new()
+
+
+## What there is to do besides the story.
+func _besides(saved: Dictionary) -> void:
 	side = Side.new()
 	side.name = "Side"
 	add_child(side)
 	side.setup(self, saved.get("side", {}))
 	known = side.all.prisoner.state == Side.DONE
-	_supply()
-	_cam_at = hero.global_position
-	stage.wake(self)
-	_begin(step, true)
+
+
+## What burns and hums.
+func _fires() -> void:
+	for b: Vector3 in [Vector3(-24, 0.3, 92), Vector3(-9, 0.3, 86), Vector3(-31, 0.3, 78), Vector3(-14, 0.3, 104)]:
+		fx.smoulder(data.on_ground(b) + Vector3(0, b.y, 0))
+	fx.fire(data.on_ground(Vector3(-24.6, 0, 91.2)) + Vector3(0, 0.2, 0))
+	fx.fire(data.on_ground(Vector3(-8.0, 0, 86.5)) + Vector3(0, 0.2, 0))
+	fx.fire(data.on_ground(Vector3(-44, 0, 24)) + Vector3(0, 0.15, 0))
+	fx.fire(data.on_ground(Vector3(27, 0, -70.5)) + Vector3(0, 0.15, 0))
+	for f: Vector3 in [Vector3(-24.6, 0, 91.2), Vector3(-8.0, 0, 86.5), Vector3(-44, 0, 24), Vector3(27, 0, -70.5)]:
+		Sfx.place("fire", self, data.on_ground(f) + Vector3(0, 0.4, 0), -4.0, 26.0)
+	Sfx.place("engine", self, data.on_ground(Vector3(44, 0, -72.6)) + Vector3(0, 0.6, 0), -9.0, 40.0)
 
 
 # ---------------------------------------------------------------- who is where
@@ -158,11 +179,9 @@ func _soldier(at: Vector3, points: Array[Vector3], look: float, gun := "rifle", 
 	return s
 
 
-func _people(saved: Dictionary) -> void:
+func _make_hero(saved: Dictionary, at: Vector3, yaw: float) -> void:
 	hero = Hero.new()
-	var starts := [Vector3(-27.5, 0, 97.5), Vector3(-15, 0, 80), Vector3(-34, 0, 27), Vector3(-30, 0, 21), Vector3(-14, 0, 17), Vector3(-6, 0, 6), Vector3(16, 0, -78), Vector3(8, 0, -72)]
-	var at: Vector3 = saved.get("at", starts[clampi(step, 0, starts.size() - 1)])
-	_add(hero, "mourad", at, -0.6 if step == 0 else 0.3)
+	_add(hero, "mourad", at, yaw)
 	hero.name = "Hero"
 	hero.figure.hold.influence = 1.0
 	# What the pouch holds when a try begins.
@@ -175,6 +194,22 @@ func _people(saved: Dictionary) -> void:
 		hero.hp = maxf(saved.hp, 60.0)
 		if hero.guns.size():
 			hero.equip(saved.gun)
+
+
+## The dead stay dead, and nobody wakes up in the middle of the enemy.
+func _after_garrison(saved: Dictionary) -> void:
+	for p in people.duplicate():
+		if p is Soldier and fallen.has(p.id):
+			people.erase(p)
+			p.queue_free()
+	if saved.has("at"):
+		_wake_safe()
+
+
+func _people(saved: Dictionary) -> void:
+	var starts := [Vector3(-27.5, 0, 97.5), Vector3(-15, 0, 80), Vector3(-34, 0, 27), Vector3(-30, 0, 21), Vector3(-14, 0, 17), Vector3(-6, 0, 6), Vector3(16, 0, -78), Vector3(8, 0, -72)]
+	var at: Vector3 = saved.get("at", starts[clampi(step, 0, starts.size() - 1)])
+	_make_hero(saved, at, -0.6 if step == 0 else 0.3)
 	lakhdar = _add(Comrade.new(), "lakhdar", Vector3(-21.0, 0, 85.2) if step < 1 else RIDGE + Vector3(-1.6, 0, -0.6), 2.6)
 	lakhdar.arm("rifle", -1, 60)
 	lakhdar.hold_at = lakhdar.global_position
@@ -200,12 +235,7 @@ func _people(saved: Dictionary) -> void:
 		_naming = "post"
 		_garrison()
 		_naming = ""
-		for p in people.duplicate():
-			if p is Soldier and fallen.has(p.id):
-				people.erase(p)
-				p.queue_free()
-		if saved.has("at"):
-			_wake_safe()
+		_after_garrison(saved)
 	yanis = _add(Comrade.new(), "yanis", CELL + Vector3(0.1, 0, 0.1), 0.0)
 	yanis.offset = Vector3(1.1, 0, 1.5)
 	yanis.face_move = true
@@ -240,12 +270,16 @@ func _wake_safe() -> void:
 		return
 	var best := INF
 	var spot := hero.global_position
-	for c: Vector3 in [Vector3(-2, 0, -69), Vector3(-6, 0, -50), Vector3(16, 0, -30), Vector3(48, 0, -30), Vector3(64, 0, -62), Vector3(18, 0, -100)]:
+	for c: Vector3 in _safe_spots():
 		var d := c.distance_to(hero.global_position * Vector3(1, 0, 1))
 		if d < best and data.is_free(c) and clear.call(c) > 16.0:
 			best = d
 			spot = data.on_ground(c)
 	hero.global_position = spot + Vector3(0, 0.1, 0)
+
+
+func _safe_spots() -> Array[Vector3]:
+	return [Vector3(-2, 0, -69), Vector3(-6, 0, -50), Vector3(16, 0, -30), Vector3(48, 0, -30), Vector3(64, 0, -62), Vector3(18, 0, -100)]
 
 
 func _garrison() -> void:
@@ -639,7 +673,7 @@ func hint(key: String) -> void:
 
 # ---------------------------------------------------------------- things to do
 
-func _supply() -> void:
+func _supply_list() -> void:
 	_supplies = [
 		{"id": "s1", "at": Vector3(-22.2, 0, 88), "bandage": 1}, {"id": "s2", "at": Vector3(5.6, 0, 37.6), "rounds": 5, "bandage": 1},
 		{"id": "s3", "at": Vector3(-74.2, 0, 38.4), "grenade": 2, "rounds": 5}, {"id": "l1", "at": Vector3(-29.0, 0, 85.6), "letter": "letter_1"},
@@ -654,6 +688,10 @@ func _supply() -> void:
 		if not Gear.claimed.has(id):
 			var c := data.nearest_free(data.cell(hid[i]))
 			_supplies.append({"id": id, "at": Vector3(data.origin.x + c.x, 0, data.origin.y + c.y), "gear": 1, "rounds": 5})
+
+
+func _supply() -> void:
+	_supply_list()
 	for i in range(_supplies.size() - 1, -1, -1):
 		var s := _supplies[i]
 		if taken.has(s.id):
@@ -688,6 +726,10 @@ func marks_near() -> Array[Vector3]:
 	return out
 
 
+func _save_more(_d: Dictionary) -> void:
+	pass
+
+
 func _find_action() -> void:
 	action = {}
 	if talking or hero.busy > 0.0 or not hero.alive:
@@ -703,25 +745,31 @@ func _find_action() -> void:
 		action = side.action(h)
 		if not action.is_empty():
 			return
+	action = _story_action(h)
+	if not action.is_empty():
+		return
+	for s in _supplies:
+		if s.at.distance_to(h) < 1.9:
+			action = {"key": "do_read" if s.has("letter") else "do_take", "do": _take.bind(s)}
+			return
+	for b in bodies:
+		if b.gun != "" and b.gun != "rifle" and not hero.guns.has(b.gun) and hero.gun != "" and b.at.distance_to(h) < 1.8:
+			action = {"key": "do_swap", "do": _take_gun.bind(b)}
+			return
+
+
+func _story_action(h: Vector3) -> Dictionary:
 	if step == 0 and h.distance_to(lakhdar.global_position) < 3.0:
-		action = {"key": "do_talk", "do": _talk_first}
-	elif step == 2 and h.distance_to(data.on_ground(RIDGE)) < 5.0:
-		action = {"key": "do_talk", "do": _talk_ridge}
-	elif step == 5 and companion == null and not radio_done and is_instance_valid(meziane) and h.distance_to(meziane.global_position) < 2.8:
-		action = {"key": "do_come", "do": _take_along}
-	elif (step == 5 or step == 7) and not radio_done and _charge_t < 0.0 and Vector2(h.x - RADIO.x, h.z - RADIO.z).length() < 3.2:
-		action = {"key": "do_charge", "do": _place_charge}
-	elif step >= 5 and not brother_done and h.distance_to(data.on_ground(CELL + Vector3(0.95, 0, 2.2))) < 2.4:
-		action = {"key": "do_free", "do": _free}
-	else:
-		for s in _supplies:
-			if s.at.distance_to(h) < 1.9:
-				action = {"key": "do_read" if s.has("letter") else "do_take", "do": _take.bind(s)}
-				return
-		for b in bodies:
-			if b.gun != "" and b.gun != "rifle" and not hero.guns.has(b.gun) and hero.gun != "" and b.at.distance_to(h) < 1.8:
-				action = {"key": "do_swap", "do": _take_gun.bind(b)}
-				return
+		return {"key": "do_talk", "do": _talk_first}
+	if step == 2 and h.distance_to(data.on_ground(RIDGE)) < 5.0:
+		return {"key": "do_talk", "do": _talk_ridge}
+	if step == 5 and companion == null and not radio_done and is_instance_valid(meziane) and h.distance_to(meziane.global_position) < 2.8:
+		return {"key": "do_come", "do": _take_along}
+	if (step == 5 or step == 7) and not radio_done and _charge_t < 0.0 and Vector2(h.x - RADIO.x, h.z - RADIO.z).length() < 3.2:
+		return {"key": "do_charge", "do": _place_charge}
+	if step >= 5 and not brother_done and h.distance_to(data.on_ground(CELL + Vector3(0.95, 0, 2.2))) < 2.4:
+		return {"key": "do_free", "do": _free}
+	return {}
 
 
 func _take_along() -> void:
@@ -737,6 +785,20 @@ func _join_hero(c: Comrade) -> void:
 	c.hold_at = Vector3.INF
 	if c.gun != "":
 		c.join(true)
+
+
+## A dog has found where the hero walked.
+func on_trail(_d: Dog) -> void:
+	pass
+
+
+## A frail comrade is down; his time has run out.
+func on_down(_c: Comrade) -> void:
+	pass
+
+
+func on_bled(_c: Comrade) -> void:
+	pass
 
 
 ## Those who listen to the hero.
@@ -932,6 +994,39 @@ func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
 				p.hear(at if at.distance_to(by.global_position) > 1.0 else by.global_position, loud, by)
 
 
+func side_line() -> String:
+	return side.line() if side else ""
+
+
+## -1: day. 0: he stands in the dark. 1: something lights him. 2: he is plain to see.
+func light_sign() -> int:
+	return -1
+
+
+## The comrade who must live, and what the glass shows of him: [name, seconds left or -1, health].
+func ward() -> Comrade:
+	return null
+
+
+func ward_sign() -> Array:
+	var c := ward()
+	return [c.who, ceili(c.bleed) if c.bleed >= 0.0 else -1, roundi(c.hp)] if c else []
+
+
+## How far a soldier makes someone out: by day as far as eyes reach.
+func reach(base: float, _p: Person, _by: Soldier) -> float:
+	return base
+
+
+## On planks: the bridge of the valley.
+func _wooden(at: Vector3) -> bool:
+	return absf(at.x - 8.0) < 1.8 and absf(at.z - 47.5) < 5.3
+
+
+func wet(_at: Vector3) -> bool:
+	return false
+
+
 func step_noise(p: Person, loud: float) -> float:
 	return clampf(loud * 1.55, 0.0, 10.0) * (Gear.of("steps", [1.0, 0.7, 0.45]) if p == hero else 1.0)
 
@@ -939,11 +1034,12 @@ func step_noise(p: Person, loud: float) -> float:
 func footstep(p: Person, loud: float) -> void:
 	var d := p.global_position.distance_to(_cam_at)
 	if d < 24.0:
-		var wood: bool = absf(p.global_position.x - 8.0) < 1.8 and absf(p.global_position.z - 47.5) < 5.3
-		Sfx.at("step_wood" if wood else "step", p.global_position, -24.0 + minf(loud * 2.2, 12.0))
+		var wood := _wooden(p.global_position)
+		var water := wet(p.global_position)
+		Sfx.at("step_wood" if wood else ("splash" if water else "step"), p.global_position, (-20.0 if water else -24.0) + minf(loud * 2.2, 12.0))
 		if data.hidden_at(p.global_position):
 			Sfx.at("bush", p.global_position, -15.0 if p.low else -9.0)
-		if loud > 3.5 and not wood:
+		if loud > 3.5 and not wood and not water:
 			fx.puff("step", p.global_position + Vector3(0, 0.05, 0))
 	if p == hero and loud > 1.8:
 		noise(p.global_position, step_noise(p, loud), p, false)
@@ -1005,6 +1101,28 @@ func grenade(by: Person, from: Vector3, to: Vector3) -> void:
 	nades.erase(note)
 	blast(at + Vector3(0, 0.3, 0), 5.2, by)
 	noise(at, 60.0, by, true)
+
+
+## A pebble, to make them look the other way.
+func pebble(by: Person, from: Vector3, to: Vector3) -> void:
+	var n := MeshInstance3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.055
+	m.height = 0.085
+	m.radial_segments = 6
+	m.rings = 3
+	m.material = load("res://world/mat/stone.tres")
+	n.mesh = m
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(n)
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void: n.global_position = arc(from, to, k), 0.0, 1.0, 0.45 + from.distance_to(to) * 0.03)
+	await tw.finished
+	Sfx.at("pebble", to, 0.0)
+	fx.puff("step", to + Vector3(0, 0.05, 0))
+	noise(to, STONE_HEARD, by, false)
+	await _wait(3.0)
+	n.queue_free()
 
 
 func find_cover(s: Soldier, from: Vector3) -> Vector3:
@@ -1094,12 +1212,7 @@ func _on_died(p: Person) -> void:
 		if is_instance_valid(p):
 			Sfx.at("fall", p.global_position, -5.0))
 	if p == hero:
-		over = true
-		Sfx.tension(0.0)
-		Sfx.fear(0.0)
-		await _wait(2.2)
-		stats["shots"] = hero.shots + int(stats.get("shots", 0))
-		finished.emit(false, stats)
+		_lost("dead")
 		return
 	stats.kills += 1
 	if p is Soldier and p.id != "":
@@ -1114,6 +1227,18 @@ func _on_died(p: Person) -> void:
 		"rounds": 0 if p is Dog else {"rifle": 6, "smg": 20, "lmg": 15}.get(p.gun, 0), "who": p, "bomb": p is Soldier and p.bombs > 0 and p.kind == "grenadier"}
 	bodies.append(b)
 	people.erase(p)
+
+
+func _lost(key: String) -> void:
+	if over:
+		return
+	over = true
+	why = key
+	Sfx.tension(0.0)
+	Sfx.fear(0.0)
+	await _wait(2.2)
+	stats["shots"] = hero.shots + int(stats.get("shots", 0))
+	finished.emit(false, stats)
 
 
 func _loot() -> void:
@@ -1183,6 +1308,7 @@ func warm_up() -> void:
 	film._dome.visible = true
 	fx.show_all(at)
 	stage.life.show_all(at)
+	shown.append_array(_warm_more(at))
 	bullets.show_one(at)
 	_camera(1.0)
 	for i in 6:
@@ -1191,6 +1317,11 @@ func warm_up() -> void:
 		n.queue_free()
 	fx.hide_all()
 	film._dome.visible = false
+
+
+## What only this chapter draws. Thrown away with the rest behind the loading screen.
+func _warm_more(_at: Vector3) -> Array[Node3D]:
+	return []
 
 
 func _camera(delta: float) -> void:
@@ -1273,7 +1404,8 @@ func _save() -> void:
 	var s := stats.duplicate(true)
 	s["shots"] = hero.shots + int(stats.get("shots", 0))
 	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
-		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "side": side.states(), "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "side": side.states() if side else {}, "chapter": chapter, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+	_save_more(d)
 	var f := FileAccess.open("user://save.dat", FileAccess.WRITE)
 	f.store_var(d)
 	hud.toast(Tr.t("checkpoint"))

@@ -13,6 +13,14 @@ var gentle := false
 ## Holds his fire until the shooting has begun or he is told whom to take.
 var quiet := false
 var prey: Person = null
+## Someone who can be lost: when he goes down, he must be helped up before his time runs out.
+var frail := false
+## Seconds left while he lies there; below zero he is on his feet.
+var bleed := -1.0
+## He cannot run faster than this.
+var legs := 5.9
+## Bullets are flying: he keeps his head down.
+var cower := false
 var _down := 0.0
 var _think := 0.0
 var _peek := 0.0
@@ -38,6 +46,15 @@ func near_miss(_by: Person) -> void:
 
 
 func take_hit(damage: float, _from: Vector3, _by: Person) -> void:
+	if frail:
+		if bleed >= 0.0:
+			return
+		hp -= damage * 0.42 * game.level("hurt")
+		figure.play_upper(["hit_chest", "hit_l", "hit_r"].pick_random(), 1.4)
+		Sfx.at("pain", global_position, -3.0)
+		if hp <= 0.0:
+			_go_down()
+		return
 	hp -= damage * 0.25
 	figure.play_upper(["hit_chest", "hit_l", "hit_r"].pick_random(), 1.4)
 	if hp <= 0.0:
@@ -45,8 +62,34 @@ func take_hit(damage: float, _from: Vector3, _by: Person) -> void:
 		_down = 6.0
 
 
+func _go_down() -> void:
+	hp = 0.0
+	bleed = BLEEDS
+	join(false)
+	figure.stay("tired")
+	want = Vector3.ZERO
+	game.on_down(self)
+
+
+const BLEEDS := 30.0
+
+
+func help_up(back := 55.0) -> void:
+	bleed = -1.0
+	hp = back
+	figure.stay("")
+
+
 func think(delta: float) -> void:
 	_think -= delta
+	if bleed >= 0.0:
+		bleed -= delta
+		want = Vector3.ZERO
+		low = true
+		aiming = false
+		if bleed < 0.0:
+			game.on_bled(self)
+		return
 	if _down > 0.0:
 		_down -= delta
 		low = true
@@ -75,9 +118,9 @@ func think(delta: float) -> void:
 	aiming = false
 	if hold_at != Vector3.INF:
 		var far := hold_at.distance_to(global_position)
-		if walk_to(hold_at, 4.2 if far > 6.0 else 1.6, delta, 0.5):
+		if walk_to(hold_at, minf(4.2, legs) if far > 6.0 else 1.6, delta, 0.5):
 			_yaw = lerp_angle(_yaw, look_at_yaw, 1.0 - exp(-4.0 * delta))
-			low = fighting
+			low = fighting or cower
 		else:
 			low = false
 	elif leader:
@@ -88,10 +131,10 @@ func think(delta: float) -> void:
 		var d := spot.distance_to(global_position)
 		_far = 1.0 if d > 2.2 else (0.0 if d < 0.9 else _far)
 		if _far > 0.5:
-			walk_to(spot, clampf(d * 1.2, 1.6, 5.9) if not leader.low else 2.0, delta, 0.8)
+			walk_to(spot, clampf(d * 1.2, 1.6, legs) if not leader.low else 2.0, delta, 0.8)
 		else:
 			want = Vector3.ZERO
-		low = leader.low
+		low = leader.low or cower
 	else:
 		want = Vector3.ZERO
 

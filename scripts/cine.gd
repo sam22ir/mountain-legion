@@ -13,6 +13,10 @@ const MOODS := {
 		"sky": [Color(0.66, 0.50, 0.36), Color(0.27, 0.27, 0.30), Color(1.0, 0.56, 0.26), 0.9], "grade": [1.12, 0.90]},
 	"dusk": {"sun": [-9.0, 118.0, Color(1.0, 0.50, 0.24), 2.5], "air": [Color(0.58, 0.40, 0.33), 14.0, 100.0], "earth": [Color(0.40, 0.40, 0.50), 0.95],
 		"sky": [Color(0.86, 0.50, 0.30), Color(0.17, 0.21, 0.36), Color(1.0, 0.46, 0.18), 1.0], "grade": [1.12, 1.02]},
+	"night": {"sun": [-36.0, -46.0, Color(0.60, 0.74, 1.0), 0.95], "air": [Color(0.045, 0.066, 0.108), 12.0, 85.0], "earth": [Color(0.34, 0.44, 0.62), 0.42],
+		"sky": [Color(0.075, 0.105, 0.165), Color(0.014, 0.022, 0.050), Color(0.30, 0.38, 0.55), 0.55], "grade": [1.10, 0.96], "night": 1.0},
+	"dawn": {"sun": [-8.0, -112.0, Color(1.0, 0.66, 0.46), 1.35], "air": [Color(0.42, 0.42, 0.50), 12.0, 95.0], "earth": [Color(0.44, 0.47, 0.60), 0.75],
+		"sky": [Color(0.86, 0.60, 0.48), Color(0.20, 0.27, 0.43), Color(1.0, 0.60, 0.36), 0.8], "grade": [1.10, 0.98], "night": 0.25},
 	"cell": {"sun": [-34.0, 52.0, Color(1.0, 0.88, 0.70), 2.4], "air": [Color(0.66, 0.65, 0.61), 18.0, 95.0], "earth": [Color(0.34, 0.36, 0.42), 0.42],
 		"sky": [Color(0.78, 0.74, 0.66), Color(0.34, 0.46, 0.60), Color(1.0, 0.80, 0.55), 0.7], "grade": [1.10, 0.94]},
 }
@@ -179,6 +183,7 @@ func light(mood: String) -> void:
 	var new := Quality.engine_now() == "new"
 	e.adjustment_contrast = m.grade[0] if new else 1.0 + (m.grade[0] - 1.0) * 0.4
 	e.adjustment_saturation = m.grade[1]
+	RenderingServer.global_shader_parameter_set("night", m.get("night", 0.0))
 	var d: ShaderMaterial = _dome.mesh.surface_get_material(0)
 	d.set_shader_parameter("low", m.sky[0])
 	d.set_shader_parameter("high", m.sky[1])
@@ -224,6 +229,7 @@ func strike(stand := {}) -> void:
 	e.ambient_light_energy = _was.earth_k
 	e.adjustment_contrast = _was.con
 	e.adjustment_saturation = _was.sat
+	RenderingServer.global_shader_parameter_set("night", 1.0 if game.stage.dark() else 0.0)
 
 
 ## Ends the scene: the eye flies from where it is to where the player's eye would be. A skipped scene just cuts.
@@ -422,6 +428,25 @@ func title(big: String, small: String, time: float) -> void:
 	_card_to = 1.0
 	await hold(time)
 	_card_to = 0.0
+
+
+## The last scene of a chapter ends in the dark: the list of what was done comes over it.
+func end_black() -> void:
+	_say_nothing()
+	strike()
+	_black = 1.0
+	_black_to = 0.0
+	_black_time = 1.2
+	_card_to = 0.0
+	_card_k = 0.0
+	Sfx.film(false)
+	game.settle_camera()
+	game.camera.current = true
+	_dome.visible = false
+	game.stage.life.film(false)
+	game.talking = false
+	game.filming = false
+	on = false
 
 
 func skip() -> void:

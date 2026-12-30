@@ -37,10 +37,10 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.open()
-	var saved := {}
+	var saved := {"chapter": 2} if opts.has("two") else {}
 	if opts.has("step"):
 		var s := int(opts.step)
-		saved = {"step": s, "guns": {"rifle": {"mag": 5, "spare": 25}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0}
+		saved = {"step": s, "guns": {"rifle": {"mag": 5, "spare": 25}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0, "chapter": 2 if opts.has("two") else 1}
 		if opts.has("at"):
 			var xy: PackedStringArray = opts.at.split(",")
 			saved["at"] = Vector3(xy[0].to_float(), 0, xy[1].to_float())
@@ -51,6 +51,8 @@ func _ready() -> void:
 	g.hud.touch = true
 	if opts.has("god"):
 		h.armour = 0.05
+	if opts.has("god") and g.ward():
+		g.ward().legs = 5.9
 	g.finished.connect(func(won: bool, stats: Dictionary) -> void:
 		print("LOG END won=", won, " time=%.0f" % stats.time, " kills=", stats.kills, " shots=", stats.shots, " seen=", stats.seen, " t=%.0f" % t)
 		print("LOG picture ", _count)
@@ -119,6 +121,9 @@ func _physics_process(delta: float) -> void:
 		var w := h.target as Soldier
 		print("LOG him at=%s on=%s mood=%d want=%.1f v=%.1f low=%s cover=%s lost=%.1f saw=%s react=%.1f duck=%.1f gun=%s path=%d/%d cool=%.1f reload=%.1f mag=%d hp=%.0f" % [w.global_position, g.on_screen(w), w.mood, w.want.length(), w.speed_flat(), w.low, w._cover, w.lost, w._saw, w._react, w._duck, w.gun, w._path_i, w._path.size(), w.cool, w.reloading, w.in_mag, w.hp])
 	if opts.has("why") and fmod(t, 5.0) < delta:
+		if g.ward():
+			var y := g.ward()
+			print("LOG ward at=%s d=%.0f hp=%.0f bleed=%.0f want=%.1f v=%.1f low=%s hold=%s path=%d/%d heat=%.2f hard=%s" % [y.global_position.round(), y.global_position.distance_to(h.global_position), y.hp, y.bleed, y.want.length(), y.speed_flat(), y.low, y.hold_at != Vector3.INF, y._path_i, y._path.size(), g._heat, y.is_physics_processing()])
 		print("LOG why t=%.0f at=%s low=%s over=%s tgt=%s mark=%s aim=%s trig=%s mag=%d/%d focus=%.1f kept=%s goal=%s busy=%.1f shots=%d" % [t, h.global_position.round(), h.low, h.over, h.target.kind + str(h.target.global_position.round()) if h.target else "-", h.mark != null, h.aiming, h.trigger, h.in_mag, h.spare, h.focus, _kept.global_position.round() if is_instance_valid(_kept) and _kept_t > 0.0 else "-", g.goal_at.round(), h.busy, h.shots])
 	if t > float(opts.get("until", "900")):
 		print("LOG TIMEOUT step=", g.step, " at=", h.global_position, " hp=", h.hp)
@@ -150,6 +155,9 @@ func _physics_process(delta: float) -> void:
 	for p in g.people:
 		if p is Soldier and p.alive:
 			var d := p.global_position.distance_to(h.global_position)
+			# Right under the tower nobody can shoot at anybody.
+			if p.fixed and p.global_position.y > h.global_position.y + 3.0 and (d < 9.0 or _shut > 1.5):
+				continue
 			if d < best and g.seen(h.global_position + Vector3(0, 1.5, 0), p):
 				best = d
 				foe = p
@@ -161,10 +169,13 @@ func _physics_process(delta: float) -> void:
 		_kept_t -= delta
 		foe = _kept
 		best = foe.global_position.distance_to(h.global_position)
+	if g.action.get("key", "") in ["do_raise", "do_cut"]:
+		g.act()
+		return
 	if not g.action.is_empty() and (foe == null or g.action.has("who") or best > 14.0 or foe.mood != Soldier.Mood.FIGHT):
 		g.act()
 		return
-	var hold: bool = g.step == 3 and g._patrol.size() > 0 and (foe == null or best > 18.5) and h.global_position.distance_to(Game.WAIT_SPOT) < 6.0
+	var hold: bool = g.chapter == 1 and g.step == 3 and g._patrol.size() > 0 and (foe == null or best > 18.5) and h.global_position.distance_to(Game.WAIT_SPOT) < 6.0
 	if hold:
 		h.low = true
 		return
@@ -196,18 +207,22 @@ func _physics_process(delta: float) -> void:
 		if h.grenades > 0 and best > 8.0 and best < 15.0 and h.aiming and fmod(t, 6.0) < 0.02:
 			h.throw_grenade()
 		return
-	h.low = false
+	h.low = opts.has("quiet") and g.chapter == 2 and g.step in [1, 2, 4] and h.global_position.z < 97.0
 	if h.hp < 60.0 and h.bandages > 0 and h.busy <= 0.0:
 		h.bandage()
 		return
 	if h.in_mag < 3 and h.can_reload():
 		h.reload()
 	var to := g.goal_at
+	if g.chapter == 2:
+		to = _ward_first(to)
+		if to == Vector3.ZERO:
+			return
 	if to == Vector3.INF:
 		for p in g.people:
 			if p is Soldier and p.alive and (to == Vector3.INF or p.global_position.distance_to(h.global_position) < to.distance_to(h.global_position)):
 				to = p.global_position
-	if opts.has("quiet") and g.step == 5 and not g.radio_done and way < WEST.size():
+	if opts.has("quiet") and g.chapter == 1 and g.step == 5 and not g.radio_done and way < WEST.size():
 		# Round the west side, low, through the gap in the wire.
 		to = g.data.on_ground(WEST[way])
 		if Vector2(to.x - h.global_position.x, to.z - h.global_position.z).length() < 1.5:
@@ -230,6 +245,26 @@ func _physics_process(delta: float) -> void:
 	else:
 		stuck = 0.0
 	prev = h.global_position
+
+
+## Chapter two: help him up, wait for him, stand by the hut, take the ledge when it should be quiet.
+const LEDGE := [Vector3(37, 0, -29), Vector3(46, 0, -41), Vector3(42, 0, -53), Vector3(29, 0, -65), Vector3(13, 0, -72), Vector3(1, 0, -78)]
+func _ward_first(to: Vector3) -> Vector3:
+	var y := g.yanis
+	if y.bleed >= 0.0:
+		return y.global_position
+	if g.step == 3:
+		return Vector3(20, 0, -11.5) if h.global_position.distance_to(g.data.on_ground(Vector3(20, 0, -11.5))) > 2.0 else Vector3.ZERO
+	if y.global_position.distance_to(h.global_position) > 16.0:
+		return Vector3.ZERO
+	if g.step == 5 and h.global_position.distance_to(g.goal_at) < 1.5:
+		return Vector3.ZERO
+	if opts.has("quiet") and g.step == 4 and way < LEDGE.size():
+		if Vector2(LEDGE[way].x - h.global_position.x, LEDGE[way].z - h.global_position.z).length() < 2.0:
+			way += 1
+			return Vector3.ZERO
+		return g.data.on_ground(LEDGE[way])
+	return to
 
 
 func _process(_delta: float) -> void:

@@ -8,6 +8,8 @@ const SPOTS := {
 	"village": {"step": 1, "at": Vector3(-15, 0, 84)},
 	"ridge": {"step": 3, "at": Vector3(-14.5, 0, 16.4)},
 	"outpost": {"step": 5, "at": Vector3(28, 0, -58)},
+	"wood": {"step": 1, "at": Vector3(-20, 0, 90), "chapter": 2},
+	"pass": {"step": 4, "at": Vector3(-6, 0, -70), "chapter": 2},
 }
 var main: Node
 
@@ -22,14 +24,12 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.open()
-	for a in OS.get_cmdline_user_args():
-		_off(a)
 	for n: String in SPOTS:
-		if OS.get_cmdline_user_args().has("one") and n != "village":
+		if OS.get_cmdline_user_args().has("one") and n != "village" or Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("at=") and a != "at=" + n):
 			continue
 		seed(3)
 		var s: Dictionary = SPOTS[n]
-		await main.play({"step": s.step, "at": s.at, "guns": {"rifle": {"mag": 5, "spare": 900}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0})
+		await main.play({"step": s.step, "at": s.at, "guns": {"rifle": {"mag": 5, "spare": 900}}, "gun": "rifle", "grenades": 2, "bandages": 3, "hp": 100.0, "chapter": s.get("chapter", 1)})
 		var g: Game = main.game
 		g.hud.touch = true
 		g.hud.set_meta("bot", true)
@@ -39,6 +39,8 @@ func _ready() -> void:
 		if draw and i_level >= 0:
 			Quality.step = i_level
 			Quality._apply()
+		for a in OS.get_cmdline_user_args():
+			_off(a)
 		if n == "ridge":
 			await g._send_patrol()
 			for p in g._patrol:
@@ -85,6 +87,16 @@ func _off(a: String) -> void:
 			st.get_node("Nature").visible = false
 		"no_shadow":
 			st.sun.shadow_enabled = false
+		"no_torch":
+			for l: SpotLight3D in main.game.night._pool:
+				l.light_energy = 0.0
+				l.visible = false
+			main.game.night._share = 1e9
+		"no_cone":
+			for b: Dictionary in main.game.night._bearers:
+				b.cone.visible = false
+		"no_air":
+			st.life.visible = false
 		"no_mist":
 			st.get_node("Valley/Mist").visible = false
 		"no_grade":

@@ -159,6 +159,18 @@
   "id": "nrR7T7IfMQfRpShIHKOH",
   "prompt": "Instrumental film score, mournful and proud North African mountain theme: oud, gasba, low cellos, bendir; 70 s"
  },
+ "music_night_0": {
+  "id": "zYzz7p1qvZclONAwxnHz",
+  "prompt": "Instrumental, seamless ambient loop for sneaking through a mountain at night: low sustained cello drone, sparse single oud notes, very soft bendir heartbeat, breathy gasba far away, tense and quiet, North African, no melody that repeats loudly, 60 seconds"
+ },
+ "night_0": {
+  "id": "vmOn3oP8L1SZWHiFHOEK",
+  "prompt": "Mountain cedar forest at night, soft crickets near and far, faint night breeze, sparse natural field recording, no music, no birds"
+ },
+ "owl_0": {
+  "id": "M6lvAPSak1HX7Rx54cEM",
+  "prompt": "Small owl hooting twice in a forest at night, slightly distant, clean"
+ },
  "pain_0": {
   "id": "apcZEUNujZ3DNwM5wsqX",
   "prompt": "Young man grunting once in pain through clenched teeth, short, close, no words"
@@ -174,6 +186,10 @@
  "paper_0": {
   "id": "nYkde9EyQvXgUdRwfK0k",
   "prompt": "Unfolding an old paper letter, soft dry paper rustle, close"
+ },
+ "pebble_0": {
+  "id": "5UG0cP9Jlh8jmArjngWq",
+  "prompt": "A small pebble thrown on rock, one sharp click and two small bounces, dry, close"
  },
  "radio_0": {
   "id": "VgFX9zc5jHj0KAF7KDd7",
@@ -207,6 +223,14 @@
   "id": "Ayo0FUvEf6j5w8MIoiF8",
   "prompt": "Man in heavy coat rolling fast over dry ground, cloth, gear and gravel scrape, short"
  },
+ "rope_0": {
+  "id": "aVnI4FXAwHxfyDiFhewO",
+  "prompt": "Knife sawing once through a thick hemp rope, fibres tearing, close, dry"
+ },
+ "rope_snap_0": {
+  "id": "L8yWfE5qgO4nmi7ZXZMm",
+  "prompt": "Rope bridge breaking: thick ropes snap, wooden planks rattle and crash against a rock wall, echo in a gorge"
+ },
  "shout_0": {
   "id": "WPElEY8JqsLk4WEY1Fss",
   "prompt": "Male soldier shouting a short wordless alarm yell across a field, outdoors, urgent, one shout, no words"
@@ -235,6 +259,10 @@
   "id": "k0eCOLXhdB19JagY2gJ1",
   "prompt": "One single shot from a 1950s submachine gun, outdoors, short dry punchy crack with a little mechanical clack, very short tail, only one shot"
  },
+ "splash_all_0": {
+  "id": "xX7yF46rRpoUEwVtTOYE",
+  "prompt": "Boots stepping in shallow water, four separate single wet steps with silence between them, close, dry recording"
+ },
  "spotted_0": {
   "id": "4LXfDzh8IHF7PqiMwkTc",
   "prompt": "Low dark cinematic hit for being spotted by the enemy, one deep drum thud with a tense metallic swell, short"
@@ -258,6 +286,85 @@
  "stone_2": {
   "id": "6NqAVfeAHukAovY6pxgp",
   "prompt": "Bullet ricochet off stone, sharp crack of chipped rock and a short whining ring flying away, no gunshot"
+ },
+ "stream_0": {
+  "id": "Wsp1xZKSo42HeQWy0m63",
+  "prompt": "Small mountain stream running over stones, close, steady gurgling water, natural field recording"
+ },
+ "t2_1": {
+  "id": "AQKIWfolvMkKLOFjg51Q",
+  "prompt": "[out of breath, whispering fast] كلاب. راهم طالعين من الواد.",
+  "voice": "Oussama - Youthful"
+ },
+ "t2_10": {
+  "id": "30zdlnVAXHuozhXFhvFK",
+  "prompt": "[whisper, afraid] نعرف غير صوتو.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "t2_11": {
+  "id": "bnC30rcFQ7eHiVwYtKy9",
+  "prompt": "[cold, quiet] راه رافد مريض. ما عندو وين يقطع غير منا.",
+  "voice": "Rannox Elion - Dark Villain Cinematic"
+ },
+ "t2_12": {
+  "id": "JJFp0yVocUJvbowdoClI",
+  "prompt": "[cold command] شعلو الضو الكبير.",
+  "voice": "Rannox Elion - Dark Villain Cinematic"
+ },
+ "t2_13": {
+  "id": "Zg188iQefQPsf27KrFy0",
+  "prompt": "[calling across a gorge, mocking] يا راعي! الجبل هذا فيه صحابي.",
+  "voice": "Rannox Elion - Dark Villain Cinematic"
+ },
+ "t2_14": {
+  "id": "lvmDdQFqEON9csxloSch",
+  "prompt": "[tired, thinking] كان عارف وين رايحين نفوتو.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "t2_15": {
+  "id": "RTDgFXjnPwRX6Spr4M1J",
+  "prompt": "[grim, quiet] كاين لي قالو.",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t2_2": {
+  "id": "cgFZaAsXCrz0gi0m0HdD",
+  "prompt": "[low, urgent] طفيو النار. الليلة ما يرقد حتى واحد.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t2_3": {
+  "id": "s59fGDGg3e35wg3K1VLg",
+  "prompt": "[quiet, serious] راهم حابين خوك، ماشي حنا. ديه من فوق الثنية، للجيهة الأخرى.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t2_4": {
+  "id": "D7VqlIs01MLOEVKym0sn",
+  "prompt": "[quiet, worried] ونتوما؟",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t2_5": {
+  "id": "u9O18HBGbdSkeoJjHzIW",
+  "prompt": "[calm, a dry smile] حنا نديرو الحس. هادي خدمة الشيوخ.",
+  "voice": "Youssef - Earthy and Captivating"
+ },
+ "t2_6": {
+  "id": "FJ2SHRig6OMT5odn7wiq",
+  "prompt": "[soft] واش حبو منك؟",
+  "voice": "Ben Chamsou - Podcast Host"
+ },
+ "t2_7": {
+  "id": "eK5GarkdMm4twWHeYre8",
+  "prompt": "[weak, sick] السميات. ما عطيتهم والو.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "t2_8": {
+  "id": "li5U0s8MINLuAK3rWz6p",
+  "prompt": "[weak, hesitant] بصح سمعت واحد منا. كان يهدر مع النقيب.",
+  "voice": "Rayan - Friendly & Natural Arabic "
+ },
+ "t2_9": {
+  "id": "WIsQw47pniWFUn95Rh9T",
+  "prompt": "[tense, low] شكون؟",
+  "voice": "Ben Chamsou - Podcast Host"
  },
  "t_a_1": {
   "id": "WMOUWmruuJF80kblZLYD",

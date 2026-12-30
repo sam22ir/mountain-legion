@@ -991,7 +991,67 @@ def crow(name, open_wings):
     k.save(name)
 
 
+def rope_half():
+    """Half of a rope bridge, seven and a half metres from its posts (at the origin) out over the gorge along +y.
+    Two of these meet in the middle; when the ropes are cut each half swings down round its own posts."""
+    k = Kit(31)
+    r = k.r
+    L = 7.5
+    def deck(y):
+        return -0.55 * (1 - (1 - y / L) ** 2)
+    n = 27
+    for i in range(n):
+        y = 0.16 + i * (L - 0.2) / (n - 1)
+        if i in (9, 17, 22):
+            continue
+        k.box((1.55 + r.uniform(-0.10, 0.10), 0.225, 0.045), (r.uniform(-0.05, 0.05), y, deck(y) + r.uniform(-0.01, 0.01)), "wood", (r.uniform(-0.05, 0.02), r.uniform(-0.02, 0.02), r.uniform(-0.05, 0.05)), 0.008, r.uniform(0.50, 0.95))
+    for s in (-1, 1):
+        k.tube([(s * 0.66, y0 * L / 8, deck(y0 * L / 8) - 0.05) for y0 in range(9)], 0.034, "rope", 6, False, 0.9)
+        rail = [(s * (0.84 + 0.05 * math.sin(y0 / 8 * math.pi)), y0 * L / 8, deck(y0 * L / 8) + 0.98 - 0.14 * math.sin(y0 / 8 * math.pi * 0.5)) for y0 in range(9)]
+        k.tube(rail, 0.036, "rope", 6, False, 1.0)
+        for q in range(12):
+            y = 0.35 + q * (L - 0.6) / 11
+            k.tube([(s * 0.70, y, deck(y)), (s * 0.85, y + r.uniform(-0.06, 0.06), deck(y) + 0.86)], 0.013, "rope", 4, False, 0.85)
+        # The posts, deep in the rock, with the rope wound round them.
+        k.tube([(s * 0.86, -0.12, -0.9), (s * 0.90, -0.20, 1.42)], [0.15, 0.115], "bark", 8, True, 0.95)
+        for w in range(4):
+            z = 0.86 + w * 0.055
+            k.tube([(s * 0.89 + 0.15 * math.cos(a * math.tau / 8), -0.17 + 0.15 * math.sin(a * math.tau / 8), z) for a in range(9)], 0.028, "rope", 5, False, 0.95)
+        k.tube([(s * 0.90, -0.22, 1.0), (s * 1.25, -1.9, -0.05)], 0.032, "rope", 5, False, 0.9)
+        k.tube([(s * 1.25, -1.86, -0.4), (s * 1.27, -1.96, 0.24)], 0.06, "wood", 6, True, 0.8)
+    k.save("rope_half")
+
+
+def beam_lamp():
+    """The big lamp of the pass on its fork. It looks along -y; the origin is where it turns."""
+    k = Kit(32)
+    turn = 14
+    def ring(y, rad):
+        return [k.bm.verts.new((rad * math.cos(a * math.tau / turn), y, rad * math.sin(a * math.tau / turn))) for a in range(turn)]
+    rows = [ring(0.34, 0.06), ring(0.30, 0.17), ring(0.12, 0.27), ring(-0.16, 0.30), ring(-0.17, 0.33), ring(-0.23, 0.33)]
+    for a, b in zip(rows, rows[1:]):
+        for i in range(turn):
+            j = (i + 1) % turn
+            k.face([a[i], a[j], b[j], b[i]], "army_paint", [(i / turn, 0), ((i + 1) / turn, 0), ((i + 1) / turn, 1), (i / turn, 1)], True, 0.9)
+    k.face(ring(-0.20, 0.31), "lamp_glass", shade=1.0)
+    for s in (-1, 1):
+        k.box((0.035, 0.07, 0.52), (s * 0.37, 0.02, -0.20), "steel", shade=0.8)
+    k.box((0.78, 0.08, 0.05), (0, 0.02, -0.46), "steel", shade=0.8)
+    k.tube([(0, 0.02, -0.98), (0, 0.02, -0.44)], 0.05, "steel", 8, True, 0.8)
+    k.save("beam_lamp")
+
+
+def torch():
+    """A right-angled army hand lamp, hung on the chest. It looks along -y."""
+    k = Kit(33)
+    k.tube([(0, 0.0, -0.085), (0, 0.0, 0.055)], [0.021, 0.022], "army_paint", 8, True)
+    k.tube([(0, 0.022, 0.040), (0, -0.045, 0.040)], [0.024, 0.029], "army_paint", 9, True)
+    k.box((0.040, 0.004, 0.040), (0, -0.047, 0.040), "lamp_glass", shade=1.0)
+    k.save("torch")
+
+
 ALL = {
+    "rope_half": lambda n: rope_half(), "beam_lamp": lambda n: beam_lamp(), "torch": lambda n: torch(),
     "cactus_a": lambda n: cactus(n, 24, 3), "cactus_b": lambda n: cactus(n, 13, 8), "haystack": lambda n: haystack(), "woodpile": lambda n: woodpile(), "washing": lambda n: washing(),
     "cart": lambda n: cart(), "grave": lambda n: grave(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
     "dog": lambda n: dog(),

@@ -41,6 +41,8 @@ var _gren := -1
 var _gren_at := Vector2.ZERO
 var _gren_now := Vector2.ZERO
 var _gren_out := false
+## What is in the hand: "grenade" or "stone".
+var _gren_what := "grenade"
 var _due_shots := 0
 var _aim_dir := Vector2.ZERO
 var _aim_keep := 0.0
@@ -158,7 +160,7 @@ func _buttons() -> Dictionary:
 	var own := Layout.all(_safe)
 	var b := {"pause": own.pause, "map": own.map}
 	if touch:
-		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "bandage"]:
+		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "stone", "bandage"]:
 			b[n] = own[n]
 	if game and game.hero and touch and game.followers().size():
 		b["ord_go"] = own.ord_go
@@ -221,6 +223,7 @@ func _do(n: String) -> void:
 		"roll": h.roll()
 		"load": h.reload()
 		"grenade": h.throw_grenade()
+		"stone": h.throw_stone()
 		"bandage": h.bandage()
 		"swap": h.swap()
 		"act": game.act()
@@ -245,11 +248,12 @@ func _input(event: InputEvent) -> void:
 				_fire_now = event.position
 				_pull()
 				return
-			if b == "grenade" and game.hero.alive and not game.talking:
+			if (b == "grenade" or b == "stone") and game.hero.alive and not game.talking:
 				_gren = event.index
 				_gren_at = event.position
 				_gren_now = event.position
 				_gren_out = false
+				_gren_what = b
 				_press[b] = 1.0
 				return
 			if b != "" and not b.begins_with("fire"):
@@ -278,10 +282,12 @@ func _input(event: InputEvent) -> void:
 			if event.index == _gren:
 				_gren = -1
 				# Let go: it flies. Dragged out and back again: he thinks better of it.
-				if not _gren_out:
-					game.hero.throw_grenade()
-				elif _gren_to() != Vector3.INF:
-					game.hero.throw_grenade(_gren_to())
+				var to := _gren_to() if _gren_out else Vector3.INF
+				if not _gren_out or to != Vector3.INF:
+					if _gren_what == "stone":
+						game.hero.throw_stone(to)
+					else:
+						game.hero.throw_grenade(to)
 	elif event is InputEventScreenDrag:
 		if event.index == _fire:
 			_fire_now = event.position
@@ -323,6 +329,7 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE: _do("roll")
 			KEY_R: _do("load")
 			KEY_G: _do("grenade")
+			KEY_T: _do("stone")
 			KEY_H: _do("bandage")
 			KEY_Q: _do("swap")
 			KEY_E, KEY_F:
@@ -522,8 +529,8 @@ func _refresh() -> void:
 		rr = _right_now - _right_at if _right >= 0 else Vector2.ZERO
 	var keys := {
 		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
-		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
-		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, _goal, game.side.line() if game.side else "", _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
+		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, h._stone > 0.0, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
+		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, game.light_sign(), game.ward_sign(), _goal, game.side_line(), _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
 		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe, Layout.count],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
@@ -585,6 +592,7 @@ func _draw() -> void:
 			_text(Vector2(size.x * 0.5, size.y - hh + 34.0), _speaker, 24, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 	else:
 		_toast_lines()
+	_ward()
 	_draw_hint()
 	if countdown >= 0.0:
 		_text(Vector2(size.x * 0.5, 150), "%.1f" % countdown, 60, BLOOD if fmod(countdown, 1.0) > 0.5 else PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
@@ -646,7 +654,7 @@ func _grenades() -> void:
 			line.append(_to_screen(Game.arc(from, to, i / 18.0)))
 		_on.draw_polyline(line, Color(INK, 0.45), 6.0, true)
 		_on.draw_polyline(line, GOLD, 3.0, true)
-		_circle(to, 5.2, Color(GOLD, 0.8), 2.5)
+		_circle(to, 5.2 if _gren_what == "grenade" else Game.STONE_HEARD, Color(GOLD, 0.8 if _gren_what == "grenade" else 0.4), 2.5)
 		_on.draw_circle(_to_screen(to), 5.0, GOLD)
 	for n in game.nades:
 		if n.foe:
@@ -858,6 +866,22 @@ func covered(at: Vector2, more := 0.0) -> bool:
 	return false
 
 
+## The comrade who is down: a cross over him, or at the rim towards him, louder as his time runs out.
+func _ward() -> void:
+	var c := game.ward()
+	if c == null or c.bleed < 0.0 or game.talking:
+		return
+	var at := _to_screen(c.global_position + Vector3(0, 1.9, 0))
+	# Clear of the task at the top and the buttons in its corner.
+	var room := _safe.grow_individual(-60.0, -96.0, -60.0, -60.0)
+	at = at.clamp(room.position, room.end)
+	var beat := 0.5 + 0.5 * sin(_time * lerpf(14.0, 6.0, c.bleed / Comrade.BLEEDS))
+	_on.draw_circle(at, 24.0 + 5.0 * beat, Color(BLOOD, 0.35), true, -1.0, true)
+	_on.draw_circle(at, 18.0, Color(GLASS, 0.75), true, -1.0, true)
+	_on.draw_arc(at, 20.0, -PI * 0.5, -PI * 0.5 + TAU * c.bleed / Comrade.BLEEDS, 32, BLOOD.lightened(0.2), 4.0, true)
+	_icon("bandage", at, 22.0)
+
+
 func _goal_arrow() -> void:
 	if game.goal_at == Vector3.INF:
 		return
@@ -900,7 +924,7 @@ func _goal_text() -> void:
 	_on.draw_texture_rect(_fade, Rect2(0, p.y, x + w + 110.0, 44.0), false, Color(1, 1, 1, k))
 	_gem(Vector2(_safe.position.x + 8.0, p.y + 22.0), 6.0, Color(SAND, k))
 	_text(Vector2(x, p.y + 29.0), t, px, Color(PAPER, k), HORIZONTAL_ALIGNMENT_LEFT, -1, true)
-	var more := game.side.line() if game.side else ""
+	var more := game.side_line()
 	if more != "":
 		_gem(Vector2(_safe.position.x + 8.0, p.y + 61.0), 4.5, BLOOD.lightened(0.1))
 		_text(Vector2(x, p.y + 67.0), more, 18, Color(PAPER, 0.88))
@@ -946,6 +970,25 @@ func _status() -> void:
 		if h.reloading > 0.0:
 			var k: float = 1.0 - h.reloading / (Person.GUNS[h.gun].reload * h.pace_of("load"))
 			_bar(Rect2(mid.x - w * 0.5, mid.y - 16.0, maxf(w * k, 3.0), 3.0), SAND)
+	# At night: is he in the light?
+	var sign := game.light_sign()
+	if sign >= 0:
+		var at := Vector2(mid.x + w * 0.5 + 24.0, mid.y - 8.0)
+		var c := SAND.lerp(BLOOD.lightened(0.15), 0.35) if sign > 1 else (SAND if sign == 1 else Color(0.62, 0.76, 1.0))
+		_on.draw_circle(at, 16.0, Color(GLASS, 0.62), true, -1.0, true)
+		_on.draw_arc(at, 15.5, 0, TAU, 32, Color(c, 0.9 if sign else 0.35), 1.6, true)
+		_icon("lit" if sign else "dark", at, 21.0, c)
+	# The one he has to bring home.
+	var ward := game.ward_sign()
+	if ward.size():
+		var bw := 118.0
+		var o := Vector2(_safe.position.x + 24.0, _safe.position.y + 84.0)
+		var down: bool = ward[1] >= 0
+		_text(o + Vector2(0, -7), Tr.t(ward[0]) + ("   %d" % ward[1] if down else ""), 17, BLOOD.lightened(0.25) if down else PAPER, HORIZONTAL_ALIGNMENT_LEFT, -1, true)
+		_bar(Rect2(o, Vector2(bw, 4.0)).grow(1.5), Color(GLASS, 0.5))
+		_bar(Rect2(o, Vector2(bw, 4.0)), Color(1, 1, 1, 0.16))
+		var full: float = ward[1] / Comrade.BLEEDS if down else ward[2] / 100.0
+		_bar(Rect2(o, Vector2(maxf(bw * full, 4.0), 4.0)), BLOOD.lightened(0.15) if down or full < 0.4 else PAPER)
 	if h.hidden:
 		var t := Tr.t("quiet")
 		var tw := _medium.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
@@ -992,7 +1035,7 @@ func _knob(held: bool, aim: bool) -> void:
 
 ## The picture on each button, and how much of the button it fills.
 const PICTURE := {"fire": ["fire", 1.05], "fire_l": ["fire", 1.0], "map": ["map", 1.0], "pause": ["pause", 0.86], "low": ["low", 1.24], "roll": ["roll", 1.30], "load": ["load", 1.30],
-	"grenade": ["grenade", 1.16], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12]}
+	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12]}
 
 
 func _draw_buttons() -> void:
@@ -1004,6 +1047,8 @@ func _draw_buttons() -> void:
 		var at: Vector2 = b[n][0]
 		var see: float = b[n][2]
 		var push := float(_press.get(n, 0.0))
+		if n == "stone" and h._stone > 0.0:
+			see *= 0.45
 		var r: float = b[n][1] * (1.0 - 0.09 * push)
 		var lit: bool = n == "act" or (n == "low" and h.low)
 		var shot := n.begins_with("fire")
@@ -1035,7 +1080,7 @@ func _draw_buttons() -> void:
 			"bandage":
 				_count(at, r, h.bandages)
 			"act":
-				_icon({"do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
+				_icon({"do_knife": "knife", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
 				_text(at + Vector2(0, r + 23.0), Tr.t(game.action.key) + ("" if touch else "  [E]"), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 
 

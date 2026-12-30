@@ -4,6 +4,10 @@ extends Soldier
 
 var master: Soldier = null
 var _sniff := 0.0
+## The piece of the hero's trail it has its nose on (Game.scent), or -1.
+var trail := -1
+var _rest := 0.0
+var _cast := 0.0
 
 
 func _ready() -> void:
@@ -57,12 +61,62 @@ func think(delta: float) -> void:
 			notice = 0.0
 			_change(Mood.POST)
 		return
+	if game.scent.size() and _follow(delta):
+		return
 	if master and master.alive:
 		var by := master.global_position + Basis(Vector3.UP, master._yaw) * Vector3(0.9, 0, -0.5)
 		if walk_to(by if game.data.is_free(by) else master.global_position, clampf(global_position.distance_to(by) * 1.6, 0.8, 4.5), delta, 0.7):
 			_yaw = lerp_angle(_yaw, master._yaw, 1.0 - exp(-3.0 * delta))
 	else:
 		want = Vector3.ZERO
+
+
+## Finds where he walked and goes after him, piece by piece. Water washes the trail away.
+func _follow(delta: float) -> bool:
+	_rest = maxf(_rest - delta, 0.0)
+	if trail < 0:
+		if _rest > 0.0:
+			return false
+		_rest = 0.5
+		for s in game.scent:
+			# The freshest piece near its nose.
+			if s.at.distance_to(global_position) < 4.5:
+				trail = s.id
+		if trail >= 0:
+			call_out("huh")
+			if master:
+				master.dog = self
+			game.on_trail(self)
+		return false
+	var here: Dictionary = {}
+	var next: Dictionary = {}
+	for s in game.scent:
+		if s.id == trail:
+			here = s
+		elif s.id == trail + 1:
+			next = s
+	if here.is_empty():
+		trail = -1
+		return false
+	# It waits for the man at the other end of the leash.
+	if master and master.alive and master.global_position.distance_to(global_position) > 5.5:
+		want = Vector3.ZERO
+		return true
+	if not walk_to(here.at, 2.5, delta, 0.8):
+		_cast = 0.0
+		return true
+	if next.is_empty() or next.cut:
+		# Lost: it casts about for a while, then goes home.
+		_cast += delta
+		want = Vector3.ZERO
+		_yaw += sin(_cast * 3.0) * delta * 2.5
+		if _cast > 5.0:
+			_cast = 0.0
+			trail = -1
+			_rest = 14.0
+		return true
+	trail = next.id
+	return true
 
 
 ## Smells what it cannot see. Lying still only slows it down.

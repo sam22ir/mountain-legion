@@ -18,7 +18,18 @@ var grid: AStarGrid2D
 var _buckets := {}
 
 
+## A hanging bridge: x, near end, far end, height of its ends. Whoever stands over the gorge stands on it.
+var deck: Array = []
+
+
 func height(x: float, z: float) -> float:
+	if deck.size() and z < deck[1] and z > deck[2] and absf(x - deck[0]) < 1.05:
+		var y := clampf(minf(deck[1] - z, z - deck[2]) - 0.3, 0.0, 7.5)
+		return deck[3] - 0.55 * (1.0 - pow(1.0 - y / 7.5, 2.0))
+	return ground(x, z)
+
+
+func ground(x: float, z: float) -> float:
 	var fx := clampf(x - origin.x, 0.0, size.x - 1.001)
 	var fz := clampf(z - origin.y, 0.0, size.y - 1.001)
 	var ix := int(fx)
@@ -53,6 +64,16 @@ func prepare() -> void:
 		if not _buckets.has(k):
 			_buckets[k] = []
 		_buckets[k].append(h)
+	if marks.has("bridge"):
+		hang(true)
+
+
+## The rope bridge is there, or it has been cut.
+func hang(there: bool) -> void:
+	deck = marks.bridge if there else []
+	var b: Array = marks.bridge
+	for z in range(floori(b[2]) + 1, ceili(b[1])):
+		grid.set_point_solid(cell(Vector3(b[0], 0, z)), not there)
 
 
 func cell(p: Vector3) -> Vector2i:

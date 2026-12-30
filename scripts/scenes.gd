@@ -353,19 +353,4 @@ func ending() -> void:
 	await line("officer", "t_o_1", 0.9)
 	await fade(1.0, 0.25)
 	await title(Tr.t("film_end"), "", 2.4)
-	# The last picture stays black: the list of what was done comes over it.
-	_say_nothing()
-	strike()
-	_black = 1.0
-	_black_to = 0.0
-	_black_time = 1.2
-	_card_to = 0.0
-	_card_k = 0.0
-	Sfx.film(false)
-	game.settle_camera()
-	game.camera.current = true
-	_dome.visible = false
-	game.stage.life.film(false)
-	game.talking = false
-	game.filming = false
-	on = false
+	end_black()

@@ -5,14 +5,15 @@ A top-down tactical shooter for Android, made in Godot 4.7. A young shepherd in 
 
 - Real-time 3D seen from a tilted camera
 - Few bullets, low walls, bushes to hide in, a knife for the quiet way
-- One open valley with the first story chapter in it, three side missions and hidden caches; comrades fight beside you in some places and take orders
+- Chapter one, Ash: an open valley with three side missions and hidden caches; comrades fight beside you in some places and take orders
+- Chapter two, The hunt: one night on the mountain. Darkness hides you, lamps give you away, dogs follow your steps, and your sick brother has to live
 - Rifleman, grenadier, machine gunner, officer with a whistle, guard dog; three levels; gear that stays
 - English, Arabic and French
 
 ## Play
 
 - **Phone:** left thumb moves (a small push walks, past the ring sprints), the nearest enemy is marked and a red button locks on and fires; the right stick picks another. (Manual aim is in the menu.) The red buttons fire: one by the right thumb (hold and drag it to steer the gun too), one on the left for a free finger. Drag the grenade button to where it should land. Map and pause are top right, orders for comrades top left.
-- **PC:** WASD, Shift sprint, C crouch, Space roll, hold right mouse to aim, left to fire, R reload, G grenade, H bandage, Q change gun, E act, M map, X hold/follow, V attack the marked man.
+- **PC:** WASD, Shift sprint, C crouch, Space roll, hold right mouse to aim, left to fire, R reload, G grenade, T stone, H bandage, Q change gun, E act, M map, X hold/follow, V attack the marked man.
 
 ## Build
 
@@ -30,11 +31,11 @@ new test build installs over the old one. It is a throwaway key: make a private 
 
 | Folder | What |
 |---|---|
-| `scripts/` | `game.gd` rules and story, `hero.gd`, `soldier.gd` (what enemies see, hear and do), `dog.gd`, `comrade.gd`, `side.gd` side missions, `gear.gd` upgrades, `map_view.gd`, `quality.gd` settings, `cine.gd` + `scenes.gd` + `extra.gd` (film scenes), `layout.gd` + `button_editor.gd` (the player's own buttons), `life.gd` nature, `figure.gd` + `weapon_hold.gd` (animation), `hud.gd`, `tr.gd` (every text) |
-| `world/` | The baked valley. Never edit by hand: change `PLACES` in `tools/godot/bake_world.gd` and bake again |
+| `scripts/` | `game.gd` rules and chapter one, `mountain.gd` + `night.gd` chapter two and the dark, `hero.gd`, `soldier.gd` (what enemies see, hear and do), `dog.gd`, `comrade.gd`, `side.gd` side missions, `gear.gd` upgrades, `map_view.gd`, `quality.gd` settings, `cine.gd` + `scenes.gd` + `scenes_two.gd` + `extra.gd` (film scenes), `layout.gd` + `button_editor.gd` (the player's own buttons), `life.gd` nature, `figure.gd` + `weapon_hold.gd` (animation), `hud.gd`, `tr.gd` (every text) |
+| `world/` | The baked valley and mountain. Never edit by hand: change the lists in `tools/godot/bake_world.gd` or `bake_mountain.gd` and bake again |
 | `art/` | People, guns, props, plants, surfaces |
 | `tools/` | The scripts that make all of it |
-| `tests/` | `bot.tscn` plays the chapter alone, `touch.tscn` presses the real screen, `audit.tscn` measures whether the rules are fair, `perf.tscn` the speed |
+| `tests/` | `bot.tscn` plays a chapter alone, `night.tscn` tries each rule of the dark, `touch.tscn` presses the real screen, `audit.tscn` measures whether the rules are fair, `perf.tscn` the speed |
 
 ## Credits
 

@@ -25,11 +25,7 @@ func _ready() -> void:
 	add_child(layer)
 	var cover := _cover()
 	await _wake_shaders()
-	stage = Stage.make()
-	stage.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(stage)
-	Quality.stage = stage
-	Quality._apply()
+	_set_stage(_land(_saved()))
 	title_cam = Camera3D.new()
 	title_cam.fov = 38.0
 	title_cam.near = 0.5
@@ -41,6 +37,24 @@ func _ready() -> void:
 	for i in 40:
 		await get_tree().process_frame
 	Quality.started()
+
+
+## Which land a saved game is in.
+func _land(saved: Dictionary) -> String:
+	return "mountain" if int(saved.get("chapter", 1)) == 2 else "valley"
+
+
+func _set_stage(world: String) -> void:
+	if stage and stage.world == world:
+		return
+	if stage:
+		stage.free()
+	stage = Stage.make(world)
+	stage.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(stage)
+	Quality.stage = stage
+	Sfx.dark(stage.dark())
+	Quality._apply()
 
 
 ## The materials come first, a few to a picture. Godot 4.7 waits for itself for ever when more shaders are worked out at
@@ -248,16 +262,21 @@ func _title() -> void:
 	var box := _open("title")
 	var name_l := _label(Tr.t("title"), 62, PAPER, true)
 	box.add_child(name_l)
-	var sub := _label(Tr.t("title_sub"), 25, SAND)
+	var sub := _label(Tr.t("title_sub" if stage.world == "valley" else "title_sub2"), 25, SAND)
 	box.add_child(sub)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 26
 	box.add_child(gap)
 	if not _saved().is_empty():
 		_button(box, Tr.t("continue"), func() -> void: play(_saved()), true)
-		_button(box, Tr.t("restart"), func() -> void: play({}))
 	else:
-		_button(box, Tr.t("play"), func() -> void: play({}), true)
+		_button(box, Tr.t("play"), func() -> void: play({"chapter": 1 if stage.world == "valley" else 2}), true)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	for n in 2:
+		var b := _button(row, Tr.t("chapter_%d" % (n + 1)), func() -> void: play({"chapter": n + 1}))
+		b.custom_minimum_size.x = 144
 	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_title))
 	_settings(box, _title)
 
@@ -287,16 +306,17 @@ func play(saved: Dictionary) -> void:
 	if menu:
 		menu.queue_free()
 		menu = null
+	_set_stage(_land(saved))
 	# Put the radio mast back if an earlier try felled it.
-	var mast: Node3D = stage.get_node("Valley/mast")
-	if mast.has_meta("up"):
+	var mast: Node3D = stage.get_node_or_null("Valley/mast")
+	if mast and mast.has_meta("up"):
 		mast.transform = mast.get_meta("up")
 	hud = Hud.new()
 	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	layer.add_child(hud)
 	hud.pause_pressed.connect(_pause)
 	hud.map_pressed.connect(_map)
-	game = Game.new()
+	game = Mountain.new() if stage.world == "mountain" else Game.new()
 	game.name = "Game"
 	game.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(game)
@@ -315,7 +335,7 @@ func _pause() -> void:
 	box.add_child(_label(Tr.t("pause"), 48, PAPER, true))
 	_button(box, Tr.t("resume"), _resume, true)
 	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_pause))
-	_button(box, Tr.t("restart"), func() -> void: play({}))
+	_button(box, Tr.t("restart"), func() -> void: play({"chapter": game.chapter}))
 	_settings(box, _pause)
 
 
@@ -332,12 +352,12 @@ func _map() -> void:
 	var high := s.y - 36.0
 	view.size = Vector2(high * game.data.size.x / game.data.size.y, high)
 	view.position = Vector2(60.0 if Tr.rtl() else s.x - view.size.x - 60.0, 18.0)
-	box.add_child(_label(Tr.t("map"), 44, PAPER, true))
+	box.add_child(_label(Tr.t("map" if game.chapter == 1 else "map_2"), 44, PAPER, true))
 	var goal := _label(Tr.t(hud._goal) if hud._goal != "" else "", 23, SAND)
 	goal.custom_minimum_size.x = 430
 	goal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(goal)
-	for k: String in game.side.all:
+	for k: String in (game.side.all if game.side else {}):
 		var st: int = game.side.all[k].state
 		var l := _label(("✓  " if st == Side.DONE else ("×  " if st == Side.LOST else "!  ")) + Tr.t("s_" + k), 21, Color(PAPER, 0.55 if st >= Side.DONE else 0.95))
 		box.add_child(l)
@@ -391,8 +411,8 @@ func _resume() -> void:
 func _end(won: bool, stats: Dictionary) -> void:
 	hud.visible = false
 	var box := _open("end")
-	box.add_child(_label(Tr.t("won" if won else "dead"), 50, PAPER, true))
-	box.add_child(_label(Tr.t("won_sub" if won else "dead_sub"), 24, SAND))
+	box.add_child(_label(Tr.t(("won" if game.chapter == 1 else "won2") if won else game.why), 50, PAPER, true))
+	box.add_child(_label(Tr.t(("won_sub" if game.chapter == 1 else "won2_sub") if won else game.why + "_sub"), 24, SAND))
 	if won:
 		var g := GridContainer.new()
 		g.columns = 2
@@ -411,10 +431,13 @@ func _end(won: bool, stats: Dictionary) -> void:
 	gap.custom_minimum_size.y = 16
 	box.add_child(gap)
 	if won:
-		_button(box, Tr.t("restart"), _title, true)
+		if game.chapter == 1:
+			_button(box, Tr.t("next_chapter"), func() -> void: play({"chapter": 2}), true)
+		_button(box, Tr.t("to_title"), _title, game.chapter != 1)
 	else:
-		_button(box, Tr.t("again"), func() -> void: play(_saved()), true)
-		_button(box, Tr.t("restart"), func() -> void: play({}))
+		var here := {"chapter": game.chapter}
+		_button(box, Tr.t("again"), func() -> void: play(_saved() if int(_saved().get("chapter", 1)) == here.chapter and not _saved().is_empty() else here), true)
+		_button(box, Tr.t("restart"), func() -> void: play(here))
 
 
 func _process(delta: float) -> void:
@@ -423,7 +446,7 @@ func _process(delta: float) -> void:
 	if _screen == "title":
 		# A slow look over the burnt village.
 		var a := sin(_t * 0.06) * 0.35 + 0.35
-		var c := stage.data.on_ground(Vector3(-17, 0, 88)) + Vector3(0, 1.0, 0)
+		var c := stage.data.on_ground(Vector3(-17, 0, 88) if stage.world == "valley" else Vector3(18, 0, -15)) + Vector3(0, 1.0, 0)
 		title_cam.position = c + Vector3(sin(a) * 25.0, 12.0, cos(a) * 25.0)
 		title_cam.look_at(c + Vector3(-5.5, 0, 0).rotated(Vector3.UP, a))
 

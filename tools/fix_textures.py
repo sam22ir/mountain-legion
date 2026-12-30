@@ -2,7 +2,7 @@
 (mipmaps). Without that a phone reads the whole picture from slow memory for every dot: the game ran at 22 fps.
   python3 tools/fix_textures.py      then: godot --headless --import"""
 import re, subprocess, sys
-PLAIN = {"ui/icon.png": False, "world/splat.png": False, "world/blotch.png": True, "ui/map.jpg": False}   # not packed; with smaller copies or not
+PLAIN = {"ui/icon.png": False, "world/splat.png": False, "world/splat_mountain.png": False, "ui/map_mountain.jpg": False, "world/blotch.png": True, "ui/map.jpg": False}   # not packed; with smaller copies or not
 bad = 0
 for f in subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard", "*.import"], text=True).split():
     name = f[:-7]

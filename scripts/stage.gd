@@ -1,7 +1,8 @@
 class_name Stage
 extends Node3D
-## The valley with its light: late afternoon, low warm sun, haze in the distance.
+## A land with its light. The valley: late afternoon, low warm sun, haze in the distance. The mountain: the moon.
 
+var world := "valley"
 var data: WorldData
 var sun: DirectionalLight3D
 var life: Life
@@ -10,21 +11,50 @@ var env: Environment
 var _grass: Array[MultiMesh] = []
 
 
-static func make() -> Stage:
+static func make(world_ := "valley") -> Stage:
 	var s := Stage.new()
 	s.name = "Stage"
-	s.data = load("res://world/valley_data.res")
+	s.world = world_
+	s.data = load("res://world/%s_data.res" % world_)
 	if s.data.grid == null:
 		s.data.prepare()
-	s.add_child((load("res://world/valley.scn") as PackedScene).instantiate())
+	s.add_child((load("res://world/%s.scn" % world_) as PackedScene).instantiate())
 	s._plant()
 	s._spare_shadows()
 	s._light()
+	if s.dark():
+		s._moon()
+	RenderingServer.global_shader_parameter_set("night", 1.0 if s.dark() else 0.0)
 	return s
 
 
 func _ready() -> void:
 	wake(null)
+
+
+func dark() -> bool:
+	return world == "mountain"
+
+
+## A little after midnight, a day before the full moon: dark enough to hide in, never too dark to play in.
+func _moon() -> void:
+	sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(-38.0), 0)
+	sun.light_color = Color(0.62, 0.76, 1.0)
+	sun.light_energy = 0.62
+	sun.shadow_opacity = 0.9
+	sun.directional_shadow_max_distance = 32.0
+	if Quality.engine_now() != "new":
+		# The old engine shows the same numbers brighter.
+		sun.light_energy = 0.44
+	env.background_color = Color(0.030, 0.045, 0.075)
+	env.ambient_light_color = Color(0.34, 0.44, 0.60)
+	env.ambient_light_energy = 0.30 if Quality.engine_now() == "new" else 0.20
+	env.fog_light_color = Color(0.042, 0.062, 0.100)
+	env.fog_depth_begin = 20.0
+	env.fog_depth_end = 80.0
+	env.glow_intensity = 0.8
+	env.adjustment_saturation = 1.0
+	env.adjustment_contrast = 1.12 if Quality.engine_now() == "new" else 1.04
 
 
 ## The animals and the weather begin anew with every game.
@@ -54,8 +84,44 @@ func _plant() -> void:
 			mmi.visibility_range_end = 60.0
 		if key.contains("tuft"):
 			_grass.append(mm)
+		if key.contains("pine") or key.contains("olive"):
+			# Its shadow is thrown by a barer copy: on the ground nobody can count the leaves.
+			var sm := MultiMesh.new()
+			sm.transform_format = MultiMesh.TRANSFORM_3D
+			sm.mesh = _bare(mm.mesh)
+			sm.instance_count = mm.instance_count
+			sm.buffer = buf
+			var si := MultiMeshInstance3D.new()
+			si.multimesh = sm
+			si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			green.add_child(si)
 		green.add_child(mmi)
 	add_child(green)
+
+
+static var _bares := {}
+
+
+## The same tree with two of five leaf cards.
+static func _bare(m: Mesh) -> Mesh:
+	if _bares.has(m):
+		return _bares[m]
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var mat := m.surface_get_material(s)
+		if mat.resource_path.contains("leaf"):
+			var all: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var some := PackedInt32Array()
+			for card in all.size() / 6:
+				if card % 5 in [0, 2]:
+					some.append_array(all.slice(card * 6, card * 6 + 6))
+			a[Mesh.ARRAY_INDEX] = some
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(out.get_surface_count() - 1, mat)
+	_bares[m] = out
+	return out
 
 
 func thin(part: float) -> void:
