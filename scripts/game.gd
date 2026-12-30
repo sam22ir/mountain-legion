@@ -67,6 +67,11 @@ var _naming := ""
 var _named := 0
 
 var _shake := 0.0
+## The eye is pushed back by his own shot and swings to where it was.
+var _push := Vector3.ZERO
+var _push_v := Vector3.ZERO
+## How far it runs ahead of him.
+var _ahead := Vector3.ZERO
 var _look := Vector3.ZERO
 var _look_to := Vector3.ZERO
 var _dist_to := 17.0
@@ -1050,6 +1055,8 @@ func footstep(p: Person, loud: float) -> void:
 
 func muzzle(p: Person, at: Vector3, dir: Vector3, g: Dictionary) -> void:
 	fx.muzzle(at, dir)
+	if p == hero:
+		_push_v -= dir * Vector3(1, 0, 1) * {"rifle": 9.0, "smg": 2.2, "lmg": 2.8}.get(p.gun, 3.0)
 	var d := at.distance_to(_cam_at)
 	Sfx.at("far" if d > 34.0 and p.gun != "lmg" else ("rifle" if g.bolt else ("mg" if p.gun == "lmg" else "smg")), at, 2.0 if g.bolt else -2.0)
 	noise(p.global_position, g.noise, p, true)
@@ -1072,6 +1079,8 @@ func blast(at: Vector3, radius: float, by: Person) -> void:
 			continue
 		var d: float = p.global_position.distance_to(at)
 		if d < radius and (ray(at + Vector3.UP * 0.4, p.chest(), 1).is_empty() or d < 1.5):
+			if by == hero and p.side != hero.side:
+				hud.strike.call_deferred(p, p.chest(), false)
 			p.take_hit(lerpf(190.0, 30.0, d / radius) * ((0.18 if hero.slip > 0.0 else 0.55) if p == hero else 1.0), at, by)
 
 
@@ -1360,12 +1369,15 @@ func _camera(delta: float) -> void:
 		var d := _aim_at - at
 		d.y = 0
 		var reach := clampf(d.length(), 3.0, 24.0) if hero.target else 22.0
-		lead = d.normalized() * reach * 0.42
-		far = lerpf(20.5, 26.5, smoothstep(9.0, 21.0, reach))
+		lead = d.normalized() * reach * (0.42 + 0.06 * maxf(d.normalized().z, 0.0))
+		# Up and down the picture shows less than to the sides: there it backs off further.
+		far = lerpf(20.5, 26.5 + 4.5 * absf(d.normalized().z), smoothstep(9.0, 21.0, reach))
 	elif _heat > 0.3:
 		far = 21.0
 	elif hero.speed_flat() > 5.0:
-		far = 19.0
+		far = 21.0
+	elif hero.speed_flat() > 3.0:
+		far = 18.5
 	elif step == 3 and _patrol.size():
 		# Lying in wait: the eye goes to the road.
 		lead = Vector3(1.0, 0, -3.2)
@@ -1391,8 +1403,15 @@ func _camera(delta: float) -> void:
 		if n > 0.0:
 			var lean := (sum / n).limit_length(20.0) * 0.36
 			lead = lead * 0.85 + lean * 0.3 if _aim_hold > 0.0 else lean
+	# Where he runs, the eye runs ahead: most of all towards the bottom of the picture, where it shows least.
+	var run := hero.velocity * Vector3(1, 0, 1)
+	var fast := smoothstep(2.0, 6.0, run.length())
+	var go := run * (0.35 + 0.65 * fast) * Vector3(0.75, 0, 1.15 if run.z > 0.0 else 0.75) if hero.alive and not hero.seated and not talking else Vector3.ZERO
+	_ahead = _ahead.lerp(go * (0.4 if _aim_hold > 0.0 or _heat > 0.3 else 1.0), 1.0 - exp(-3.2 * delta))
+	if other.is_empty():
+		lead += _ahead
 	# No further than leaves the hero himself in the open part of the glass, clear of the thumbs.
-	lead /= maxf(Vector2(lead.x / 8.4, lead.z / (4.5 if lead.z < 0.0 else 7.0)).length(), 1.0)
+	lead /= maxf(Vector2(lead.x / 8.4, lead.z / (6.0 if lead.z < 0.0 else 10.2)).length(), 1.0)
 	if talking and not filming:
 		far = 10.5
 	# Smoothed twice: it sets off as gently as it arrives.
@@ -1401,12 +1420,19 @@ func _camera(delta: float) -> void:
 	# Out quickly, back in slowly: it must not pump.
 	_dist_to = lerpf(_dist_to, far, 1.0 - exp(-(4.0 if far > _dist_to else 1.5) * delta))
 	_dist = lerpf(_dist, _dist_to, 1.0 - exp(-4.0 * delta))
-	_cam_at = _cam_at.lerp(at, 1.0 - exp(-9.0 * delta))
+	_cam_at = _cam_at.lerp(at, 1.0 - exp(-13.0 * delta))
+	# A stiff spring: out with the shot, home in a fifth of a second.
+	var left := minf(delta, 0.05)
+	while left > 0.0:
+		var dt := minf(left, 1.0 / 120.0)
+		_push_v += (-_push * 420.0 - _push_v * 30.0) * dt
+		_push += _push_v * dt
+		left -= dt
 	_shake = maxf(_shake - delta * 1.9, 0.0)
 	var t := Time.get_ticks_msec() * 0.001
 	var jolt := Vector3(sin(t * 61.0), cos(t * 53.0), sin(t * 47.0)) * _shake * _shake * 0.9
 	var el := deg_to_rad(54.0 if filming or not talking else 44.0)
-	var focus := _cam_at + _look + Vector3(0, 0.7, -0.9 if filming or not talking else 0.2)
+	var focus := _cam_at + _look + _push + Vector3(0, 0.7, -0.9 if filming or not talking else 0.2)
 	camera.global_position = focus + Vector3(0, sin(el), cos(el)) * _dist + jolt
 	camera.look_at(focus + jolt * 0.4)
 
@@ -1416,6 +1442,9 @@ func settle_camera() -> void:
 	_cam_at = hero.global_position
 	_look = Vector3.ZERO
 	_look_to = Vector3.ZERO
+	_ahead = Vector3.ZERO
+	_push = Vector3.ZERO
+	_push_v = Vector3.ZERO
 	_aim_hold = 0.0
 	_dist = 17.5
 	_dist_to = 17.5

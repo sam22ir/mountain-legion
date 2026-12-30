@@ -112,8 +112,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	var breathe := sin(_time * 1.7) * 0.004
 	var up := Transform3D(facing * Basis(Vector3.RIGHT, -pitch), Vector3.ZERO)
 	var flip := Basis(Vector3.UP, PI)
-	var aimed := Transform3D(up.basis * Basis(Vector3.RIGHT, -_kick * 0.16) * flip, Vector3.ZERO)
-	var butt_at := shoulder.lerp(neck, 0.34) + facing * Vector3(0, -0.035 + breathe, 0.075 - _kick * 0.05)
+	var aimed := Transform3D(up.basis * Basis(Vector3.RIGHT, -_kick * 0.24) * flip, Vector3.ZERO)
+	var butt_at := shoulder.lerp(neck, 0.34) + facing * Vector3(0, -0.035 + breathe, 0.075 - _kick * 0.10)
 	aimed.origin = butt_at - aimed.basis * butt
 	var low_b := facing * Basis(Vector3.UP, 0.62) * Basis(Vector3.RIGHT, 0.42) * flip
 	var low := Transform3D(low_b, neck + facing * Vector3(-0.10, -0.33 + bob + breathe, 0.20) - low_b * Vector3(0, 0, 0.05))

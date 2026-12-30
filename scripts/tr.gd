@@ -23,7 +23,7 @@ const TEXT := {
 	"b_load": ["Reload", "تلقيم", "Recharger"], "b_grenade": ["Grenade", "قنبلة", "Grenade"], "b_bandage": ["Bandage", "ضمادة", "Pansement"], "b_swap": ["Change gun", "تبديل السلاح", "Changer d'arme"],
 	"b_act": ["Take, talk, knife", "أخذ، كلام، سكين", "Prendre, parler, couteau"], "b_ord_go": ["Order: stay or follow", "أمر: ابقَ أو اتبعني", "Ordre : reste ou suis-moi"], "b_ord_hit": ["Order: attack", "أمر: هجوم", "Ordre : attaque"],
 	"b_pause": ["Pause", "توقف", "Pause"], "b_mini": ["Mini map", "خريطة صغيرة", "Mini-carte"], "b_map": ["Map", "الخريطة", "Carte"],
-	"aim": ["Aim", "التصويب", "Visée"], "aim_lock": ["Lock-on", "تلقائي", "Verrouillée"], "aim_free": ["Manual", "يدوي", "Manuelle"],
+	"shiver": ["Vibration", "الاهتزاز", "Vibration"], "aim": ["Aim", "التصويب", "Visée"], "aim_lock": ["Lock-on", "تلقائي", "Verrouillée"], "aim_free": ["Manual", "يدوي", "Manuelle"],
 	"hard": ["Level", "المستوى", "Niveau"], "hard_0": ["Story", "قصة", "Histoire"], "hard_1": ["Fighter", "مقاتل", "Combattant"], "hard_2": ["Legend", "أسطورة", "Légende"],
 	"map": ["The valley", "الوادي", "La vallée"], "back": ["Back", "رجوع", "Retour"],
 	"gear": ["Gear", "العتاد", "Équipement"], "gear_have": ["%d supplies", "%d مؤونة", "%d provisions"], "gear_buy": ["Buy (%d)", "خذ (%d)", "Prendre (%d)"], "got_gear": ["+%d supplies for your gear", "+%d مؤونة لعتادك", "+%d provisions pour l'équipement"],

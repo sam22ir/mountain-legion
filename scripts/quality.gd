@@ -21,6 +21,8 @@ var mode := "auto"
 var show_fps := false
 ## The small round map in the corner.
 var mini := true
+## The phone trembles with the gun.
+var shiver := true
 var aim := "lock"
 ## 0 for the story, 1 for a fighter, 2 for a legend.
 var hard := 1
@@ -55,6 +57,7 @@ func _ready() -> void:
 		mode = c.get_value("game", "picture", "auto")
 		show_fps = c.get_value("game", "fps", false)
 		mini = c.get_value("game", "mini", true)
+		shiver = c.get_value("game", "shiver", true)
 		aim = c.get_value("game", "aim", "lock")
 		hard = clampi(c.get_value("game", "hard", 1), 0, 2)
 		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
@@ -126,6 +129,18 @@ func set_mini(on: bool) -> void:
 	_save()
 
 
+func set_shiver(on: bool) -> void:
+	shiver = on
+	_save()
+	buzz(40, 0.8)
+
+
+## strength: 0 to 1.
+func buzz(ms: int, strength: float) -> void:
+	if shiver:
+		Input.vibrate_handheld(ms, strength)
+
+
 func set_aim(a: String) -> void:
 	aim = a
 	_save()
@@ -159,6 +174,7 @@ func _save() -> void:
 	c.set_value("game", "hard", hard)
 	c.set_value("game", "fps", show_fps)
 	c.set_value("game", "mini", mini)
+	c.set_value("game", "shiver", shiver)
 	c.save("user://settings.cfg")
 
 

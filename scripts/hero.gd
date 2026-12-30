@@ -386,7 +386,8 @@ func _lock(p: Person) -> void:
 
 
 func _pull() -> void:
-	if figure.hold._aim < 0.8:
+	# First the body comes round, then the shot.
+	if figure.hold._aim < 0.8 or absf(wrapf(aim_yaw - _yaw - figure.hold.yaw, -PI, PI)) > 0.30:
 		return
 	if in_mag <= 0 and cool <= 0.0 and reloading <= 0.0:
 		if spare > 0:
@@ -406,7 +407,8 @@ func _pull() -> void:
 		exposed = 3.5
 		if over:
 			_rise = 0.22 if gun == "rifle" else 0.5
-		game.shake(0.16 if gun == "rifle" else 0.07)
+		game.shake({"rifle": 0.30, "smg": 0.13, "lmg": 0.17}.get(gun, 0.2))
+		game.hud.recoil(gun)
 		if in_mag <= 0 and spare > 0:
 			await get_tree().create_timer(0.55, false).timeout
 			if alive and in_mag <= 0:

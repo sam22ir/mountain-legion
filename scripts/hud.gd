@@ -57,6 +57,8 @@ var _hint_t := 0.0
 var _toasts: Array[Dictionary] = []
 var _hurts: Array[Dictionary] = []
 var _hp_shown := 1.0
+## What his rounds have done: {at, t, dead, head}.
+var _strikes: Array[Dictionary] = []
 var _letter := ""
 var _speaker := ""
 var _words := ""
@@ -443,7 +445,31 @@ func toast(text: String) -> void:
 func hurt(from: Vector3) -> void:
 	_hurts.append({"from": from, "t": 1.0})
 	if touch:
-		Input.vibrate_handheld(45)
+		Quality.buzz(45, 1.0)
+
+
+## A round of his has gone home. Told after the damage is done.
+func strike(who: Person, at: Vector3, head: bool) -> void:
+	if not is_instance_valid(who):
+		return
+	var dead := not who.alive
+	for q in _strikes:
+		# Pellets of one blast, or a burst: one mark for one man.
+		if q.who == who and q.t < 0.10 and q.dead == dead:
+			return
+	_strikes.append({"who": who, "at": at, "t": 0.0, "dead": dead, "head": head})
+	Sfx.mark("kill_mark" if dead else "hit_mark")
+	if touch and dead:
+		Quality.buzz(34, 0.8)
+
+
+## The gun has gone off in his hands.
+func recoil(gun: String) -> void:
+	if touch:
+		match gun:
+			"rifle": Quality.buzz(26, 0.9)
+			"lmg": Quality.buzz(14, 0.55)
+			_: Quality.buzz(11, 0.4)
 
 
 func line(who: String, key: String) -> void:
@@ -471,6 +497,9 @@ func _process(delta: float) -> void:
 	for q in _hurts:
 		q.t -= delta * 0.8
 	_hurts = _hurts.filter(func(q: Dictionary) -> bool: return q.t > 0.0)
+	for q in _strikes:
+		q.t += delta
+	_strikes = _strikes.filter(func(q: Dictionary) -> bool: return q.t < (0.42 if q.dead else 0.22))
 	for n: String in _press:
 		_press[n] = maxf(_press[n] - delta * 4.0, 0.0)
 	_hp_shown = lerpf(_hp_shown, maxf(game.hero.hp, 0.0) / game.hero.max_hp, 1.0 - exp(-8.0 * delta))
@@ -583,6 +612,7 @@ func _draw() -> void:
 	if not game.talking and game.hero.alive:
 		_grenades()
 		_aim_marks()
+		_strike_marks()
 		_marks()
 		_warnings()
 		_goal_arrow()
@@ -676,7 +706,7 @@ func _cycle() -> float:
 func locked_on() -> void:
 	_lock_t = 0.0
 	if touch and not has_meta("bot"):
-		Input.vibrate_handheld(14)
+		Quality.buzz(14, 0.35)
 
 
 ## Four corners around a man, wide or tight.
@@ -741,6 +771,26 @@ func _aim_marks() -> void:
 	elif not shut:
 		_on.draw_circle(e, 3.6, c)
 		_on.draw_arc(e, lerpf(26.0, 11.0, h.focus), 0, TAU, 32, Color(c, 0.75), 2.0, true)
+
+
+## Four short strokes round the place: white for a hit, red and wider for a man who will not get up, gold through the head.
+func _strike_marks() -> void:
+	for q in _strikes:
+		if not game.in_view(q.at, 1.1):
+			continue
+		var long: float = 0.42 if q.dead else 0.22
+		var k: float = q.t / long
+		var a := 1.0 - k * k
+		var c := BLOOD.lightened(0.18) if q.dead else PAPER
+		if q.head:
+			c = GOLD
+		var open := lerpf(7.0, 13.0, 1.0 - pow(1.0 - k, 3.0)) * (1.45 if q.dead else 1.0)
+		var arm := 12.0 if q.dead else 8.0
+		var p := _to_screen(q.at)
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			var n := d.normalized()
+			_on.draw_line(p + n * open, p + n * (open + arm), Color(INK, 0.55 * a), 6.0 if q.dead else 5.0, true)
+			_on.draw_line(p + n * open, p + n * (open + arm), Color(c, a), 3.4 if q.dead else 2.4, true)
 
 
 func _marks() -> void:

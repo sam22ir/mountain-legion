@@ -9,6 +9,7 @@ var on := true
 var _streams := {}
 var _pool: Array[AudioStreamPlayer3D] = []
 var _ui: AudioStreamPlayer
+var _mark: AudioStreamPlayer
 var _next := 0
 var _calm: AudioStreamPlayer
 var _night_calm: AudioStreamPlayer
@@ -44,11 +45,14 @@ func _ready() -> void:
 	for n: String in SETS:
 		for i in int(SETS[n]):
 			_streams["%s_%d" % [n, i]] = load("res://audio/%s_%d.wav" % [n, i])
-	for n: String in ["wings", "eagle", "guns_far", "whistle", "bite", "pebble", "rope", "rope_snap", "owl"]:
+	for n: String in ["wings", "eagle", "guns_far", "whistle", "bite", "pebble", "rope", "rope_snap", "owl", "hit_mark", "kill_mark"]:
 		_streams[n] = load("res://audio/%s.wav" % n)
 	_ui = AudioStreamPlayer.new()
 	_ui.max_polyphony = 4
 	add_child(_ui)
+	_mark = AudioStreamPlayer.new()
+	_mark.max_polyphony = 3
+	add_child(_mark)
 	_voice = AudioStreamPlayer.new()
 	_voice.volume_db = -2.5
 	add_child(_voice)
@@ -117,6 +121,13 @@ func ui(n: String) -> void:
 	_ui.stream = _stream(n)
 	_ui.volume_db = -5.0
 	_ui.play()
+
+
+## The small sound of a round that went home. It has a player of its own: nothing else may cut it off.
+func mark(n: String) -> void:
+	_mark.stream = _stream(n)
+	_mark.volume_db = -7.0 if n == "hit_mark" else -4.0
+	_mark.play()
 
 
 ## A sound that stays in one place and never ends: a fire, a generator.

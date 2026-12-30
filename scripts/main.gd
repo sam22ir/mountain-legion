@@ -227,6 +227,9 @@ func _settings(box: Control, again: Callable) -> void:
 	_choice(rows, "map", Tr.t("b_mini"), Tr.t("on" if Quality.mini else "off"), func() -> void:
 		Quality.set_mini(not Quality.mini)
 		again.call())
+	_choice(rows, "shiver", Tr.t("shiver"), Tr.t("on" if Quality.shiver else "off"), func() -> void:
+		Quality.set_shiver(not Quality.shiver)
+		again.call())
 	_choice(rows, "tap", Tr.t("b_title"), Tr.t("b_change"), func() -> void: _arrange(again))
 	if Quality.asked and Quality.engine != Quality.engine_now():
 		box.add_child(_label(Tr.t("engine_note"), 17, SAND))

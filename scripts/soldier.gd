@@ -199,6 +199,9 @@ func _sight(p: Person) -> float:
 		k *= 1.35
 	if wary:
 		k *= 1.5
+	if p is Hero and mood != Mood.FIGHT and d > 6.0 and not game.in_view(chest(), 1.0):
+		# The player cannot see him yet: he takes longer to be sure of what he sees.
+		k *= 0.38
 	return k * game.level("eyes")
 
 

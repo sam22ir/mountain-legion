@@ -81,6 +81,8 @@ func _physics_process(delta: float) -> void:
 			# Pistol rounds lose their strength on the way.
 			var tired := 0.55 if b.short and b.gone > 16.0 else 1.0
 			victim.take_hit(b.dmg * tired * (1.6 if head else 1.0), a, b.by)
+			if b.by == game.hero:
+				game.hud.strike(victim, at, head)
 			continue
 		if hit:
 			_finish(i)

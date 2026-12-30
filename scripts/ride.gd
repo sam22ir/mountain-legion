@@ -276,6 +276,8 @@ func _physics_process(delta: float) -> void:
 				_bump = 0.8
 				Sfx.at("crash", global_position, -4.0)
 				game.shake(0.25)
+				if game.riding == self:
+					Quality.buzz(50, 1.0)
 				if driven() and riders[0] == game.hero and absf(was) > 9.0:
 					game.hero.take_hit((absf(was) - 8.0) * 5.0, global_position + d, null)
 	if global_position.y < -30.0:
