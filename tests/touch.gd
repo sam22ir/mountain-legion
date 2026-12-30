@@ -42,6 +42,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shots="):
 			dir = a.substr(6)
+	# Without pictures to take nothing has to be drawn: ten times as fast.
+	RenderingServer.render_loop_enabled = dir != ""
 	Keep.drop(Game.SAVE)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -167,6 +169,9 @@ func _ready() -> void:
 	_ok("a dead man is let go", h.locked != one)
 	# Behind a guard, the knife.
 	var guard: Soldier = g._guards[1]
+	if not guard.alive:
+		# The grenade had found the other one, so this one was shot in his place.
+		guard = g._soldier(Vector3(9.5, 0, 38), [] as Array[Vector3], 0.0)
 	guard.set_physics_process(true)
 	await _wait(1.5)
 	guard._change(Soldier.Mood.POST)
