@@ -32,7 +32,7 @@ func fire(by: Person, from: Vector3, dir: Vector3, damage: float) -> void:
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(t)
 	t.visible = false
-	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "short": by.gun == "smg", "gone": 0.0, "t": t, "near": {}})
+	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "short": by.gun in ["smg", "pistol"], "gone": 0.0, "t": t, "near": {}})
 
 
 ## Draws one round for a moment, so the phone knows how before the first real one.

@@ -42,6 +42,11 @@ var _burst := 0
 var _hold_t := 0.0
 var _duck := 0.0
 var _flee := 0.0
+## From where he runs; INF: from the hero.
+var _from := Vector3.INF
+## He has heard a shot: seconds he minds it, and where it was.
+var _shot_t := 0.0
+var _shot_at := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -264,6 +269,43 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 		last_seen = by.global_position
 
 
+## A blow with the gun.
+func dazed(from: Vector3) -> void:
+	velocity += ((global_position - from) * Vector3(1, 0, 1)).normalized() * 3.0
+	_react = maxf(_react, 1.15)
+	cool = maxf(cool, 1.3)
+
+
+## Shots. Whoever has no part in it gets down and looks where they came from; a gentle man who is close runs, a killer comes to see.
+func hear_shot(at: Vector3, by: Person) -> void:
+	if not alive or by == self or bleed >= 0.0 or foe != null or bond in ["ally", "beaten"] or _flee > 0.0 or by is Stranger and by.bond == bond and post != Vector3.INF:
+		return
+	var d := at.distance_to(global_position)
+	_shot_at = at
+	if temper == Temper.KIND and d < 20.0 and _shot_t <= 0.0:
+		_flee = 4.5
+		_from = at
+		return
+	_shot_t = maxf(_shot_t, randf_range(4.0, 6.5))
+
+
+func _heed(delta: float) -> void:
+	_shot_t -= delta
+	var to := _shot_at - global_position
+	var d := Vector2(to.x, to.z).length()
+	aim_yaw = lerp_angle(aim_yaw, yaw_of(to), 1.0 - exp(-6.0 * delta))
+	aim_pitch = 0.0
+	aiming = gun != "" and temper != Temper.KIND
+	if temper == Temper.KILLER and d > 17.0 and gun != "":
+		low = false
+		walk_to(_shot_at, 2.2, delta, 15.0)
+		return
+	low = true
+	want = Vector3.ZERO
+	if not aiming:
+		_yaw = lerp_angle(_yaw, yaw_of(to), 1.0 - exp(-5.0 * delta))
+
+
 # ---------------------------------------------------------------- what he does by himself
 
 func _nearest_army() -> Person:
@@ -345,6 +387,9 @@ func think(delta: float) -> void:
 	low = false
 	if d < 27.0 and h.alive and not met and game.plain(chest()) and absf(wrapf(yaw_of(to) - _yaw, -PI, PI)) < 1.9 and not h.concealed() and game.seen(eye(), h):
 		_meet()
+	if _shot_t > 0.0:
+		_heed(delta)
+		return
 	if met and bond == "new" and d < 32.0 and h.alive:
 		_stand_and_look(to, d, delta)
 		return
@@ -438,13 +483,14 @@ func _run(delta: float) -> void:
 	aiming = false
 	low = false
 	foe = null
-	var away := global_position - game.hero.global_position
+	var away := global_position - (_from if _from != Vector3.INF else game.hero.global_position)
 	away.y = 0
 	var at := global_position + away.normalized() * 12.0
 	if not game.data.is_free(at):
 		at = global_position + away.normalized().rotated(Vector3.UP, 1.1) * 12.0
 	walk_to(at, 5.4, delta, 1.0)
 	if _flee <= 0.05:
+		_from = Vector3.INF
 		bond = "calm" if bond != "beaten" else "beaten"
 
 

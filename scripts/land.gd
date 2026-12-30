@@ -177,6 +177,15 @@ func _people(saved: Dictionary) -> void:
 			pack.add("rounds", 12)
 			hero.give("rifle", 0)
 			hero.in_mag = 5
+		else:
+			# Never again with empty hands: an old revolver somebody left him.
+			pack.add("rounds_smg", 12)
+			hero.give("pistol", 0)
+			hero.in_mag = 6
+		# The deep pouch counts here too.
+		pack.add("rags", int(Gear.of("pouch", [0, 1, 1])))
+		if Gear.step("pouch"):
+			pack.add("grenade", int(Gear.of("pouch", [0, 1, 2])))
 		food = 80.0
 		water = 80.0
 		warm = 100.0
@@ -956,7 +965,7 @@ func _shelves() -> void:
 				if q.is_empty():
 					continue
 				var o := Vector3(r.randf_range(-0.35, 0.35), 0, r.randf_range(-0.35, 0.35))
-				_drop(q[0], q[1], home.at + turn * (Vector3(l[0], l[3], l[1]) + o), id, r.randf() * TAU, 3 if q[0] == "rifle" else 12)
+				_drop(q[0], q[1], home.at + turn * (Vector3(l[0], l[3], l[1]) + o), id, r.randf() * TAU, {"rifle": 3, "pistol": 4}.get(q[0], 12))
 
 
 func _drop(what: String, n: int, at: Vector3, id: String, yaw: float, mag := 0) -> Dictionary:
@@ -1092,7 +1101,7 @@ func use(what: String) -> bool:
 			Sfx.at("pour", r.global_position, 0.0)
 			hud.toast(Tr.t("fuel_in") % [r.fuel, Ride.KINDS[r.kind].tank])
 			return true
-		"rifle", "smg", "lmg":
+		"rifle", "pistol", "smg", "lmg":
 			if hero.guns.has(what):
 				if hero.gun != what:
 					hero.equip(what)
@@ -1754,6 +1763,28 @@ func alarm(by: Soldier) -> void:
 			s.alert(hero.global_position, hero))
 
 
+func pressed() -> bool:
+	if super():
+		return true
+	for p in people:
+		if p is Stranger and p.alive and p.bond == "foe" and p.foe == hero:
+			return true
+	return false
+
+
+func _is_foe(p: Person) -> bool:
+	return super(p) or p is Stranger and p.alive and p.bond == "foe" and p.bleed < 0.0
+
+
+## Strangers hear a shot as well as any soldier.
+func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
+	super(at, radius, by, loud)
+	if loud and radius >= 20.0:
+		for p in people:
+			if p is Stranger and p != by and p.global_position.distance_to(at) < radius and not (by and by.seated):
+				p.hear_shot(at, by)
+
+
 func _watch(delta: float) -> void:
 	super(delta)
 	for p in people:
@@ -1811,7 +1842,7 @@ func _on_died(p: Person) -> void:
 			return
 		var b := Bag.make(8)
 		b.add("smg" if p.gun == "smg" else "rifle", 1)
-		b.add("rounds_smg" if p.gun == "smg" else "rounds", _rng.randi_range(12, 30) if p.gun == "smg" else _rng.randi_range(4, 11))
+		b.add("rounds_smg" if p.gun == "smg" else "rounds", int((_rng.randi_range(12, 30) if p.gun == "smg" else _rng.randi_range(4, 11)) * Gear.of("pouch", [1.0, 1.5, 2.0])))
 		if p.kind == "grenadier" and p.bombs > 0:
 			b.add("grenade", mini(p.bombs, 2))
 		for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["medkit", 0.05]]:

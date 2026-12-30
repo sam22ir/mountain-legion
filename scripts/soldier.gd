@@ -528,6 +528,14 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 			low = false
 
 
+## A blow with the gun: for a moment he can do nothing at all.
+func dazed(from: Vector3) -> void:
+	velocity += ((global_position - from) * Vector3(1, 0, 1)).normalized() * 3.0
+	_react = maxf(_react, 1.15)
+	cool = maxf(cool, 1.3)
+	reloading = 0.0
+
+
 func look_yaw_now(y: float) -> void:
 	_yaw = y
 	beat_look = y

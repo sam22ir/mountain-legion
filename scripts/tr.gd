@@ -188,12 +188,12 @@ const TEXT := {
 	"n_water": ["Water", "الماء", "Eau"], "n_warm": ["Warmth", "الدفء", "Chaleur"], "i_bread": ["Bread", "خبز", "Pain"],
 	"i_can": ["Tinned food", "معلبات", "Conserves"], "i_dates": ["Dates", "تمر", "Dattes"], "i_flask": ["Flask of water", "قربة ماء", "Gourde d'eau"],
 	"i_flask_empty": ["Empty flask", "قربة فارغة", "Gourde vide"], "i_rags": ["Bandage", "ضمادة", "Pansement"], "i_medkit": ["Medical box", "علبة إسعاف", "Boîte de soins"],
-	"i_rounds": ["Rifle rounds", "رصاص بندقية", "Balles de fusil"], "i_rounds_smg": ["Submachine gun rounds", "رصاص رشاش", "Balles de mitraillette"], "i_grenade": ["Grenade", "قنبلة", "Grenade"],
+	"i_rounds": ["Rifle rounds", "رصاص بندقية", "Balles de fusil"], "i_rounds_smg": ["Pistol rounds", "رصاص مسدس ورشاش", "Balles de pistolet"], "i_grenade": ["Grenade", "قنبلة", "Grenade"],
 	"i_fuel": ["Fuel can", "صفيحة وقود", "Bidon d'essence"], "i_tent": ["Tent", "خيمة", "Tente"], "i_coat": ["Wool coat", "معطف صوف", "Manteau de laine"],
 	"i_big_bag": ["Big pack", "حقيبة كبيرة", "Grand sac"], "i_rifle": ["Rifle", "بندقية", "Fusil"], "i_smg": ["Submachine gun", "رشاش", "Mitraillette"],
 	"d_bread": ["Fills you a little", "يشبعك قليلًا", "Cale un peu"], "d_can": ["Fills you well", "يشبعك جيدًا", "Cale bien"], "d_dates": ["Sweet and light", "حلو وخفيف", "Sucré et léger"],
 	"d_flask": ["Fill it again at a well or the river", "تُملأ من بئر أو نهر", "Se remplit à un puits ou à la rivière"], "d_flask_empty": ["Fill it at a well or the river", "تُملأ من بئر أو نهر", "À remplir à un puits ou à la rivière"], "d_rags": ["Stops the bleeding", "يوقف النزيف", "Arrête le sang"],
-	"d_medkit": ["Heals almost everything", "يشفي كل شيء تقريبًا", "Soigne presque tout"], "d_rounds": ["For the rifle", "للبندقية", "Pour le fusil"], "d_rounds_smg": ["For the submachine gun", "للرشاش", "Pour la mitraillette"],
+	"d_medkit": ["Heals almost everything", "يشفي كل شيء تقريبًا", "Soigne presque tout"], "d_rounds": ["For the rifle", "للبندقية", "Pour le fusil"], "d_rounds_smg": ["For the submachine gun and the revolver", "للرشاش والمسدس", "Pour la mitraillette et le revolver"],
 	"d_grenade": ["Five metres, all round", "خمسة أمتار من كل جهة", "Cinq mètres tout autour"], "d_fuel": ["Twelve litres, for any engine", "اثنا عشر لترًا لأي محرك", "Douze litres, pour tout moteur"], "d_tent": ["A hidden camp: bed, fire and chest", "مخيّم مخفي: فراش ونار وصندوق", "Un camp caché : lit, feu et coffre"],
 	"d_coat": ["Keeps the night out", "يقيك برد الليل", "Protège du froid de la nuit"], "d_big_bag": ["Twenty places instead of twelve", "عشرون مكانًا بدل اثني عشر", "Vingt places au lieu de douze"], "d_rifle": ["Slow and sure", "بطيئة وأكيدة", "Lent et sûr"],
 	"d_smg": ["Fast, for close by", "سريع، للمسافة القريبة", "Rapide, de près"], "do_off": ["Get off", "انزل", "Descendre"], "do_ride": ["Ride", "اركب", "Monter"],
@@ -234,6 +234,8 @@ const TEXT := {
 	"spy_told": ["%s: %d soldiers", "%s: عدد الجنود %d", "%s : %d soldats"], "s_hello": ["Come closer. I have good things.", "قرّب، عندي حوايج ملاح.", "Approche. J'ai de bonnes choses."], "s_deal": ["Good. You never saw me.", "صحّ. ما شفتنيش.", "Bien. Tu ne m'as jamais vu."],
 	"pocket": ["Hidden pocket", "جيب مخفي", "Poche cachée"], "pocket_sub": ["Stays with you when you fall", "يبقى معك إن سقطت", "Reste avec toi si tu tombes"], "hide": ["Hide", "خبّئ", "Cacher"], "take_out": ["Take out", "أخرجه", "Sortir"],
 	"i_lmg": ["Machine gun", "رشاش ثقيل", "Mitrailleuse"], "d_lmg": ["Heavy. Eats rifle rounds.", "ثقيل. يستهلك رصاص البندقية.", "Lourde. Avale les balles de fusil."],
+	"i_pistol": ["Old revolver", "مسدس قديم", "Vieux revolver"], "d_pistol": ["Weak, but better than nothing", "ضعيف، لكنه أفضل من لا شيء", "Faible, mais mieux que rien"], "do_butt": ["Hit", "اضرب", "Frapper"],
+	"h_butt": ["No rounds left? Get close and hit him", "نفد الرصاص؟ اقترب واضربه", "Plus de balles ? Approche et frappe"],
 	"r_stop": ["What are you doing?!", "واش راك دير؟!", "Mais qu'est-ce que tu fais ?!"],
 }
 

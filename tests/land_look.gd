@@ -57,6 +57,19 @@ func _ready() -> void:
 		(g.hud as LandHud).open_bag()
 		await get_tree().create_timer(0.4).timeout
 		(g.hud as LandHud).view._chosen = ["pocket", 0]
+	elif todo == "aim":
+		# A close look at how a gun is held.
+		g.hero.give(o.get("gun", "pistol"), 0)
+		g.hero.in_mag = 6
+		g.hero.aim_stick = Vector2(0.75, 0.65)
+		var c := Camera3D.new()
+		c.fov = 30.0
+		add_child(c)
+		await get_tree().create_timer(0.8).timeout
+		c.global_position = g.hero.global_position + Vector3(2.6, 1.7, 2.6)
+		c.look_at(g.hero.global_position + Vector3(0, 1.15, 0))
+		g.hud.visible = false
+		c.make_current()
 	elif todo == "bag":
 		g.leave_pile(g.hero.global_position + Vector3(0.6, 0, 0.6), Bag.make(8, [["rifle", 1], ["rounds", 9], ["bread", 1], ["rags", 2]]))
 		(g.hud as LandHud).open_bag()

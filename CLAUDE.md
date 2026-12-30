@@ -51,6 +51,8 @@
   Whoever is hit in a seat goes through `Ride.throw_out()`. New Darija lines of the smugglers (`s_hello`, `s_deal`) have no voice yet: the ElevenLabs credits were nearly used up and renew around 25 Jan 2027.
 - The small map (his ask, same day) is `Hud._mini()`, place and size in `Layout` (`mini`), on or off in the settings (`Quality.mini`). It shows soldiers only when the player could know of them.
 - `Sfx._turn` changes a player's loudness only in steps the ear notices: told every frame, Godot 4.7's sound thread crashed once in a few million frames.
+  Traced on 31 Dec 2026: starting and stopping sounds crashes that thread (never this code) when pictures follow each other faster than about 3 ms, as in the headless tests; at a phone's
+  16 ms it did not happen in 80,000 tries. A test that ends with "signal 11" and `propagate_notification` is that: run it again.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone (`t_*`, `t2_*`): `voices`; the mountain: `night`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - How it feels (he said "go ahead" to the whole list, 30 Dec 2026), measured by `tests/feel.tscn`; run it after touching the camera, the speeds, the figure or the guns:
@@ -80,6 +82,10 @@
 - Icons: `tools/make_icons.py` (Phosphor, MIT, plus our own). Effects sheets: `tools/make_fx.py`.
 - The bridge reaches from bank to bank because `_heights()` levels both banks at x=8 and cuts them steeply; keep the two together.
 
+- After the audit of 0.14 (31 Dec 2026, 0.14.2): `Game.pressed()` = somebody is after the hero; then running at a low wall does not take him over it (it threw him out of his cover), the roll button does.
+  `Hero.butt` strikes a fighting man within `BUTT_REACH`: the act button, or the trigger of an empty gun. Every new life in the open land begins with the old revolver (`pistol`, eats `rounds_smg`).
+  Strangers mind shots (`Stranger.hear_shot`, from `Land.noise`). `Gear`'s pouch counts in the open land too.
+
 ## Check
 
 ```
@@ -90,6 +96,7 @@ godot --headless --fixed-fps 60 res://tests/night.tscn                     # eac
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
+godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```

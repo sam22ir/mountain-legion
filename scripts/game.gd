@@ -749,6 +749,10 @@ func _find_action() -> void:
 			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.95 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.45:
 				action = {"key": "do_knife", "who": p}
 				return
+	var near := in_reach()
+	if near:
+		action = {"key": "do_butt", "do": hero.butt.bind(near)}
+		return
 	if side:
 		action = side.action(h)
 		if not action.is_empty():
@@ -764,6 +768,35 @@ func _find_action() -> void:
 		if b.gun != "" and b.gun != "rifle" and not hero.guns.has(b.gun) and hero.gun != "" and b.at.distance_to(h) < 1.8:
 			action = {"key": "do_swap", "do": _take_gun.bind(b)}
 			return
+
+
+## Somebody is after the hero: no time for anything he would only do in peace.
+func pressed() -> bool:
+	if _heat > 0.3:
+		return true
+	for p in people:
+		if p.alive and p is Soldier and p.mood == Soldier.Mood.FIGHT and p.foe == hero:
+			return true
+	return false
+
+
+## An enemy who fights and stands within reach of a blow, in front of him.
+func in_reach() -> Person:
+	var best := Hero.BUTT_REACH
+	var out: Person = null
+	for p in people:
+		if p == hero or not _is_foe(p):
+			continue
+		var to := p.global_position - hero.global_position
+		var d := Vector2(to.x, to.z).length()
+		if d < best and absf(to.y) < 1.2 and hero.look_dir().dot(Vector3(to.x, 0, to.z).normalized()) > 0.1:
+			best = d
+			out = p
+	return out
+
+
+func _is_foe(p: Person) -> bool:
+	return p.alive and p is Soldier and p.mood == Soldier.Mood.FIGHT and not p.seated
 
 
 func _story_action(h: Vector3) -> Dictionary:
@@ -1058,7 +1091,7 @@ func muzzle(p: Person, at: Vector3, dir: Vector3, g: Dictionary) -> void:
 	if p == hero:
 		_push_v -= dir * Vector3(1, 0, 1) * {"rifle": 9.0, "smg": 2.2, "lmg": 2.8}.get(p.gun, 3.0)
 	var d := at.distance_to(_cam_at)
-	Sfx.at("far" if d > 34.0 and p.gun != "lmg" else ("rifle" if g.bolt else ("mg" if p.gun == "lmg" else "smg")), at, 2.0 if g.bolt else -2.0)
+	Sfx.at("far" if d > 34.0 and p.gun != "lmg" else ("rifle" if g.bolt else ("mg" if p.gun == "lmg" else ("pistol" if p.gun == "pistol" else "smg"))), at, 2.0 if g.bolt else -2.0)
 	noise(p.global_position, g.noise, p, true)
 	if p == hero:
 		for q in people:
@@ -1251,7 +1284,7 @@ func _on_died(p: Person) -> void:
 			if q is Soldier and q != p and q.alive and not (q is Dog) and q.global_position.distance_to(p.global_position) < 26.0:
 				q.waver(randf_range(1.6, 3.2))
 	var b := {"at": p.global_position, "gun": p.gun if p.gun != "lmg" else "", "ammo": "smg" if p.gun == "smg" else "rifle",
-		"rounds": 0 if p is Dog else {"rifle": 6, "smg": 20, "lmg": 15}.get(p.gun, 0), "who": p, "bomb": p is Soldier and p.bombs > 0 and p.kind == "grenadier"}
+		"rounds": 0 if p is Dog else {"rifle": 6, "pistol": 6, "smg": 20, "lmg": 15}.get(p.gun, 0), "who": p, "bomb": p is Soldier and p.bombs > 0 and p.kind == "grenadier"}
 	bodies.append(b)
 	people.erase(p)
 
@@ -1326,7 +1359,7 @@ func warm_up() -> void:
 		shown.append(b)
 		Figure.dress(b.find_children("*", "MeshInstance3D", true, false)[0])
 		(b.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_overlay = Hero.RIM
-	for f: String in ["rifle", "smg", "lmg", "grenade", "knife"]:
+	for f: String in ["rifle", "pistol", "smg", "lmg", "grenade", "knife"]:
 		shown.append((load("res://art/props/%s.glb" % f) as PackedScene).instantiate())
 	for n in shown:
 		add_child(n)

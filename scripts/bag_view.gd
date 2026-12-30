@@ -177,7 +177,7 @@ func _foot() -> void:
 func _use_word(w: String) -> String:
 	if int(Items.of(w, "food")) > 0:
 		return Tr.t("eat")
-	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "fuel": "pour", "rifle": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "big_bag", "fuel", "rifle", "smg"] else ""
+	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "fuel": "pour", "rifle": "hold_it", "pistol": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "pistol", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "big_bag", "fuel", "rifle", "smg"] else ""
 
 
 func _key(r: Rect2, text: String, what: String, loud := false) -> void:

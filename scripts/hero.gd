@@ -7,6 +7,9 @@ const RUN := 4.3
 const SPRINT := 6.1
 const CROUCH := 1.75
 const AIM_WALK := 2.1
+## What a blow with the gun takes, and how far his arms reach.
+const BUTT := 40.0
+const BUTT_REACH := 1.9
 const RIM: ShaderMaterial = preload("res://world/mat/rim.tres")
 
 ## Filled by the screen, the keyboard, or a test.
@@ -260,6 +263,30 @@ func knife(v: Person) -> void:
 		gun_node.visible = true
 
 
+## With the butt of the gun, or his fists: no round needed, and it works on a man who is fighting.
+func butt(v: Person) -> void:
+	if busy > 0.0 or not _good(v):
+		return
+	reloading = 0.0
+	figure.hold.load = -1.0
+	low = false
+	busy = figure.play_full("stab", 2.1)
+	_yaw = yaw_of(v.global_position - global_position)
+	_roll = 0.0
+	Sfx.at("cloth", global_position, -3.0)
+	await get_tree().create_timer(0.26, false).timeout
+	if not alive or not _good(v) or v.global_position.distance_to(global_position) > BUTT_REACH + 0.9:
+		return
+	Sfx.at("flesh", v.global_position, 1.0)
+	Sfx.at("stone", v.global_position, -9.0)
+	Quality.buzz(30, 0.7)
+	game.shake(0.12)
+	v.take_hit(BUTT, global_position, self)
+	if v.alive:
+		v.call("dazed", global_position)
+	game.hud.strike(v, v.chest(), false)
+
+
 func think(delta: float) -> void:
 	_calm += delta
 	_dry = maxf(_dry - delta, 0.0)
@@ -304,9 +331,10 @@ func think(delta: float) -> void:
 	if busy > 0.0:
 		speed = minf(speed, 1.2)
 	want = Vector3(stick.x, 0, stick.y).normalized() * speed if speed > 0.0 else Vector3.ZERO
-	# Running straight at a low wall takes him over it.
-	_press = _press + delta if push > 0.85 and not low and not aiming and busy <= 0.0 and speed > 3.5 and (Engine.get_physics_frames() % 2 != 0 or over_wall(want.normalized()) != Vector3.INF) else 0.0
-	if _press > 0.07:
+	# Running straight at a low wall takes him over it. Not while he is hunted: then he runs to a wall to hide behind it,
+	# and going over is what the roll button is for.
+	_press = _press + delta if push > 0.85 and not low and not aiming and busy <= 0.0 and speed > 3.5 and (Engine.get_physics_frames() % 2 != 0 or over_wall(want.normalized()) != Vector3.INF and not game.pressed()) else 0.0
+	if _press > 0.07 and not game.pressed():
 		var there := over_wall(want.normalized())
 		if there != Vector3.INF:
 			vault(there)
@@ -472,7 +500,11 @@ func _pull() -> void:
 	if figure.hold._aim < 0.8 or absf(wrapf(aim_yaw - _yaw - figure.hold.yaw, -PI, PI)) > 0.30:
 		return
 	if in_mag <= 0 and cool <= 0.0 and reloading <= 0.0:
-		if spare > 0:
+		var near := game.in_reach()
+		if near and busy <= 0.0:
+			# Nothing in the barrel and a man in front of it.
+			butt(near)
+		elif spare > 0:
 			reload()
 		elif _dry <= 0.0:
 			_dry = 0.7

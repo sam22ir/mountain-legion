@@ -12,6 +12,9 @@ const GUNS := {
 		"muzzle": Vector3(0, 0.045, -0.88), "left": Vector3(0, -0.005, -0.38), "right": Vector3(0, -0.035, 0.03), "butt": Vector3(0, -0.045, 0.345), "bolt_at": Vector3(0.05, 0.05, -0.02)},
 	"smg": {"mag": 32, "cycle": 0.11, "bolt": false, "reload": 2.2, "damage": 36.0, "spread": 1.6, "loose": 7.0, "focus": 0.5, "noise": 32.0, "kick": 0.32,
 		"muzzle": Vector3(0, 0.04, -0.41), "left": Vector3(0, -0.07, -0.15), "right": Vector3(0, -0.03, 0.035), "butt": Vector3(0, 0.0, 0.28), "bolt_at": Vector3(0.0, -0.06, -0.15)},
+	# Held out in both hands: the butt the shoulder reaches for lies far behind it.
+	"pistol": {"mag": 6, "cycle": 0.38, "bolt": false, "reload": 2.6, "damage": 50.0, "spread": 1.5, "loose": 7.0, "focus": 0.55, "noise": 27.0, "kick": 0.55,
+		"muzzle": Vector3(0, 0.045, -0.24), "left": Vector3(0.012, -0.055, 0.03), "right": Vector3(0, -0.04, 0.036), "butt": Vector3(0, -0.02, 0.50), "bolt_at": Vector3(0.0, 0.03, -0.06)},
 	"lmg": {"mag": 60, "cycle": 0.10, "bolt": false, "reload": 4.6, "damage": 27.0, "spread": 1.7, "loose": 7.0, "focus": 0.9, "noise": 46.0, "kick": 0.24,
 		"muzzle": Vector3(0, 0.045, -0.85), "left": Vector3(0, 0.0, -0.32), "right": Vector3(0, -0.05, 0.05), "butt": Vector3(0, 0.0, 0.33), "bolt_at": Vector3(0.03, 0.12, -0.16)},
 }
@@ -329,7 +332,7 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 
 
 ## What a round does to a man who stays on his feet: metres a second he is thrown back, and how long he needs to find himself.
-const BLOW := {"rifle": [4.0, 0.75], "smg": [2.0, 0.35], "lmg": [2.6, 0.40]}
+const BLOW := {"rifle": [4.0, 0.75], "pistol": [1.8, 0.35], "smg": [2.0, 0.35], "lmg": [2.6, 0.40]}
 func stumble(from: Vector3, by: Person) -> float:
 	var b: Array = BLOW.get(by.gun if by else "", [1.2, 0.3])
 	var away := (global_position - from) * Vector3(1, 0, 1)

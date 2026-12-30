@@ -1,6 +1,6 @@
 extends Node
 ## Takes the picture of everything that can be carried: ui/items/<name>.png. Needs a window.
-##   godot tools/godot/draw_items.tscn
+##   godot tools/godot/draw_items.tscn [-- new]      (new: only those that have none)
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://ui/items")
 	var v := SubViewport.new()
@@ -25,6 +25,8 @@ func _ready() -> void:
 	v.add_child(l)
 	RenderingServer.global_shader_parameter_set("hero_at", Vector3(0, -900, 0))
 	for w: String in Items.LIST:
+		if "new" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://ui/items/%s.png" % w):
+			continue
 		var m := Items.model(w)
 		v.add_child(m)
 		var gun := Items.GUNS.has(w)

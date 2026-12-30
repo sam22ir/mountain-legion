@@ -28,9 +28,12 @@ func begin(saved: Dictionary) -> void:
 
 ## Puts the hero somewhere as a load would.
 func put(at: Vector3) -> void:
+	# As after a load: men may stand up in the picture too.
+	g._starting = true
 	h.global_position = g.data.on_ground(at) + Vector3(0, 0.1, 0)
 	g.land.settle(at)
 	await wait(0.6)
+	g._starting = false
 
 
 func calm_down() -> void:
@@ -88,6 +91,8 @@ func _ready() -> void:
 		await _convoy()
 	if want("market"):
 		await _market()
+	if want("hands"):
+		await _hands()
 	if want("disk"):
 		await _disk()
 	print("LOG END ", "PASSED" if bad == 0 else "%d FAILED" % bad)
@@ -554,7 +559,7 @@ func _fall() -> void:
 	k["wake"] = beds[0]
 	await begin(k)
 	await wait(0.5)
-	ok("he wakes with next to nothing", h.gun == "" and g.pack.count("medkit") == 0 and h.hp >= 99.0, g.pack.slots)
+	ok("he wakes with an old revolver and next to nothing", h.gun == "pistol" and h.in_mag == 6 and h.spare == 12 and g.pack.count("medkit") == 0 and h.hp >= 99.0, g.pack.slots)
 	var mine := false
 	for q in g.piles:
 		if q.mine and q.bag.count("medkit") == 1 and q.bag.count("rifle") == 1 and q.at.distance_to(at) < 3.0:
@@ -706,6 +711,64 @@ func _siege() -> void:
 
 
 ## Saves that were cut short, and the story that asks before it is thrown away.
+## 0.14.2: strangers mind a shot, the deep pouch counts here too, a killer can be struck down.
+func _hands() -> void:
+	await put(Vector3(-250, 0, 230))
+	_alone()
+	calm_down()
+	h.armour = 0.0
+	var did := []
+	for t: int in [Stranger.Temper.KIND, Stranger.Temper.WARY, Stranger.Temper.KILLER]:
+		var q := g._newcomer(700 + t, h.global_position)
+		q.at = g.open_spot(h.global_position + Vector3(0, 0, -17 if t != Stranger.Temper.KILLER else -26))
+		q.temper = t
+		q.gun = "rifle"
+		q.met = true
+		q.bond = "calm"
+		var s := g._stranger(q)
+		await wait(0.5)
+		var from := s.global_position
+		g.noise(h.global_position, 36.0, h, true)
+		await wait(2.5)
+		did.append([s.low, s.global_position.distance_to(from), s.global_position.distance_to(h.global_position) - from.distance_to(h.global_position)])
+		g._put_away(s)
+	ok("a gentle man runs from a shot", did[0][2] > 4.0, did[0])
+	ok("a wary one gets down", did[1][0] and did[1][1] < 2.0, did[1])
+	ok("a killer comes to see", did[2][2] < -2.0, did[2])
+	var q := g._newcomer(710, h.global_position)
+	q.at = g.open_spot(h.global_position + Vector3(1.4, 0, 0))
+	q.temper = Stranger.Temper.KILLER
+	var s := g._stranger(q)
+	s.global_position = g.data.on_ground(h.global_position + Vector3(1.3, 0, 0)) + Vector3(0, 0.05, 0)
+	s.turn_on(h)
+	h._yaw = Person.yaw_of(Vector3(1, 0, 0))
+	h.guns = {}
+	h.gun = ""
+	h.arm("")
+	await wait(0.3)
+	var n := 0
+	while s.alive and n < 8:
+		h._yaw = Person.yaw_of(s.global_position - h.global_position)
+		h.global_position = s.global_position - (s.global_position - h.global_position).normalized() * 1.3
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if g.action.get("key", "") == "do_butt":
+			g.act()
+			n += 1
+		await wait(0.85)
+	ok("bare hands are enough for a killer", not s.alive and n <= 4, [n, s.hp, g.action.get("key", "")])
+	Gear.set_block_signals(true)
+	var had: Dictionary = Gear.have
+	Gear.have = {"pouch": 2}
+	g._save()
+	var k := Land.read()
+	k["wake"] = "shore"
+	await begin(k)
+	await wait(0.3)
+	Gear.have = had
+	ok("the deep pouch counts here too", h.grenades == 2 and h.bandages == 3, [h.grenades, h.bandages])
+
+
 func _disk() -> void:
 	var f := "user://keep_test.dat"
 	Keep.drop(f)

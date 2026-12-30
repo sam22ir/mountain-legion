@@ -11,7 +11,8 @@ PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "first-aid-fi
       "sound_on": "speaker-high-fill", "sound_off": "speaker-slash-fill", "words": "translate-bold", "aim": "crosshair-simple-bold", "picture": "sun-horizon-fill", "speed": "gauge-fill",
       "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill", "tap": "hand-tap-fill",
       "bag": "backpack-fill", "phrase": "megaphone-simple-fill", "food": "fork-knife-fill", "drink": "drop-fill", "cold": "thermometer-cold-fill", "bleed": "drop-half-bottom-fill", "jeep": "jeep-fill", "motorbike": "motorcycle-fill",
-      "truck": "truck-fill", "mule": "horse-fill", "fuel": "gas-pump-fill", "tent": "tent-fill", "flag": "flag-fill", "chest": "treasure-chest-fill", "sleep": "moon-stars-fill", "house": "house-line-fill", "out": "sign-out-bold", "eat": "bread-fill", "close": "x-bold", "wear": "coat-hanger-fill"}
+      "truck": "truck-fill", "mule": "horse-fill", "fuel": "gas-pump-fill", "tent": "tent-fill", "flag": "flag-fill", "chest": "treasure-chest-fill", "sleep": "moon-stars-fill", "house": "house-line-fill", "out": "sign-out-bold", "eat": "bread-fill", "close": "x-bold", "wear": "coat-hanger-fill",
+      "butt": "hand-fist-fill", "ask": "question-fill", "build": "hammer-fill", "job": "handshake-fill", "guard": "shield-fill", "rain": "cloud-rain-fill", "pinned": "arrow-fat-lines-down-fill", "camp": "campfire-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
     # A round, leaning forward.
@@ -24,6 +25,8 @@ OWN = {
     "charge": '<g fill="currentColor"><rect x="40" y="96" width="50" height="124" rx="10"/><rect x="100" y="96" width="50" height="124" rx="10"/><rect x="160" y="96" width="50" height="124" rx="10"/></g><path d="M34 150h182" stroke="#000" stroke-opacity=".35" stroke-width="16"/><path d="M125 92c0-34 18-48 48-48" ' + ROUND + ' stroke-width="12"/><path d="M190 22v14M210 30l-9 11M216 50h-14" ' + ROUND + ' stroke-width="10"/>',
     # A pebble and the sound it makes.
     "stone": '<path d="M60 150c4-34 34-54 66-52 36 2 64 24 66 54 2 34-28 52-68 52-38 0-68-18-64-54z" fill="currentColor"/><path d="M96 66a62 62 0 0 1 64 0M74 34a104 104 0 0 1 108 0" ' + ROUND + ' stroke-width="15"/>',
+    # Somebody lying on the ground, and the way he is pulled.
+    "drag": '<circle cx="58" cy="164" r="24" fill="currentColor"/><path d="M92 176h122" ' + ROUND + ' stroke-width="32"/><path d="M190 88H70M108 48L66 88l42 40" ' + ROUND + ' stroke-width="20"/>',
     # A phone that trembles.
     "shiver": '<rect x="92" y="44" width="72" height="168" rx="14" fill="currentColor"/><path d="M60 88v80M28 104v48M196 88v80M228 104v48" ' + ROUND + ' stroke-width="16"/>',
     "dark": '<path d="M150 34a96 96 0 1 0 74 122A78 78 0 0 1 150 34z" fill="currentColor"/>',

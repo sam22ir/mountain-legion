@@ -1,6 +1,7 @@
-"""The two long guns and the knife, all pointing down -Z in the game with the trigger at the origin."""
+"""The guns and the knife, all pointing down -Z in the game with the trigger at the origin."""
 import math
 import os
+import sys
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
@@ -134,6 +135,24 @@ def lmg():
     save("lmg")
 
 
+def pistol():
+    """An old service revolver. The butt the arms reach for lies far behind it, so it is held out in both hands."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    steel = mat("steel", (0.23, 0.23, 0.24), 0.40, 0.6)
+    dark = mat("dark", (0.15, 0.15, 0.15), 0.5, 0.3)
+    wood = mat("wood", (0.40, 0.25, 0.14), 0.5)
+    box((0.026, 0.115, 0.040), (0, 0.045, 0.030), steel, 0.005)
+    tube(0.021, (0, 0.035, 0.034), (0, 0.082, 0.034), dark, 12)
+    tube(0.0105, (0, 0.095, 0.045), (0, 0.235, 0.045), steel, 10)
+    box((0.012, 0.115, 0.012), (0, 0.150, 0.030), steel, 0.002)
+    box((0.005, 0.014, 0.012), (0, 0.226, 0.060), dark, 0.001)
+    box((0.010, 0.020, 0.024), (0, -0.018, 0.058), dark, 0.002, rot=(0.5, 0, 0))
+    box((0.030, 0.042, 0.105), (0, -0.036, -0.030), wood, 0.009, rot=(-0.32, 0, 0))
+    for a, b in (((0, 0.012, 0.012), (0, 0.020, -0.016)), ((0, 0.020, -0.016), (0, 0.048, -0.016)), ((0, 0.048, -0.016), (0, 0.055, 0.012))):
+        tube(0.003, a, b, steel, 6)
+    save("pistol")
+
+
 def knife():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     box((0.022, 0.11, 0.030), (0, -0.02, 0), mat("horn", (0.33, 0.22, 0.13), 0.6), 0.006)
@@ -144,7 +163,7 @@ def knife():
     save("knife")
 
 
-rifle()
-smg()
-knife()
-lmg()
+MAKE = {"rifle": rifle, "smg": smg, "knife": knife, "lmg": lmg, "pistol": pistol}
+# One by name, or all of them.
+for n in [a for a in sys.argv[1:] if a in MAKE] or MAKE:
+    MAKE[n]()
