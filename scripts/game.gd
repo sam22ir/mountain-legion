@@ -298,7 +298,7 @@ func alarm(by: Soldier) -> void:
 
 ## One grenade at a time, and never without time to run.
 func may_bomb(s: Soldier) -> bool:
-	if stats.time - _bomb_at < level("bombs") or not on_screen(s, 1.15):
+	if stats.time - _bomb_at < level("bombs") or not plain(s.chest()):
 		return false
 	_bomb_at = stats.time
 	hint("h_nade")
@@ -399,6 +399,7 @@ func _physics_process(delta: float) -> void:
 	if hero == null or over:
 		return
 	stats.time += delta
+	_watch(delta)
 	_sleep_t -= delta
 	if _sleep_t <= 0.0:
 		_sleep_t = 0.4
@@ -895,6 +896,18 @@ func in_view(at: Vector3, spare := 0.97) -> bool:
 	return absf(c.y / c.z) < t and absf(c.x / c.z) < t * wide
 
 
+## Plainly in the picture: well inside its rim and not under a thumb or a button.
+func plain(at: Vector3) -> bool:
+	return in_view(at, 0.86) and not hud.covered(camera.unproject_position(at))
+
+
+## How long each enemy has stood where the player can see him.
+func _watch(delta: float) -> void:
+	for p in people:
+		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
+			p.shown = minf(p.shown + delta, 1.0) if plain(p.chest()) else maxf(p.shown - delta * 3.0, 0.0)
+
+
 ## At most two men work out a way in the same moment; the rest a blink later.
 var _turn_at := -1
 var _turns := 0
@@ -1016,7 +1029,7 @@ func find_cover(s: Soldier, from: Vector3) -> Vector3:
 			spot = data.on_ground(at + away * (out + 1.3))
 			if not data.is_free(spot):
 				continue
-		if s.foe == hero and not in_view(spot + Vector3.UP, 0.92):
+		if s.foe == hero and not plain(spot + Vector3.UP):
 			# Cover from which he may not shoot is no use to him.
 			continue
 		var crowd := 0.0
@@ -1045,7 +1058,8 @@ var _volleys := {}
 func may_fire(s: Soldier, foe: Person) -> bool:
 	if foe != hero:
 		return true
-	if not on_screen(s):
+	# Seen first, and for long enough to be answered; only then may he shoot.
+	if s.shown < 0.4 or not plain(s.chest()):
 		return false
 	var now: float = stats.time
 	var others := 0
@@ -1187,11 +1201,12 @@ func _camera(delta: float) -> void:
 	if hero.aiming:
 		_aim_at = hero.aim_point
 	if _aim_hold > 0.0:
+		# The eye goes with the gun: half way to the man, or far out when it is still looking for one.
 		var d := _aim_at - at
 		d.y = 0
-		lead = d.limit_length(26.0) * 0.30
-		lead.z = clampf(lead.z, -3.4, 3.2)
-		far = 23.5
+		var reach := clampf(d.length(), 3.0, 24.0) if hero.target else 22.0
+		lead = d.normalized() * reach * 0.42
+		far = lerpf(20.5, 26.5, smoothstep(9.0, 21.0, reach))
 	elif _heat > 0.3:
 		far = 21.0
 	elif hero.speed_flat() > 5.0:
@@ -1201,25 +1216,31 @@ func _camera(delta: float) -> void:
 		lead = Vector3(1.0, 0, -3.2)
 		far = 22.0
 	if _heat > 0.3:
-		# In a fight the eye leans towards those who shoot.
+		# In a fight the eye leans towards those who shoot, and backs off while one of them is out of the picture.
 		var sum := Vector3.ZERO
 		var n := 0.0
 		for p in people:
 			if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
 				var o := p.global_position - at
 				if o.length() < 28.0:
-					sum += o * Vector3(1, 0, 1)
-					n += 1.0
+					# The near ones and the ones it does not show yet count for more.
+					var k := (1.0 if p.shown > 0.1 else 2.0) / maxf(o.length(), 6.0)
+					sum += o * Vector3(1, 0, 1) * k
+					n += k
+					if p.shown <= 0.1 and p.foe == hero:
+						far = maxf(far, 24.0)
 		if n > 0.0:
-			var lean := (sum / n).limit_length(18.0) * 0.26
-			lead = lead * 0.65 + lean if _aim_hold > 0.0 else lean
-			lead.z = clampf(lead.z, -3.8, 3.4)
+			var lean := (sum / n).limit_length(20.0) * 0.36
+			lead = lead * 0.85 + lean * 0.3 if _aim_hold > 0.0 else lean
+	# No further than leaves the hero himself in the open part of the glass, clear of the thumbs.
+	lead /= maxf(Vector2(lead.x / 8.4, lead.z / (4.5 if lead.z < 0.0 else 7.0)).length(), 1.0)
 	if talking:
 		far = 10.5
 	# Smoothed twice: it sets off as gently as it arrives.
-	_look_to = _look_to.lerp(lead, 1.0 - exp(-6.0 * delta))
-	_look = _look.lerp(_look_to, 1.0 - exp(-6.0 * delta))
-	_dist_to = lerpf(_dist_to, far, 1.0 - exp(-4.0 * delta))
+	_look_to = _look_to.lerp(lead, 1.0 - exp(-4.5 * delta))
+	_look = _look.lerp(_look_to, 1.0 - exp(-5.5 * delta))
+	# Out quickly, back in slowly: it must not pump.
+	_dist_to = lerpf(_dist_to, far, 1.0 - exp(-(4.0 if far > _dist_to else 1.5) * delta))
 	_dist = lerpf(_dist, _dist_to, 1.0 - exp(-4.0 * delta))
 	_cam_at = _cam_at.lerp(at, 1.0 - exp(-9.0 * delta))
 	_shake = maxf(_shake - delta * 1.9, 0.0)

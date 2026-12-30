@@ -58,6 +58,9 @@ var _hp_shown := 1.0
 var _letter := ""
 var _speaker := ""
 var _words := ""
+var _far_t := {}
+var _spots: Array[Vector3] = []
+var _spots_at := -1
 var _line_t := 0.0
 var _talk_k := 0.0
 var _time := 0.0
@@ -736,7 +739,8 @@ func _marks() -> void:
 
 
 func _warnings() -> void:
-	var view := Rect2(Vector2.ZERO, size).grow(-46)
+	var view := Rect2(Vector2.ZERO, size).grow(-10)
+	var far: Array[Dictionary] = []
 	for p in game.people:
 		if not (p is Soldier) or not p.alive or not p.figure.visible:
 			continue
@@ -745,15 +749,10 @@ func _warnings() -> void:
 		if s.notice < 0.06 and not fight and s.mood != Soldier.Mood.SEARCH:
 			continue
 		var at := _to_screen(s.global_position + Vector3(0, 2.15, 0))
-		if not view.has_point(at):
-			if not fight:
-				continue
-			var mid := size * 0.5
-			var dir := (at - mid).normalized()
-			var e := mid + dir * minf((mid.x - 46.0) / maxf(absf(dir.x), 0.01), (mid.y - 46.0) / maxf(absf(dir.y), 0.01))
-			var n := dir.orthogonal()
-			_on.draw_colored_polygon([e + dir * 13.0, e - dir * 5.0 + n * 10.0, e - dir * 5.0 - n * 10.0], Color(BLOOD, 0.9))
+		if not game.in_view(s.chest(), 0.97):
+			_note_far(far, s, fight)
 			continue
+		at = at.clamp(view.position + Vector2(16, 30), view.end - Vector2(16, 6))
 		if s.whistle > 0.0:
 			# The officer has the whistle in his mouth: this is the time left to stop him.
 			_on.draw_arc(at, 15.0, 0, TAU, 28, Color(INK, 0.6), 7.0, true)
@@ -766,6 +765,97 @@ func _warnings() -> void:
 			_on.draw_arc(at, 12.0, 0, TAU, 24, Color(INK, 0.55), 5.0, true)
 			_on.draw_arc(at, 12.0, -PI * 0.5, -PI * 0.5 + TAU * k, 24, SAND.lerp(BLOOD, clampf(k * 1.3 - 0.3, 0, 1)), 3.5, true)
 			_text(at + Vector2(0, 6), "?", 17, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+
+
+	_far_arrows(far)
+
+
+## Someone the picture does not show is after the hero, or is about to be. Men in one direction share an arrow.
+func _note_far(far: Array[Dictionary], s: Soldier, fight: bool) -> void:
+	if fight and (s.foe != game.hero or s.lost > 6.0) or not fight and s.notice < 0.2:
+		return
+	var o := s.global_position - game.hero.global_position
+	var d := Vector2(o.x, o.z).length()
+	if d > 45.0:
+		return
+	var a := Vector2(o.x, o.z * 0.81).angle()
+	for f in far:
+		if f.fight == fight and absf(angle_difference(f.a, a)) < 0.22:
+			f.n += 1
+			if d < f.d:
+				f.d = d
+				f.a = a
+			f.k = maxf(f.k, s.notice)
+			return
+	far.append({"a": a, "d": d, "n": 1, "fight": fight, "k": s.notice, "id": s.get_instance_id()})
+
+
+## Red: he has seen you and is coming. Sand, filling up: he is making you out.
+func _far_arrows(far: Array[Dictionary]) -> void:
+	var fresh := {}
+	var room := _safe.grow(-22.0)
+	var from := _to_screen(game.hero.chest()).clamp(room.position + Vector2(80, 80), room.end - Vector2(80, 80))
+	for f in far:
+		fresh[f.id] = minf(float(_far_t.get(f.id, 0.0)) + get_process_delta_time(), 9.0)
+		var dir := Vector2.from_angle(f.a)
+		var go := INF
+		if absf(dir.x) > 0.001:
+			go = minf(go, ((room.end.x if dir.x > 0.0 else room.position.x) - from.x) / dir.x)
+		if absf(dir.y) > 0.001:
+			go = minf(go, ((room.end.y if dir.y > 0.0 else room.position.y) - from.y) / dir.y)
+		# Not under a thumb.
+		while go > 130.0 and covered(from + dir * go, 26.0):
+			go -= 14.0
+		var e := from + dir * go
+		# No room towards the hero: aside, along the rim.
+		for i in 16:
+			if not covered(e, 26.0):
+				break
+			e.x += 14.0 if dir.x > 0.0 else -14.0
+		var pop := 1.0 + 0.9 * exp(-7.0 * float(fresh[f.id]))
+		var beat := 0.5 + 0.5 * sin(_time * 9.0)
+		var big := lerpf(1.35, 0.95, clampf((f.d - 8.0) / 22.0, 0.0, 1.0)) * pop
+		var n := dir.orthogonal()
+		var c := BLOOD.lightened(0.10 + 0.14 * beat) if f.fight else SAND
+		var shape := func(at: Vector2, k: float) -> PackedVector2Array:
+			return PackedVector2Array([at + dir * 21.0 * k, at - dir * 11.0 * k + n * 18.0 * k, at - dir * 4.0 * k, at - dir * 11.0 * k - n * 18.0 * k])
+		if f.fight:
+			_on.draw_circle(e, 40.0 * big, Color(BLOOD, 0.13 + 0.10 * beat), true, -1.0, true)
+		var rim: PackedVector2Array = shape.call(e, big * 1.32)
+		var body: PackedVector2Array = shape.call(e, big)
+		_on.draw_colored_polygon(rim, Color(INK, 0.72))
+		if f.fight:
+			_on.draw_colored_polygon(body, c)
+		else:
+			_on.draw_colored_polygon(body, Color(c, 0.30))
+			_on.draw_colored_polygon(shape.call(e - dir * 2.0 * (1.0 - f.k), maxf(big * f.k, 0.2)), c)
+		body.append(body[0])
+		_on.draw_polyline(body, Color(PAPER if f.fight else c, 0.85), 1.6, true)
+		if f.n > 1:
+			_text(e - dir * 34.0 * big + Vector2(0, 7), "%d" % f.n, 20, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+	_far_t = fresh
+
+
+## Is this spot of the glass under a button or a stick?
+func covered(at: Vector2, more := 0.0) -> bool:
+	if not touch:
+		return false
+	if _spots_at != Engine.get_process_frames():
+		_spots_at = Engine.get_process_frames()
+		_spots.clear()
+		var b := _buttons()
+		for n: String in b:
+			if _shown_button(n):
+				_spots.append(Vector3(b[n][0].x, b[n][0].y, b[n][1]))
+		for r: Vector2 in [_left_at if _left >= 0 else _rest_l(), _right_at if _right >= 0 else _rest_r()]:
+			_spots.append(Vector3(r.x, r.y, RING))
+	# The task at the top, health and rounds at the bottom.
+	if Rect2(0, 0, _safe.position.x + 500.0, 66.0).grow(more).has_point(at) or Rect2(size.x * 0.5 - 125.0, size.y - 76.0, 250.0, 76.0).grow(more).has_point(at):
+		return true
+	for s in _spots:
+		if at.distance_to(Vector2(s.x, s.y)) < s.z + more:
+			return true
+	return false
 
 
 func _goal_arrow() -> void:

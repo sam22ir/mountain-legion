@@ -17,10 +17,14 @@
   `Quality.step` turns the see-through layers down. `_fill()` has its own dice, so adding to it does not move the older map. No red, white and blue side by side: no real country.
 - The player's own buttons (his ask, 30 Dec 2026): `Layout` (user://buttons.cfg) holds what was moved; `ButtonEditor` is the screen, opened from the settings.
   A new touch button needs a place in `Layout.home()`, a name `b_<name>` in `tr.gd` and a picture in `Hud.PICTURE`; never give it a place anywhere else.
+- Fights and the rim of the picture (he chose "mix a b c", 30 Dec 2026): (a) the hero locks on only to what is on the screen, and an enemy shoots or throws at him only after
+  standing plainly in the picture (`Game.plain`: well inside the rim, not under a button) for 0.4 s (`Soldier.shown`), until then he walks closer; (b) `_camera()` slides and
+  zooms where the gun points, and backs off while an attacker is out of view; the hero must stay clear of the thumbs; (c) `Hud._far_arrows`: red = coming for you, sand filling up = noticing you.
+  Check: the bot's `LOG picture` line must show both "unseen" numbers 0; `tests/view.tscn` prints how far the player sees each way.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
-- Rules he agreed to on 29 Dec 2026 ("do all what you said", after `docs/audit.md`): a shot gives a bush away; nobody off the screen shoots the hero (`Game.on_screen`);
+- Rules he agreed to on 29 Dec 2026 ("do all what you said", after `docs/audit.md`): a shot gives a bush away; nobody off the screen shoots the hero;
   crouched behind cover the hero rises to shoot (`Hero.over`, `Person.up`); the dead stay dead (`Game.fallen`); one enemy grenade at a time, with its ring shown.
   Use `ducked()`, not `low`, wherever being hit or seen is meant. New enemy kinds: `Soldier.be()`; the dog is a `Soldier` without bones (`dog_figure.gd`).
 - `Gear` (user://gear.dat) stays when he dies or starts over; each find counts once (`Gear.claim`). `Game.DIFFICULTY` holds the three levels.

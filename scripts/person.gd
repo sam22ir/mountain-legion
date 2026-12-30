@@ -344,6 +344,9 @@ var _path := PackedVector3Array()
 var _path_i := 0
 var _path_goal := Vector3.INF
 var _path_wait := 0.0
+var _jam := 0.0
+var _slide := 0.0
+var _slide_way := 1.0
 func walk_to(goal: Vector3, speed: float, delta: float, near := 0.6) -> bool:
 	_path_wait -= delta
 	var flat := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
@@ -363,6 +366,15 @@ func walk_to(goal: Vector3, speed: float, delta: float, near := 0.6) -> bool:
 	var d := _path[_path_i] - global_position
 	d.y = 0
 	want = d.normalized() * speed
+	# The map of free ground is coarse: a corner of a rock may still be in the way. Slide round it, the other side next time.
+	_jam = _jam + delta if speed_flat() < 0.25 else maxf(_jam - delta * 2.0, 0.0)
+	if _jam > 0.7:
+		_jam = 0.0
+		_slide = 0.6
+		_slide_way = -_slide_way
+	if _slide > 0.0:
+		_slide -= delta
+		want = want.rotated(Vector3.UP, 1.75 * _slide_way)
 	# Keep out of each other's way.
 	for p in game.people:
 		if p != self and p.alive:

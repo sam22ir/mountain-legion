@@ -30,6 +30,8 @@ var _still := 0.0
 var foe: Person = null
 var last_seen := Vector3.INF
 var lost := 0.0
+## Seconds he has been plainly in the picture; he does not shoot at the hero before the player could see him.
+var shown := 0.0
 var _beat_i := 0
 var _wait := 0.0
 var _think := 0.0
@@ -394,7 +396,7 @@ func _do_fight(delta: float) -> void:
 	if _cover != Vector3.INF:
 		at_cover = Vector2(_cover.x - global_position.x, _cover.z - global_position.z).length() < 0.7
 	# The hero cannot answer a man he cannot see, so that man does not shoot: he comes closer.
-	if foe is Hero and d > 9.0 and not game.on_screen(self):
+	if foe is Hero and d > 4.5 and shown <= 0.0:
 		low = false
 		aiming = false
 		walk_to(last_seen, 4.0, delta, 8.0)

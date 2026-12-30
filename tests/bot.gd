@@ -20,6 +20,7 @@ var side := 1.0
 var ended := false
 var _kept: Soldier
 var _kept_t := 0.0
+var _shut := 0.0
 var way := 0
 const WEST := [Vector3(-24, 0, -14), Vector3(-22, 0, -40), Vector3(-10, 0, -60), Vector3(2, 0, -70), Vector3(10, 0, -70), Vector3(20, 0, -77)]
 
@@ -29,6 +30,9 @@ func _ready() -> void:
 		var kv := a.split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	seed(int(opts.get("seed", "7")))
+	if DisplayServer.get_name() == "headless":
+		# Without this the picture is square and shows less to the sides than a phone.
+		get_window().size = Vector2i(1600, 720)
 	Engine.max_physics_steps_per_frame = 4
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -49,6 +53,7 @@ func _ready() -> void:
 		h.armour = 0.05
 	g.finished.connect(func(won: bool, stats: Dictionary) -> void:
 		print("LOG END won=", won, " time=%.0f" % stats.time, " kills=", stats.kills, " shots=", stats.shots, " seen=", stats.seen, " t=%.0f" % t)
+		print("LOG picture ", _count)
 		ended = true
 		RenderingServer.render_loop_enabled = true
 		await get_tree().create_timer(1.0).timeout
@@ -62,6 +67,32 @@ func _snap(tag: String) -> void:
 		get_viewport().get_texture().get_image().save_png("%s/%02d_%s.png" % [opts.shots, shot_i, tag])
 		shot_i += 1
 		print("LOG drawn t=%.0f calls=%d tris=%dk" % [t, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+
+
+## Who shoots at whom across the rim of the picture. Both "unseen" numbers must stay 0.
+var _mags := {}
+var _count := {"hero": 0, "hero_unseen": 0, "at_hero": 0, "at_hero_unseen": 0, "at_hero_rim": 0, "stall": 0.0}
+func _tally() -> void:
+	var open := false
+	for p in g.people:
+		var was: int = _mags.get(p, p.in_mag)
+		_mags[p] = p.in_mag
+		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT and p.foe == h and p.lost < 1.0:
+			open = true
+		if p.in_mag != was - 1:
+			continue
+		if p == h and h.target:
+			_count.hero += 1
+			if not g.on_screen(h.target, 1.0):
+				_count.hero_unseen += 1
+		elif p is Soldier and p.foe == h:
+			_count.at_hero += 1
+			if not g.on_screen(p, 1.0):
+				_count.at_hero_unseen += 1
+			elif not g.on_screen(p, 0.8):
+				_count.at_hero_rim += 1
+	if open:
+		_count.stall += get_physics_process_delta_time()
 
 
 func _go(to: Vector3, delta: float, push := 1.0) -> void:
@@ -83,6 +114,7 @@ func _physics_process(delta: float) -> void:
 	if g == null or h == null or ended:
 		return
 	t += delta
+	_tally()
 	if opts.has("why") and fmod(t, 5.0) < delta and h.target is Soldier:
 		var w := h.target as Soldier
 		print("LOG him at=%s on=%s mood=%d want=%.1f v=%.1f low=%s cover=%s lost=%.1f saw=%s react=%.1f duck=%.1f gun=%s path=%d/%d cool=%.1f reload=%.1f mag=%d hp=%.0f" % [w.global_position, g.on_screen(w), w.mood, w.want.length(), w.speed_flat(), w.low, w._cover, w.lost, w._saw, w._react, w._duck, w.gun, w._path_i, w._path.size(), w.cool, w.reloading, w.in_mag, w.hp])
@@ -150,8 +182,13 @@ func _physics_process(delta: float) -> void:
 		var dir := Vector2(to.x, to.z).normalized()
 		h.aim_stick = dir
 		h.steer = true
+		# Out of the picture, or a rock before the barrel: nobody stands there waiting. Closer.
+		_shut = _shut + delta if h.target == null or not h.over and not g.ray(h.figure.hold.muzzle_position(), h.aim_point, 1).is_empty() else maxf(_shut - delta, 0.0)
+		if _shut > 1.0:
+			_go(foe.global_position, delta)
+			_shut = minf(_shut, 2.0)
 		h.low = best > 7.0 and h.cool > 0.2
-		h.trigger = h.focus > 0.6 or h.gun == "smg"
+		h.trigger = h.target != null and (h.focus > 0.6 or h.gun == "smg")
 		if h.hp < 50.0 and h.bandages > 0 and h.busy <= 0.0:
 			h.bandage()
 		if h.in_mag == 0:

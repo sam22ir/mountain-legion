@@ -227,7 +227,7 @@ func guess_dir() -> Vector2:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
-		if d < best and rad_to_deg(forward().angle_to(to)) < 60.0 and game.seen(_tall(), p):
+		if d < best and game.on_screen(p) and rad_to_deg(forward().angle_to(to)) < 60.0 and game.seen(_tall(), p):
 			best = d
 			f = to
 	return Vector2(f.x, f.z).normalized()
@@ -276,7 +276,7 @@ func _find_mark() -> void:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
-		if d > 30.0 or not game.camera.is_position_in_frustum(p.chest()):
+		if d > 30.0 or not game.on_screen(p):
 			continue
 		var k := d + rad_to_deg(forward().angle_to(to)) * 0.06 - (3.0 if p == was else 0.0)
 		if k < best and game.seen(_tall(), p):
@@ -299,7 +299,7 @@ func _aim(mouse: bool, delta: float) -> void:
 	if dir.length() < 0.1:
 		dir = look_dir()
 	var lock := Quality.aim == "lock" and not mouse
-	if lock and not steer and _good(locked):
+	if lock and not steer and _good(locked) and game.on_screen(locked, 1.03):
 		# Nobody is steering: stay on him, even for a moment behind a wall.
 		_unseen = 0.0 if game.seen(_tall(), locked) else _unseen + delta
 		if _unseen < 0.8:
@@ -322,7 +322,8 @@ func _aim(mouse: bool, delta: float) -> void:
 			elif lock:
 				room = 17.0 + 45.0 / maxf(d, 3.0)
 			var k := off / room + d * 0.01 - (0.25 if lock and p == locked else 0.0)
-			if off < room and k < best and game.seen(_tall(), p):
+			# Only what the player can see: the eye follows the gun, so whoever is out there comes into the picture first.
+			if off < room and k < best and game.on_screen(p, 1.03 if p == locked else 0.97) and game.seen(_tall(), p):
 				best = k
 				target = p
 		_unseen = 0.0

@@ -141,10 +141,15 @@ func _ready() -> void:
 		var spot := g.data.on_ground(here + Vector3(cos(a * TAU / 24), 0, sin(a * TAU / 24)) * 7.0)
 		one.global_position = spot + Vector3(0, 0.1, 0)
 		await get_tree().physics_frame
-		if g.data.is_free(spot) and g.seen(h.eye(), one):
+		if g.data.is_free(spot) and g.seen(h.eye(), one) and g.plain(one.chest()):
 			break
+	var stand := one.global_position
 	one.set_physics_process(false)
 	one.figure.visible = true
+	one.global_position = g.data.on_ground(here + Vector3(0, 0, 11)) + Vector3(0, 0.1, 0)
+	await _wait(0.4)
+	_ok("a man outside the picture is not marked", not g.on_screen(one, 1.0) and h.mark != one)
+	one.global_position = stand
 	await _wait(0.4)
 	_ok("the nearest enemy is marked by itself", h.mark == one)
 	await _snap("lock_mark")
@@ -263,6 +268,7 @@ func _ready() -> void:
 func _arrange(g: Game, h: Hero) -> void:
 	var mine := [Layout.moved.duplicate(true), Layout.mirror]
 	Layout.reset()
+	Layout.save()
 	main._pause()
 	main._arrange(main._pause)
 	await _wait(0.4)
