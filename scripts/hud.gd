@@ -133,39 +133,38 @@ func _text_box(size_px: int) -> Label:
 
 ## Keeps clear of round corners and the camera hole.
 func _fit() -> void:
-	var view := get_viewport_rect().size
-	_safe = Rect2(Vector2.ZERO, view).grow_individual(-26, -18, -26, -18)
+	_safe = safe_glass(self)
+
+
+static func safe_glass(c: Control) -> Rect2:
+	var view := c.get_viewport_rect().size
+	var r := Rect2(Vector2.ZERO, view).grow_individual(-26, -18, -26, -18)
 	if OS.has_feature("mobile"):
 		var win := Vector2(DisplayServer.window_get_size())
 		var s := DisplayServer.get_display_safe_area()
 		var k := view.x / maxf(win.x, 1.0)
-		var l := maxf(s.position.x * k, 26.0)
-		var r := maxf((win.x - s.end.x) * k, 26.0)
-		var side := maxf(l, r)
-		_safe = Rect2(side, 18, view.x - side * 2.0, view.y - 36)
+		var side := maxf(maxf(s.position.x * k, (win.x - s.end.x) * k), 26.0)
+		r = Rect2(side, 18, view.x - side * 2.0, view.y - 36)
+	return r
 
 
 # ---------------------------------------------------------------- buttons
 
+## What can be pressed now: name -> [place, half width, how solid]. A finger gets the player's own arrangement.
 func _buttons() -> Dictionary:
-	var e := _safe.end
-	var b := {"pause": [Vector2(e.x - 28, _safe.position.y + 26), 24.0], "map": [Vector2(e.x - 86, _safe.position.y + 26), 24.0]}
+	var own := Layout.all(_safe)
+	var b := {"pause": own.pause, "map": own.map}
 	if touch:
-		b["fire"] = [Vector2(e.x - 292, e.y - 146), 50.0]
-		b["fire_l"] = [Vector2(_safe.position.x + 162, e.y - 306), 36.0]
-		b["low"] = [Vector2(e.x - 366, e.y - 48), 33.0]
-		b["roll"] = [Vector2(e.x - 400, e.y - 140), 33.0]
-		b["load"] = [Vector2(e.x - 44, e.y - 284), 33.0]
-		b["grenade"] = [Vector2(e.x - 134, e.y - 304), 33.0]
-		b["bandage"] = [Vector2(_safe.position.x + 50, e.y - 306), 33.0]
+		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "bandage"]:
+			b[n] = own[n]
 	if game and game.hero and touch and game.followers().size():
-		b["ord_go"] = [Vector2(_safe.position.x + 30, _safe.position.y + 128), 28.0]
+		b["ord_go"] = own.ord_go
 		if game.companion:
-			b["ord_hit"] = [Vector2(_safe.position.x + 104, _safe.position.y + 128), 28.0]
+			b["ord_hit"] = own.ord_hit
 	if game and game.hero and game.hero.guns.size() > 1:
-		b["swap"] = [Vector2(e.x - 44, e.y - 366), 30.0] if touch else [Vector2(e.x - 60, e.y - 40), 34.0]
+		b["swap"] = own.swap if touch else [_safe.end - Vector2(60, 40), 34.0, 1.0]
 	if game and not game.action.is_empty():
-		b["act"] = [Vector2(e.x - 290, e.y - 270), 44.0] if touch else [Vector2(size.x * 0.5, e.y - 170), 44.0]
+		b["act"] = own.act if touch else [Vector2(size.x * 0.5, _safe.end.y - 170), 44.0, 1.0]
 	return b
 
 
@@ -185,10 +184,22 @@ func _shown_button(n: String) -> bool:
 
 func _hit(at: Vector2) -> String:
 	var b := _buttons()
+	for n: String in b.keys():
+		if not _shown_button(n):
+			b.erase(n)
+	return nearest(b, at)
+
+
+## The button under a finger. Where two reach the same spot, the one whose middle is closer.
+static func nearest(b: Dictionary, at: Vector2) -> String:
+	var best := 1.0
+	var who := ""
 	for n: String in b:
-		if at.distance_to(b[n][0]) < b[n][1] + 16.0 and _shown_button(n):
-			return n
-	return ""
+		var k: float = at.distance_to(b[n][0]) / (b[n][1] + 16.0)
+		if k < best:
+			best = k
+			who = n
+	return who
 
 
 func _do(n: String) -> void:
@@ -244,7 +255,8 @@ func _input(event: InputEvent) -> void:
 			if game.talking:
 				game.skip_line()
 				return
-			if event.position.x < size.x * 0.45:
+			var walks: bool = event.position.x > size.x * 0.55 if Layout.mirror else event.position.x < size.x * 0.45
+			if walks:
 				if _left < 0:
 					_left = event.index
 					_left_at = event.position
@@ -507,10 +519,10 @@ func _refresh() -> void:
 		rr = _right_now - _right_at if _right >= 0 else Vector2.ZERO
 	var keys := {
 		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
-		"pad": [show, btn, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
+		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), Tr.lang],
 		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, roundi(h.reloading * 40.0), h.hidden, _goal, game.side.line() if game.side else "", _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
-		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe],
+		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe, Layout.count],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
 		"stick_r": [show and touch and h.gun != "", _right >= 0 or rr != Vector2.ZERO],
 	}
@@ -870,11 +882,11 @@ func _draw_hint() -> void:
 
 
 func _rest_l() -> Vector2:
-	return Vector2(_safe.position.x + 132, _safe.end.y - 132)
+	return Vector2(_safe.end.x - 132 if Layout.mirror else _safe.position.x + 132, _safe.end.y - 132)
 
 
 func _rest_r() -> Vector2:
-	return Vector2(_safe.end.x - 128, _safe.end.y - 134)
+	return Vector2(_safe.position.x + 128 if Layout.mirror else _safe.end.x - 128, _safe.end.y - 134)
 
 
 func _ring(at: Vector2, held: bool, run: bool) -> void:
@@ -900,6 +912,7 @@ func _draw_buttons() -> void:
 		if not _shown_button(n):
 			continue
 		var at: Vector2 = b[n][0]
+		var see: float = b[n][2]
 		var push := float(_press.get(n, 0.0))
 		var r: float = b[n][1] * (1.0 - 0.09 * push)
 		var lit: bool = n == "act" or (n == "low" and h.low)
@@ -910,9 +923,10 @@ func _draw_buttons() -> void:
 			back = Color(BLOOD, 0.88 if hot else 0.52)
 		elif lit:
 			back = Color(SAND, 0.92)
+		back.a *= see
 		_on.draw_circle(at, r, back, true, -1.0, true)
 		if not lit and not shot:
-			_on.draw_arc(at, r - 0.7, 0, TAU, 48, Color(1, 1, 1, 0.14), 1.4, true)
+			_on.draw_arc(at, r - 0.7, 0, TAU, 48, Color(1, 1, 1, 0.14 * see), 1.4, true)
 		if shot and h.gun != "":
 			# The rim fills again while the bolt is worked, and is gold when the gun is steady on a man.
 			var wait := clampf(h.cool / _cycle(), 0.0, 1.0)
@@ -920,7 +934,7 @@ func _draw_buttons() -> void:
 				_on.draw_arc(at, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - wait), 48, Color(1, 1, 1, 0.85), 2.6, true)
 			elif h.locked and h.focus > 0.9:
 				_on.draw_arc(at, r + 5.0, 0, TAU, 48, GOLD, 3.0, true)
-		var c := Color(INK, 0.95) if lit else Color(1, 1, 1, 0.94)
+		var c := Color(INK, 0.95 * see) if lit else Color(1, 1, 1, 0.94 * see)
 		if PICTURE.has(n):
 			_icon(PICTURE[n][0], at, r * PICTURE[n][1], c)
 		match n:

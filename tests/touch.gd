@@ -58,6 +58,11 @@ func _ready() -> void:
 	var h: Hero = g.hero
 	# This test is about fingers, not about staying alive.
 	h.armour = 0.0
+	if OS.get_cmdline_user_args().has("only=buttons"):
+		await _arrange(g, h)
+		print("LOG touch test ", "PASSED" if fails == 0 else "FAILED %d" % fails)
+		get_tree().quit(fails)
+		return
 	var s: Vector2 = g.hud.size
 	var from := h.global_position
 	_touch(0, Vector2(200, s.y - 180), true)
@@ -229,6 +234,7 @@ func _ready() -> void:
 	Gear.have = keep[1]
 	main._resume()
 	await _wait(0.3)
+	await _arrange(g, h)
 	var p: Vector2 = g.hud._buttons()["pause"][0]
 	_touch(2, p, true)
 	_touch(2, p, false)
@@ -251,3 +257,73 @@ func _ready() -> void:
 	await _snap("won")
 	print("LOG touch test ", "PASSED" if fails == 0 else "FAILED %d" % fails)
 	get_tree().quit(fails)
+
+
+## The player moves the fire button, makes it bigger, turns the glass round, and it works like that in the game.
+func _arrange(g: Game, h: Hero) -> void:
+	var mine := [Layout.moved.duplicate(true), Layout.mirror]
+	Layout.reset()
+	main._pause()
+	main._arrange(main._pause)
+	await _wait(0.4)
+	var e: ButtonEditor = main.menu.find_children("*", "ButtonEditor", true, false)[0] if main.menu.find_children("*", "ButtonEditor", true, false).size() else main.menu.get_child(main.menu.get_child_count() - 1)
+	await _snap("buttons")
+	_ok("as delivered no two buttons touch", e.crowded().is_empty())
+	var from: Vector2 = Layout.all(e.safe)["fire"][0]
+	var to := from + Vector2(-120, -40)
+	_touch(3, from, true)
+	for i in 6:
+		_drag(3, from.lerp(to, (i + 1) / 6.0))
+		await get_tree().process_frame
+	_touch(3, to, false)
+	await _wait(0.2)
+	_ok("the fire button follows the finger", Layout.all(e.safe)["fire"][0].distance_to(to) < 4.0)
+	for i in 5:
+		Layout.grow("fire", 0.1)
+	Layout.fade("fire", -0.4)
+	e._show()
+	await _snap("buttons_moved")
+	Tr.set_lang("ar")
+	main._arrange(main._pause)
+	await _wait(0.3)
+	await _snap("buttons_ar")
+	Tr.set_lang("en")
+	main._arranged()
+	main._resume()
+	await _wait(0.3)
+	g.hud.touch = true
+	Layout._read = false
+	Layout.moved = {}
+	var b: Array = g.hud._buttons()["fire"]
+	_ok("it is still there after a new start, bigger and fainter", b[0].distance_to(to) < 4.0 and absf(b[1] - 75.0) < 1.0 and absf(b[2] - 0.6) < 0.01)
+	h.in_mag = 5
+	h.cool = 0.0
+	h.reloading = 0.0
+	var was := h.shots
+	_touch(3, to, true)
+	await _wait(0.9)
+	_touch(3, to, false)
+	await _wait(0.2)
+	_ok("and shoots from its new place", h.shots > was)
+	Layout.set_mirror(true)
+	await _wait(0.2)
+	var stood := h.global_position
+	var s: Vector2 = g.hud._rest_l()
+	_ok("left-handed: walking is on the right", s.x > g.hud.size.x * 0.6)
+	_touch(1, s, true)
+	_drag(1, s + Vector2(0, 70))
+	await _wait(0.9)
+	await _snap("left_handed")
+	_touch(1, s + Vector2(0, 70), false)
+	_ok("and he walks", h.global_position.distance_to(stood) > 0.8)
+	var ed := ButtonEditor.new()
+	ed.main = main
+	add_child(ed)
+	ed.visible = false
+	Layout.moved = {}
+	_ok("left-handed no two buttons touch", ed.crowded().is_empty())
+	ed.queue_free()
+	Layout.moved = mine[0]
+	Layout.mirror = mine[1]
+	Layout.count += 1
+	Layout.save()

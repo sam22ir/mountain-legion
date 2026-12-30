@@ -14,6 +14,7 @@ var title_cam: Camera3D
 var _t := 0.0
 var _screen := ""
 var _kept := []
+var _back: Callable
 
 signal opened
 
@@ -207,8 +208,30 @@ func _settings(box: Control, again: Callable) -> void:
 	_choice(rows, "speed", "FPS", Tr.t("on" if Quality.show_fps else "off"), func() -> void:
 		Quality.set_fps(not Quality.show_fps)
 		again.call())
+	_choice(rows, "tap", Tr.t("b_title"), Tr.t("b_change"), func() -> void: _arrange(again))
 	if Quality.asked and Quality.engine != Quality.engine_now():
 		box.add_child(_label(Tr.t("engine_note"), 17, SAND))
+
+
+## The player's own arrangement of the glass, over the title or over the waiting game.
+func _arrange(back: Callable) -> void:
+	_open("arrange")
+	_back = back
+	for c in menu.get_children():
+		c.queue_free()
+	var e := ButtonEditor.new()
+	e.main = self
+	if hud:
+		hud.visible = false
+	e.done.connect(_arranged)
+	menu.add_child(e)
+
+
+func _arranged() -> void:
+	Layout.save()
+	if hud:
+		hud.visible = true
+	_back.call()
 
 
 func _saved() -> Dictionary:
@@ -409,6 +432,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _screen == "gear":
 			_title()
+		elif _screen == "arrange":
+			_arranged()
 		elif _screen == "pause":
 			_resume()
 		elif _screen == "" and game:

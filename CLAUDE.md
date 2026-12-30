@@ -15,6 +15,8 @@
 - The living valley (he said it felt empty, 29 Dec 2026): `scripts/life.gd` has fog wisps, light beams, dust, ash, crows, the flock, the eagle and the goats;
   the ground mist, the stream and everything in `_fill()` are baked by `tools/godot/bake_world.gd`. Cloud shadows are in `shaders/sky.gdshaderinc`, per corner.
   `Quality.step` turns the see-through layers down. `_fill()` has its own dice, so adding to it does not move the older map. No red, white and blue side by side: no real country.
+- The player's own buttons (his ask, 30 Dec 2026): `Layout` (user://buttons.cfg) holds what was moved; `ButtonEditor` is the screen, opened from the settings.
+  A new touch button needs a place in `Layout.home()`, a name `b_<name>` in `tr.gd` and a picture in `Hud.PICTURE`; never give it a place anywhere else.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
@@ -56,7 +58,7 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$PWD/tools/android/debug.keystore GOD
 godot --headless --export-release Android build/mountain-legion.apk      # raise version/code in export_presets.cfg first
 ```
 
-`touch.tscn` needs a window. The bot takes `step=N`, `at=x,z`, `seed=N`, `quiet`, `shots=folder every=seconds`.
+`touch.tscn` needs a window (`-- only=buttons` tests the button editor alone). The bot takes `step=N`, `at=x,z`, `seed=N`, `quiet`, `shots=folder every=seconds`.
 
 ## Rebuild the art
 

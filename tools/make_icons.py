@@ -9,7 +9,7 @@ os.makedirs(OUT, exist_ok=True)
 PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "first-aid-fill", "stay": "hand-palm-fill", "go": "person-simple-walk-bold", "knife": "knife-fill",
       "talk": "chat-circle-text-fill", "read": "envelope-open-fill", "free": "lock-key-open-fill", "hit": "crosshair-bold", "swap": "arrows-left-right-bold", "take": "hand-grabbing-fill",
       "sound_on": "speaker-high-fill", "sound_off": "speaker-slash-fill", "words": "translate-bold", "aim": "crosshair-simple-bold", "picture": "sun-horizon-fill", "speed": "gauge-fill",
-      "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill"}
+      "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill", "tap": "hand-tap-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
     # A round, leaning forward.
