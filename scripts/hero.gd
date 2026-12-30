@@ -352,9 +352,13 @@ func _power() -> float:
 
 
 func spread_now() -> float:
+	var s := super()
 	if gun == "smg":
-		return lerpf(3.6, 1.5, focus) * (0.8 if low else 1.0)
-	return super()
+		s = lerpf(3.6, 1.5, focus) * (0.8 if low else 1.0)
+	if _good(target):
+		# A man who runs is hard to hit, even with a steady hand.
+		s += clampf(target.speed_flat() / 4.2, 0.0, 1.3) * lerpf(3.0, 1.9 if gun == "rifle" else 1.3, focus)
+	return s
 
 
 func _tall() -> Vector3:

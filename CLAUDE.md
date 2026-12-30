@@ -53,6 +53,11 @@
 - `Sfx._turn` changes a player's loudness only in steps the ear notices: told every frame, Godot 4.7's sound thread crashed once in a few million frames.
 - Nature sounds: `prepare_elevenlabs.py <folder> nature`; spoken lines alone (`t_*`, `t2_*`): `voices`; the mountain: `night`.
 - Aiming and shooting are separate (Samir asked, 29 Dec 2026): the right stick never fires; `fire` and `fire_l` in `scripts/hud.gd` do.
+- How it feels (he said "go ahead" to the whole list, 30 Dec 2026), measured by `tests/feel.tscn`; run it after touching the camera, the speeds, the figure or the guns:
+  the eye runs ahead of a running hero (`_ahead`) and is pushed back by his shots (`_push`); a soldier the player cannot see needs about 2.5 times as long to be sure (`Soldier._sight`);
+  `Hud.strike` marks his hits; every tremble goes through `Quality.buzz`; `Hero._pull` waits for the body to come round.
+  `Figure` has a table of how fast each clip really walks (`PACE_*`): new clips need theirs, or the feet slide. Steps are heard when a foot comes down (`plants`), the hips turn towards the way he goes while he aims (`Person.hips`).
+  `Hero.over_wall` finds a low wall and `vault` takes him over it: by running at it, or with the roll button. Never over wire. A man who runs is harder to hit (`Hero.spread_now`), a man who is hit stumbles (`Person.BLOW`).
 - Aim style (his ask, same day): lock-on. `Hero.mark` is who a tap would shoot, `Hero.locked` who the gun follows; `Quality.aim` keeps the manual style as an option.
 - Rules he agreed to on 29 Dec 2026 ("do all what you said", after `docs/audit.md`): a shot gives a bush away; nobody off the screen shoots the hero;
   crouched behind cover the hero rises to shoot (`Hero.over`, `Person.up`); the dead stay dead (`Game.fallen`); one enemy grenade at a time, with its ring shown.
@@ -85,6 +90,7 @@ godot --headless --fixed-fps 60 res://tests/night.tscn                     # eac
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
+godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```
 

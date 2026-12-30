@@ -518,10 +518,14 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	if alive:
 		alert(from, by)
 		_duck = 1.0
-		if by and by.gun == "smg":
-			# Short, fast hits throw him off.
-			_react = maxf(_react, 0.45)
-			cool = maxf(cool, 0.6)
+		if kind == "gunner" or fixed:
+			# Behind his gun, or up on a tower with no room to fall back: it only stops him for a moment.
+			_react = maxf(_react, 0.3)
+		else:
+			var t := stumble(from, by)
+			_react = maxf(_react, t)
+			cool = maxf(cool, t + 0.25)
+			low = false
 
 
 func look_yaw_now(y: float) -> void:

@@ -254,6 +254,9 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 		return
 	Sfx.at("pain", global_position, -4.0)
 	figure.play_upper(["hit_chest", "hit_l", "hit_r"].pick_random(), 1.4)
+	var t := stumble(from, by)
+	_react = maxf(_react, t)
+	cool = maxf(cool, t + 0.25)
 	if by == game.hero:
 		_wronged(by)
 	elif by:

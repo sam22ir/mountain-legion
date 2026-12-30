@@ -328,6 +328,15 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 		figure.play_upper(["hit_chest", "hit_l", "hit_r", "hit_stomach"].pick_random(), 1.4)
 
 
+## What a round does to a man who stays on his feet: metres a second he is thrown back, and how long he needs to find himself.
+const BLOW := {"rifle": [4.0, 0.75], "smg": [2.0, 0.35], "lmg": [2.6, 0.40]}
+func stumble(from: Vector3, by: Person) -> float:
+	var b: Array = BLOW.get(by.gun if by else "", [1.2, 0.3])
+	var away := (global_position - from) * Vector3(1, 0, 1)
+	velocity += away.normalized() * float(b[0])
+	return b[1]
+
+
 func _fall(from: Vector3, _by: Person) -> void:
 	if ride:
 		ride.throw_out(self)
