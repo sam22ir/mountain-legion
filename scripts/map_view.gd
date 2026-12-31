@@ -508,8 +508,30 @@ func _draw() -> void:
 		else:
 			draw_arc(at, 25.0, 0, TAU, 40, PAPER, 6.0, true)
 			draw_arc(at, 25.0, 0, TAU, 40, INK, 2.6, true)
+	if game is Land:
+		_names_of_the_land()
 	_draw_tags()
 	_scale_bar()
+
+
+## Where the name of each region is written.
+const REGION_AT := {"mountain": Vector2(-330, -410), "dry": Vector2(250, -185), "farm": Vector2(20, 130), "river": Vector2(-160, 225), "coast": Vector2(270, 385)}
+
+
+## The names every shepherd knows: hills with their height, and from far off the regions. They give way to every other word.
+func _names_of_the_land() -> void:
+	var g := game as Land
+	for r: String in REGION_AT:
+		var p := _to_glass(PackedVector2Array([REGION_AT[r]]))[0]
+		if Rect2(Vector2.ZERO, size).grow(-60.0).has_point(p):
+			_tag(p, Tr.t("r_" + r), Color(0.30, 0.34, 0.33, 0.72), -1, 23)
+	for k: String in g.ground.peaks:
+		var p: Array = g.ground.peaks[k]
+		var at := _to_glass(PackedVector2Array([Vector2(p[0], p[2])]))[0]
+		if not Rect2(Vector2.ZERO, size).grow(-10.0).has_point(at):
+			continue
+		draw_colored_polygon([at + Vector2(0, -6.5), at + Vector2(6, 4.5), at + Vector2(-6, 4.5)], Color(0.36, 0.23, 0.14))
+		_tag(at + Vector2(0, 17), Tr.t("p_" + k) + "  %d" % roundi(p[1]), Color(0.36, 0.23, 0.14), 0, 16)
 
 
 func _draw_sign(s: Dictionary, at: Vector2) -> void:

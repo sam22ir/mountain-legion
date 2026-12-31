@@ -132,6 +132,17 @@
   Guns `scoped` (`Game._scope` lets the eye go out when he stands still) and `silent` (`hush`: no flash, not "loud"). Never write `gun == "rifle"` for "has a bolt": ask `GUNS[gun].bolt`. A new gun: `Person.GUNS`, `BLOW`, `Items`, `make_ui.py`.
   Long texts on the card of a thing wrap (`Look.lines`). No Darija voice yet: `r_uniform`.
 
+- 0.22 (31 Dec 2026, his "go ahead"; open land only): the shape comes from `tools/land/shape.py` (`PEAKS`, `regions()`, `_rain()` = water that cuts valleys, `cliffs()`, `terraces()`), needs `numba` and `scikit-image`. Cliffs face south, east or west and
+  hills run out gently to the north: the camera looks from the south, a face turned north would hide him. `REGIONS` = mountain, dry, farm, river, coast, in this order everywhere (`region.bin`, `LandData.region_at`, `LandStage.AIR`, `r_<name>`).
+  `make_land.py` also writes `kinds_land.png` (r needles, g red earth, b straw, a sand), `cloudy.png` (round noise: never a noise laid on the grid, it shows square edges), footpaths (`paths`, only drawn on the map and trodden into the ground) and `peaks`.
+  Rock faces are `cliff_a` set against the steep places, field walls stand on the edges of terraces. New plants: `build_places.py`; anything that is grass must be named in `LandStage.GRASS`, a tree in `TREES`.
+  A photograph of ground whose heights swell once per tile repeats in rows (`land.gdshader` takes only a part of the soil's heights for that reason).
+  `LandStage.breathe()` turns the air slowly to that of the region; `set_hour` uses it by day only, `Weather` afterwards. `Land.SHAPE`: raise it whenever hills move; `_reshape()` then sets older saves down on free ground.
+  People are set down by their height above the GROUND (`Game._add`), so never pass a point that came from `on_ground()` without `* Vector3(1, 0, 1)`: on a hill he would fall from twice its height.
+  `Land._unstick` lets the hero out of a gap between rocks after five seconds of trying three ways; `bridge.tscn -- only=holes` puts him down at 420 steep spots. Hill and region names on the map: `MapView._names_of_the_land`.
+  `tests/land_perf.tscn` (needs a window) counts what nine places cost to draw; the story's village has 320,000 triangles and runs well on his phone: stay near that.
+  Order after a change of the land: `make_land.py`, import, `fix_textures.py`, import, `bake_land.gd`, `dump_maps.gd`, `make_maps.py land`, import, `bridge.tscn`.
+
 ## Check
 
 ```

@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/leaf.gdshader" id="1_wevsy"]
+[ext_resource type="Texture2D" path="res://art/cards/bush_b.png" id="2_kcbmh"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_wevsy")
+shader_parameter/albedo_tex = ExtResource("2_kcbmh")
+shader_parameter/tint = Vector3(1.02, 1.2, 0.6)
+shader_parameter/dry = Vector3(1.22, 1.18, 0.58)
+shader_parameter/sway = 0.016
+shader_parameter/cut = null
+shader_parameter/fades = true

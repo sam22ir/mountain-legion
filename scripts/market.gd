@@ -127,7 +127,7 @@ func _set_up(q: Dictionary) -> void:
 	g._queue.append(func() -> void:
 		if q.node != n:
 			return
-		var t := g._add(Trader.new(), FACES[int(q.id) % FACES.size()], at, PI) as Trader
+		var t := g._add(Trader.new(), FACES[int(q.id) % FACES.size()], at * Vector3(1, 0, 1), PI) as Trader
 		t.called = NAMES[int(q.id) % NAMES.size()]
 		t.hold_at = t.global_position
 		q.man = t)

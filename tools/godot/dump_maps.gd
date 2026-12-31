@@ -31,6 +31,8 @@ func _init() -> void:
 					kinds[t[0]] = int(kinds.get(t[0], 0)) + 1
 					if t[0] in ["mast", "plane", "fuel", "tower", "pier"]:
 						out.things.append([t[0], t[1], t[3], 0.0, 4.0, 4.0])
+					elif t[0] in ["cliff_a", "wall_a", "wall_b"]:
+						out.things.append([t[0], t[1], t[3], t[4], 4.0, 4.0])
 			print("LOG land kinds ", kinds)
 		else:
 			var s: Node3D = load("res://world/%s.scn" % w).instantiate()

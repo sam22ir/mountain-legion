@@ -80,11 +80,20 @@ def draw(w, pale=False):
     t = gaussian_filter(t, 9 if land else 5)
     tint(np.clip((t / (0.010 if land else 0.022)) - 0.35, 0, 1), GREEN, 0.75)
 
+    # What kind of land: a breath of colour, the way old sheets were washed by hand.
+    if land:
+        fit = lambda f: np.stack([np.asarray(q.resize((W, D))) for q in Image.open(f"{ROOT}/world/{f}_land.png").split()], 2).astype(float) / 255
+        mix = fit("kinds")
+        sp = fit("splat")
+        tint(gaussian_filter(mix[..., 1], 16), (214, 158, 118), 0.42)
+        tint(gaussian_filter(mix[..., 3] * (h > 0.1), 3), (240, 214, 150), 0.75)
+        tint(gaussian_filter(np.clip(sp[..., 1] - 0.55, 0, 1) * 2.0, 6), (186, 204, 148), 0.55)
+
     # The light comes from the north-west, as on every map.
     s = gaussian_filter(h, 2.5 if land else 1.6)
     gz, gx = np.gradient(s)
-    shade = np.clip((gx + gz) * (0.9 if land else 0.75), -1, 1)
-    tint(np.clip(-(-shade), 0, 1), (92, 88, 92), 0.24 if pale else 0.42)
+    shade = np.clip((gx + gz) * (1.05 if land else 0.75), -1, 1)
+    tint(np.clip(-(-shade), 0, 1), (92, 88, 92), 0.34 if pale else 0.52)
     tint(np.clip(-shade, 0, 1), (255, 252, 240), 0.55)
 
     dr = ImageDraw.Draw(im)
@@ -162,6 +171,12 @@ def draw(w, pale=False):
 
     # Ways.
     if land:
+        if not pale:
+            # Footpaths, trodden and not built: broken lines.
+            for q in json.load(open(f"{ROOT}/build/land/land.json"))["paths"]:
+                q = smooth(q, 6)
+                for i in range(0, len(q) - 4, 9):
+                    ln(q[i:i + 6], (74, 66, 58), 0.62 * k)
         for n, pts in d["roads"].items():
             small = n in ("light", "coast")
             ln(pts, (128, 122, 112) if pale else INK, (4.6 if small else 7.4) * k * (.7 if pale else .85))
@@ -203,7 +218,17 @@ def draw(w, pale=False):
     for th in [] if pale else d["things"]:
         n = re.sub(r"[\d_@]+$", "", th[0]) if not land else th[0]
         x, z = th[1], th[2]
-        if n in ("wall_a", "wall_b"):
+        if land and n in ("wall_a", "wall_b"):
+            c, s_ = math.cos(math.radians(th[3])), math.sin(math.radians(th[3]))
+            ln([(x - 2.0 * c, z + 2.0 * s_), (x + 2.0 * c, z - 2.0 * s_)], (128, 104, 84), 0.42 * k)
+        elif n == "cliff_a":
+            # A rock face: a strong edge, and strokes the way it falls.
+            a = math.radians(th[3]); c, s_ = math.cos(a), math.sin(a)
+            at_ = lambda u_, v: (x + u_ * c + v * s_, z - u_ * s_ + v * c)
+            ln([at_(-3.6, -1.2), at_(0, -1.9), at_(3.6, -1.2)], (96, 72, 56), 0.8 * k)
+            for u_ in (-2.8, -1.4, 0, 1.4, 2.8):
+                ln([at_(u_, -1.5), at_(u_ * 1.05, 1.3 + 0.5 * (int(u_ * 10) % 2))], (110, 84, 66), 0.36 * k)
+        elif n in ("wall_a", "wall_b"):
             c, s_ = math.cos(th[3]), math.sin(th[3])
             ln([(x - 2.1 * c, z + 2.1 * s_), (x + 2.1 * c, z - 2.1 * s_)], INK, 0.55 * k)
         elif n in ("bags_a",):

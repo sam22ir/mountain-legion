@@ -6,7 +6,7 @@ var g: Land
 var h: Hero
 var bad := 0
 var only := []
-const FIELD := Vector3(-200, 0, 200)
+const FIELD := Vector3(-51, 0, 249)
 
 
 func ok(what: String, yes: bool, more: Variant = "") -> void:
@@ -53,7 +53,7 @@ func alone() -> void:
 ## A soldier d metres north of the hero, looking at him.
 func man(d: float, who := "soldier", gun := "rifle", side := 0.0) -> Soldier:
 	var at := h.global_position + Vector3(side, 0, -d)
-	var s := g._soldier(g.data.on_ground(at), [] as Array[Vector3], Person.yaw_of(h.global_position - at), gun, who)
+	var s := g._soldier(at * Vector3(1, 0, 1), [] as Array[Vector3], Person.yaw_of(h.global_position - at), gun, who)
 	return s
 
 
@@ -378,6 +378,7 @@ func _glass() -> void:
 	ok("a step, and they are down", not g.scout.on)
 	g.hud._left = -1
 	g.hud.set_meta("bot", true)
+	h.stick = Vector2.ZERO
 	await wait(1.6)
 	ok("he stays marked", g.marked(s) and not g.in_view(s.chest()))
 	h.low = false

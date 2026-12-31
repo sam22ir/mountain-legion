@@ -557,6 +557,19 @@ func _keep() -> void:
 	await wait(0.5)
 	ok("a saved land comes back", h.global_position.distance_to(at) < 1.5 and absf(h.hp - 77.0) < 2.0 and absf(g.food - 33.0) < 1.0 and g.pack.count("rounds") == 17 and g.pack.room == 20 and g.worn.has("coat") and h.in_mag == mag and h.gun == "rifle", [h.global_position.distance_to(at), h.hp, g.food, g.pack.slots])
 	ok("the flags too", g.states.has("harbour") and g._parked.size() >= 18, [g.states.harbour.own, g._parked.size()])
+	# A save of the older land: what lay where rock stands now moves aside, onto the ground.
+	var old := Land.read()
+	old.erase("shape")
+	var rock := Vector3.ZERO
+	for q in g.ground.blocked.size():
+		if g.ground.blocked[q] and q % 1025 > 200 and q % 1025 < 300 and q / 1025 > 350:
+			rock = Vector3(q % 1025 - 512, 30.0, q / 1025 - 512)
+			break
+	old["at"] = rock
+	old["camp"] = {"at": rock + Vector3(6, 0, 0), "yaw": 0.3, "chest": [28, [["can", 3]]]}
+	await begin(old)
+	await wait(0.5)
+	ok("an older save finds its place on the new land", g.data.is_free(h.global_position) and g.data.is_free(g.camp.at) and absf(g.camp.at.y - g.data.height(g.camp.at.x, g.camp.at.z)) < 0.3 and h.hp > 74.0 and g.camp.at.distance_to(rock) < 60.0, [rock, h.global_position, g.camp.at, h.hp])
 
 
 func _fall() -> void:

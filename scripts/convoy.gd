@@ -395,7 +395,7 @@ func _seat(i: int) -> void:
 		return
 	_due -= 1
 	var r := jeep if i < 2 and is_instance_valid(jeep) else truck
-	var m := g._soldier(r.global_position, [] as Array[Vector3], r.yaw, "smg" if g.front.level("road") and i in [0, 4] else CREW[i][1], CREW[i][0])
+	var m := g._soldier(r.global_position * Vector3(1, 0, 1), [] as Array[Vector3], r.yaw, "smg" if g.front.level("road") and i in [0, 4] else CREW[i][1], CREW[i][0])
 	m.squad = "convoy"
 	# After a few ambushes better men ride along.
 	var lesson := g.front.level("road")

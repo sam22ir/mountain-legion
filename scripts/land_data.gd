@@ -27,6 +27,13 @@ const WINDOW := 192
 ## One square of four metres each: 1 where wheels run easily.
 @export var road: PackedByteArray
 
+## One square of four metres each: which region it is, by its place in REGIONS.
+@export var region: PackedByteArray
+## Hills with a name: [x, y, z].
+@export var peaks: Dictionary = {}
+
+const REGIONS := ["mountain", "dry", "farm", "river", "coast"]
+
 ## The corner of the window of known ways.
 var corner := Vector2i.ZERO
 var _next: AStarGrid2D
@@ -66,6 +73,12 @@ func road_at(p: Vector3) -> bool:
 	var x := clampi(int((p.x - origin.x) / 4.0), 0, 255)
 	var z := clampi(int((p.z - origin.y) / 4.0), 0, 255)
 	return road[z * 256 + x] == 1
+
+
+func region_at(p: Vector3) -> int:
+	var x := clampi(int((p.x - origin.x) / 4.0), 0, 255)
+	var z := clampi(int((p.z - origin.y) / 4.0), 0, 255)
+	return region[z * 256 + x]
 
 
 ## Only the low walls near someone.

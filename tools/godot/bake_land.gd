@@ -17,6 +17,8 @@ func _initialize() -> void:
 	d.river_x = FileAccess.get_file_as_bytes(DIR + "river_x.bin").to_float32_array()
 	d.green = FileAccess.get_file_as_bytes(DIR + "plants.bin").to_float32_array()
 	d.road = FileAccess.get_file_as_bytes(DIR + "road.bin")
+	d.region = FileAccess.get_file_as_bytes(DIR + "region.bin")
+	d.peaks = j.peaks
 	d.index = j.index
 	d.zones = j.zones
 	d.outdoor = j.outdoor
@@ -100,6 +102,17 @@ func _more_materials() -> void:
 	add.call("roof_clay", "surfaces/clay.jpg", "surfaces/clay_n.jpg", Color(1.30, 1.20, 1.06), 0.5, 0.95, 0.10, 1.0, 0.45)
 	add.call("concrete", "surfaces/concrete.jpg", "surfaces/concrete_n.jpg", Color(1.42, 1.38, 1.30), 0.40, 0.92, 0.12, 1.2)
 	add.call("rusted", "surfaces/tin.jpg", "surfaces/tin_n.jpg", Color(1.04, 1.02, 0.98), 0.7, 0.95, 0.10, 1.6, 0.18)
+	# Leaves of the regions: oak, cypress, poplar, thorn.
+	for l: Array in [["leaf_oak", "bush_b", Color(0.66, 0.74, 0.46), Color(0.82, 0.80, 0.46), 0.012], ["leaf_cypress", "bush_a", Color(0.40, 0.52, 0.34), Color(0.47, 0.56, 0.34), 0.006],
+			["leaf_poplar", "bush_b", Color(1.02, 1.20, 0.60), Color(1.22, 1.18, 0.58), 0.016], ["leaf_thorn", "bush_a", Color(1.12, 1.02, 0.80), Color(1.34, 1.08, 0.74), 0.008]]:
+		var lm := ShaderMaterial.new()
+		lm.shader = load("res://shaders/leaf.gdshader")
+		lm.set_shader_parameter("albedo_tex", _tex("cards/%s.png" % l[1]))
+		lm.set_shader_parameter("tint", Vector3(l[2].r, l[2].g, l[2].b))
+		lm.set_shader_parameter("dry", Vector3(l[3].r, l[3].g, l[3].b))
+		lm.set_shader_parameter("sway", l[4])
+		lm.set_shader_parameter("fades", true)
+		_keep(l[0], lm)
 	add.call("painted", "", "", Color(0.80, 0.79, 0.76), 1.0, 0.62, 0.14, 1.0)
 	add.call("water", "", "", Color(0.10, 0.22, 0.24), 1.0, 0.08, 0.0, 1.0)
 	mats["water"].set_shader_parameter("metallic", 0.5)
@@ -117,12 +130,13 @@ func _more_materials() -> void:
 	_keep("palm", p)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/land.gdshader")
-	for t in ["grass", "soil", "stones", "path", "bed", "pave", "sand"]:
+	for t in ["grass", "soil", "stones", "path", "bed", "pave", "sand", "needles", "red", "straw", "meadow"]:
 		m.set_shader_parameter(t + "_tex", _tex("surfaces/g_%s.webp" % t))
 	m.set_shader_parameter("cliff_tex", _tex("surfaces/cliff.jpg"))
 	m.set_shader_parameter("detail", load("res://world/detail_land.png"))
 	m.set_shader_parameter("splat", load("res://world/splat_land.png"))
-	m.set_shader_parameter("blotch", load("res://world/blotch.png"))
+	m.set_shader_parameter("kinds", load("res://world/kinds_land.png"))
+	m.set_shader_parameter("blotch", load("res://world/cloudy.png"))
 	m.set_shader_parameter("origin", Vector2(-512, -512))
 	m.set_shader_parameter("extent", Vector2(1024, 1024))
 	_keep("ground_land", m)

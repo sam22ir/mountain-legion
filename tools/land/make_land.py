@@ -7,10 +7,13 @@ x runs east, z runs south, the middle is 0, 0. Change a place in the lists below
 import json
 import math
 import os
+import sys
 import numpy as np
 from PIL import Image
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shape as bones
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "build", "land")
@@ -99,19 +102,41 @@ for x, z, d in POSTS:
     house("post", x, z, d, "post")
 
 # ---- Heights ----
-h = 3 + 26 * step(430, -420, Z) + 10 * step(150, -400, Z) * step(-60, 300, np.abs(X + 40))
-wild = step(420, 120, Z) * 0.75 + 0.25
-h += soft(58, 1) * 6.5 * wild + soft(24, 2) * 2.6 * wild + soft(9, 3) * 0.42 + soft(3.5, 4) * 0.07
-edge = np.minimum(np.minimum(X + 512, 512 - X), Z + 512) + soft(20, 5) * 9
-h += 58 * step(62, 2, edge) ** 1.15 + 7 * step(110, 50, edge)
 coast = 442 + 12 * np.sin(X * 0.017) + 8 * np.sin(X * 0.041 + 1) + soft(14, 6)[N // 2][None, :] * 4
 coast = np.where(X > 330, coast + 26 * step(330, 390, X), coast)
 port = step(-40, -14, X) * step(162, 138, X)
 coast = coast * (1 - port) + 399.5 * port
 shore = coast - Z
+rz = np.arange(N) + O
+rx = RIVER(rz)
+slant = np.sqrt(1 + np.gradient(rx) ** 2)[:, None]
+off = np.abs(X - rx[:, None]) / slant
+REG = bones.regions(X, Z, off, coast, soft)
+h = bones.shape(X, Z, off, REG, soft)
+flat = np.minimum(np.hypot(np.maximum(np.maximum(TOWN[0] - X, X - TOWN[2]), 0), np.maximum(np.maximum(TOWN[1] - Z, Z - TOWN[3]), 0)), np.hypot(np.maximum(np.maximum(BASE[0] - X, X - BASE[2]), 0), np.maximum(np.maximum(BASE[1] - Z, Z - BASE[3]), 0)))
+for cx, cz in VILLAGES.values():
+    flat = np.minimum(flat, np.hypot(X - cx, Z - cz) - 27)
+h = bones.cliffs(h, REG, soft, step(6, 34, flat) * step(24, 60, shore))
+# Fields in steps, where a farm or a village lies on a slope.
+wants = np.full((N, N), 999.0, np.float32)
+for cx, cz in FARMS + [VILLAGES[n] for n in ("east", "high", "west")]:
+    wants = np.minimum(wants, np.hypot(X - cx, Z - cz))
+gz, gx = np.gradient(gaussian_filter(h, 5))
+g = np.hypot(gx, gz)
+lines = step(62, 50, wants + soft(12, 91) * 5) * step(0.05, 0.09, g) * step(0.42, 0.30, g) * step(18, 30, off) * step(20, 40, shore) * step(-0.75, -0.35, -gz / (g + 1e-6))
+h, TERRACE = bones.terraces(h, lines, soft)
+edge = np.minimum(np.minimum(X + 512, 512 - X), Z + 512) + soft(20, 5) * 9
+h += soft(9, 3) * 0.26 + soft(3.5, 4) * 0.06
+h += 58 * step(62, 2, edge) ** 1.15 + 7 * step(110, 50, edge)
 beach = np.where(shore > 0, 0.5 + shore * 0.10, shore * 0.11)
+# Dunes: long low waves of sand along the shore, highest a little way in.
+dune = np.sin(shore * 0.30 + soft(16, 92) * 1.6) * 0.5 + 0.5
+beach = beach + np.where(shore > 0, dune ** 1.6 * 1.5 * step(9, 20, shore) * step(62, 34, shore) * step(-0.8, 0.4, soft(22, 93)), 0)
 beach = np.where((port > 0.5) & (shore <= 0), -2.4, beach)
-k = step(6, 60, shore)
+# In the south-east the land ends in a cliff, and on it stands the lighthouse.
+head = step(338, 366, X) * step(470, 440, X)
+k = step(6, 60, shore) * (1 - head) + step(5, 11, shore) * head
+h = h + 5.0 * head * step(110, 60, shore)
 h = beach * (1 - k) + np.maximum(h, 2.0) * k
 h = np.where(shore < 0, beach, h)
 
@@ -130,18 +155,13 @@ level(*TOWN, 34, 2.2)
 level(*BASE, 46)
 MID = {"town": (60, 330), "base": (255, -310)}
 for n, (cx, cz) in VILLAGES.items():
-    level(cx - 24, cz - 22, cx + 25, cz + (22 if n != "harbour" else 12), 24)
+    level(cx - 24, cz - 22, cx + 25, cz + (22 if n != "harbour" else 12), 30)
     MID[n] = (cx, cz)
 h = np.where((port > 0.5) & (Z > 399.4), -2.4, h)
 # The river: its water only ever runs down.
-rz = np.arange(N) + O
-rx = RIVER(rz)
 along = map_coordinates(h, [rz - O, rx - O], order=1)
 lvl = np.minimum.accumulate(gaussian_filter(along, 14)) - 1.3
 lvl = np.maximum(gaussian_filter(lvl, 6), 0.02)
-off = np.abs(X - rx[:, None])
-slant = np.sqrt(1 + np.gradient(rx) ** 2)[:, None]
-off = off / slant
 water = lvl[:, None]
 bed = np.where(off < 4, water - 0.55 + 0.012 * off ** 2, water - 0.36 + (off - 4) * 0.52)
 k = step(26, 7, off)
@@ -203,7 +223,19 @@ for name, pts, wide in ROADS:
         over = np.hypot(q[:, 0] - bx, q[:, 1] - bz) < 11
         if over.any():
             y[over] = lvl[bz - O] + 1.75
-    y = gaussian_filter(y, 9, mode="nearest")
+    y = gaussian_filter(y, 14, mode="nearest")
+    # Never steeper than one in seven: what a loaded truck climbs.
+    fixed = near_bridge < 11
+    for turn in range(400):
+        d = np.diff(y)
+        over = np.clip(np.abs(d) - 0.145, 0, None) * np.sign(d) * 0.5
+        if np.abs(over).max() < 0.004:
+            break
+        y[:-1] += over; y[1:] -= over
+        for bx, bz in BRIDGES:
+            on = np.hypot(q[:, 0] - bx, q[:, 1] - bz) < 11
+            y[on] = lvl[bz - O] + 1.75
+    y = gaussian_filter(y, 4, mode="nearest")
     mask = np.ones((N, N), bool)
     owner = np.zeros((N, N), np.int32)
     ix, iz = np.clip(np.rint(q[:, 0] - O).astype(int), 0, N - 1), np.clip(np.rint(q[:, 1] - O).astype(int), 0, N - 1)
@@ -212,7 +244,9 @@ for name, pts, wide in ROADS:
     yy[iz, ix] = y
     d, (jz, jx) = distance_transform_edt(mask, return_indices=True)
     fy = gaussian_filter(yy[jz, jx], 1.5)
-    k = step(wide + 9, wide + 0.8, d) * np.where(off < 9, 0, 1)
+    # The deeper it is cut or the higher it is banked, the further the slope beside it reaches.
+    reach = np.clip(5 + 1.5 * np.abs(h - fy), 8, 17)
+    k = step(0, 1, (wide + reach - d) / (reach - 0.8)) * np.where(off < 9, 0, 1)
     h = h * (1 - k) + fy * k
     if name not in ("quay", "back"):
         road = np.maximum(road, step(wide + 1.1, wide - 0.4, d + soft(4, 8) * 0.35))
@@ -229,9 +263,53 @@ for n, x, z, deg, zone in HOUSES:
     b = B[n]
     w, d = (b["w"], b["d"]) if deg % 180 == 0 else (b["d"], b["w"])
     y = float(h[int(z - O), int(x - O)])
-    level(x - w / 2 - 1.2, z - d / 2 - 1.2, x + w / 2 + 1.2, z + d / 2 + 1.2, 7, None if zone in ("farm", "post") else y)
+    level(x - w / 2 - 1.2, z - d / 2 - 1.2, x + w / 2 + 1.2, z + d / 2 + 1.2, 13 if zone == "farm" else 7, None if zone in ("farm", "post") else y)
     FLOOR.append(float(h[int(z - O), int(x - O)]))
 h = h.astype(np.float32)
+
+# ---- Footpaths: from every farm, ruin and hill the easiest way to a road, trodden by people and goats ----
+RUINS = [(-250, 130), (90, 20), (-20, -210), (250, -120), (-390, -230), (140, 220), (-110, 90), (380, -40)]
+gz, gx = np.gradient(h)
+rise = np.hypot(gx, gz)
+wall = np.zeros((N, N), bool)
+for (n, x, z, deg, zone) in HOUSES:
+    w, d = (B[n]["w"], B[n]["d"]) if deg % 180 == 0 else (B[n]["d"], B[n]["w"])
+    wall[int(z - d / 2 - O - 2):int(z + d / 2 - O + 3), int(x - w / 2 - O - 2):int(x + w / 2 - O + 3)] = True
+from skimage.graph import MCP_Geometric
+cost = 1 + rise * 14 + np.where(rise > 0.75, 60, 0) + np.where(wall, 200, 0) + np.where(off < 8, 400, 0) + np.where(shore < 8, 60, 0) + (soft(7, 95) * 0.5 + 1).clip(0, 3) + 25 * step(10, 0, edge)
+mcp = MCP_Geometric(cost[::2, ::2])
+way = (road_d < 0.3)[::2, ::2] & ((rect_ := np.hypot(np.maximum(np.maximum(BASE[0] - X, X - BASE[2]), 0), np.maximum(np.maximum(BASE[1] - Z, Z - BASE[3]), 0))) > 4)[::2, ::2]
+mcp.find_costs(np.argwhere(way).tolist())
+PATHS = []
+path_d = np.full((N, N), 99.0, np.float32)
+goals = [(x, z + 7) for x, z in FARMS] + [(x + 4, z + 6) for x, z in RUINS] + [(q[0], q[1] - 3) for q in bones.PEAKS.values()]
+for gx_, gz_ in goals:
+    t = np.array(mcp.traceback((int((gz_ - O) // 2), int((gx_ - O) // 2))), float)[::-1] * 2 + O
+    if len(t) < 6:
+        continue
+    q = np.stack([gaussian_filter(t[:, 1], 2.2, mode="nearest"), gaussian_filter(t[:, 0], 2.2, mode="nearest")], 1)
+    long = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+    m = np.arange(0, long[-1], 1.0)
+    q = np.stack([np.interp(m, long, q[:, 0]), np.interp(m, long, q[:, 1])], 1)
+    PATHS.append(q)
+    y = gaussian_filter(map_coordinates(h, [q[:, 1] - O, q[:, 0] - O], order=1), 6, mode="nearest")
+    for turn in range(300):
+        d = np.diff(y); over = np.clip(np.abs(d) - 0.42, 0, None) * np.sign(d) * 0.5
+        if np.abs(over).max() < 0.01:
+            break
+        y[:-1] += over; y[1:] -= over
+    # Only as far as this path reaches: a small piece of the land at a time.
+    a0, a1, b0, b1 = max(int(q[:, 1].min() - O) - 10, 0), min(int(q[:, 1].max() - O) + 11, N), max(int(q[:, 0].min() - O) - 10, 0), min(int(q[:, 0].max() - O) + 11, N)
+    mask = np.ones((a1 - a0, b1 - b0), bool); yy = np.zeros(mask.shape, np.float32)
+    iz, ix = np.clip(np.rint(q[:, 1] - O).astype(int) - a0, 0, a1 - a0 - 1), np.clip(np.rint(q[:, 0] - O).astype(int) - b0, 0, b1 - b0 - 1)
+    mask[iz, ix] = False; yy[iz, ix] = y
+    d, (jz, jx) = distance_transform_edt(mask, return_indices=True)
+    fy = gaussian_filter(yy[jz, jx], 1.0)
+    part = (slice(a0, a1), slice(b0, b1))
+    k = step(5.0, 1.4, d) * step(0.4, 2.4, road_d[part]) * np.where(off[part] < 9, 0, 1) * np.where(wall[part], 0, 1)
+    h[part] = h[part] * (1 - k) + fy * k
+    path_d[part] = np.minimum(path_d[part], d)
+print("paths", len(PATHS), round(sum(len(q) for q in PATHS)), "m")
 
 gz, gx = np.gradient(h)
 up = 1 / np.sqrt(1 + gx ** 2 + gz ** 2)
@@ -265,7 +343,7 @@ def turned(x, z, deg):
 FOOT = {"well": (1.1, 1.1), "wall_a": (2.1, 0.4), "wall_b": (2.1, 0.4), "bags_a": (1.5, 0.45), "tower": (1.6, 1.6), "tent_a": (1.9, 2.6), "tent_b": (2.4, 3.3), "mast": (0.5, 0.5), "flag": (0.6, 0.6),
         "haystack": (1.3, 1.3), "woodpile": (0.95, 0.65), "washing": (2.3, 0.2), "cart": (1.2, 1.7), "pen": (2.1, 0.2), "fountain": (2.1, 2.1), "stall_a": (1.4, 0.9), "stall_b": (1.4, 0.9),
         "fuel": (1.3, 0.65), "water_tower": (1.7, 1.7), "lighthouse": (3.0, 3.0), "barrier": (0, 0), "plane": (0, 0), "boat_a": (0.8, 2.4), "boat_b": (0.8, 2.4), "truck": (1.3, 3.5), "bridge": (0, 0), "pier": (0, 0),
-        "house_ruin_a": (3.9, 3.2), "house_ruin_b": (3.1, 2.9), "house_ruin_c": (4.4, 2.9), "street_lamp": (0.2, 0.2), "bench": (0.55, 0.25), "crate_wood": (0.45, 0.45), "crate_ammo": (0.7, 0.4), "barrel": (0.35, 0.35), "boulder_a": (0.9, 0.8), "boulder_c": (0.9, 0.8), "cactus_a": (1.0, 0.8), "cactus_b": (0.8, 0.6), "grave": (0.6, 1.2), "runway": (0, 0), "runway_line": (0, 0), "cliff_a": (0, 0), "wreck_a": (0.95, 1.8), "wreck_b": (1.25, 3.3)}
+        "house_ruin_a": (3.9, 3.2), "house_ruin_b": (3.1, 2.9), "house_ruin_c": (4.4, 2.9), "street_lamp": (0.2, 0.2), "bench": (0.55, 0.25), "crate_wood": (0.45, 0.45), "crate_ammo": (0.7, 0.4), "barrel": (0.35, 0.35), "boulder_a": (0.9, 0.8), "boulder_c": (0.9, 0.8), "boulder_b": (1.0, 0.9), "boulder_d": (1.0, 0.9), "dead_trunk": (0, 0), "stump": (0.4, 0.4), "cactus_a": (1.0, 0.8), "cactus_b": (0.8, 0.6), "grave": (0.6, 1.2), "runway": (0, 0), "runway_line": (0, 0), "cliff_a": (0, 0), "wreck_a": (0.95, 1.8), "wreck_b": (1.25, 3.3)}
 LOW = {"wall_a": 1.0, "wall_b": 0.9, "bags_a": 1.0, "well": 0.85, "crate_wood": 0.7, "crate_ammo": 0.5, "stall_a": 0.9, "stall_b": 0.9}
 
 
@@ -390,10 +468,55 @@ for x, z, d in POSTS:
     a, b = turned(3.0, -4.0, d)
     if clear(x + a, z + b, 0):
         thing("barrel", x + a, z + b)
-RUINS = [(-250, 130), (90, 20), (-20, -210), (250, -120), (-390, -230), (140, 220), (-110, 90), (380, -40)]
 for i, (x, z) in enumerate(RUINS):
     thing(["house_ruin_a", "house_ruin_b", "house_ruin_c"][i % 3], x, z, i * 47)
     thing("house_ruin_b", x + 11, z + 5, i * 80 + 30); thing("wall_b", x - 7, z + 5, 20); thing("grave", x + 4, z + 10, 10)
+
+# ---- Rock: where the ground breaks off, real stone stands before the face of the hill ----
+hs = gaussian_filter(h, 1.2)
+gz3, gx3 = np.gradient(hs)
+g3 = np.hypot(gx3, gz3)
+from scipy.ndimage import maximum_filter, minimum_filter
+tall = maximum_filter(h, 7) - minimum_filter(h, 7)
+kept_road = np.minimum(road_d - 4.5, path_d - 3.2)
+kept_house = distance_transform_edt(~wall) - 5
+fit = (g3 > 0.72) & (tall > 2.6) & (kept_road > 0) & (kept_house > 0) & (off > 10) & (np.minimum(np.minimum(X + 512, 512 - X), Z + 512) > 66) & (shore > 3) & (gz3 / (g3 + 1e-6) < 0.45)
+order = np.argwhere(fit)
+order = order[np.argsort(-(g3 * np.minimum(tall, 6))[fit] + np.random.default_rng(8).random(len(order)) * 1.2)]
+ROCKS = []
+for i, j in order:
+    x, z = float(j + O), float(i + O)
+    if any((a - x) ** 2 + (b - z) ** 2 < 6.8 ** 2 for a, b in ROCKS):
+        continue
+    ROCKS.append((x, z))
+    q = np.random.default_rng(i * 2000 + j)
+    s = float(np.clip(tall[i, j] / 3.9, 0.70, 1.45)) * q.uniform(0.92, 1.08)
+    down = np.array([-gx3[i, j], -gz3[i, j]]) / g3[i, j]
+    deg = math.degrees(math.atan2(down[0], down[1])) + q.uniform(-14, 14)
+    top = float(h[max(i - 3, 0):i + 4, max(j - 3, 0):j + 4].max())
+    px, pz = x + down[0] * 0.9 * s, z + down[1] * 0.9 * s
+    THINGS.append(["cliff_a", round(px, 2), round(top - 4.25 * s + q.uniform(-0.5, 0.15), 3), round(pz, 2), round(deg, 1), round(s, 3), 0.0])
+    a, b = turned(0, -1.1 * s, deg)
+    block(px + a, pz + b, 3.4 * s, 1.5 * s, deg)
+    if len(ROCKS) >= 520:
+        break
+print("rock faces", len(ROCKS))
+# The steps of the fields are held by dry walls, with a gap now and then to walk through.
+WALLS = []
+g5z, g5x = np.gradient(gaussian_filter(h, 2.5))
+for i, j in np.argwhere(TERRACE & (kept_road > 0.6) & (kept_house > 0) & (np.hypot(g5x, g5z) > 0.10) & (blocked != 1)):
+    x, z = float(j + O), float(i + O)
+    if any((a - x) ** 2 + (b - z) ** 2 < 3.7 ** 2 for a, b, _ in WALLS):
+        continue
+    WALLS.append((x, z, np.random.default_rng(i * 2000 + j).random()))
+    if WALLS[-1][2] < 0.38:
+        continue
+    d = -math.degrees(math.atan2(g5x[i, j], -g5z[i, j]))
+    a, b = turned(2.0, 0, d)
+    if blocked[int(round(z + b - O)), int(round(x + a - O))] == 1 or blocked[int(round(z - b - O)), int(round(x - a - O))] == 1:
+        continue
+    thing("wall_b" if WALLS[-1][2] < 0.62 else "wall_a", x, z, d, 1.0, -0.22)
+print("field walls", len(WALLS))
 
 # ---- Fields, woods, stones ----
 nb = distance_transform_edt(blocked != 1)
@@ -408,16 +531,19 @@ for i, (x, z) in enumerate(FARMS):
     for j, (dx, dz) in enumerate(((26, -4), (-28, 0), (4, 27))):
         fx, fz, w, d = x + dx, z + dz, 10 + (i * 7 + j * 3) % 5, 9 + (i * 5 + j) % 6
         a = (slice(int(fz - d - O), int(fz + d - O)), slice(int(fx - w - O), int(fx + w - O)))
-        if up[a].min() > 0.86 and road_d[a].min() > 1.5 and house_d[a].min() > 3 and off[a].min() > 12 and shore[a].min() > 14 and nb[a].min() > 0.9:
+        if up[a].min() > 0.80 and road_d[a].min() > 1.5 and house_d[a].min() > 3 and off[a].min() > 12 and shore[a].min() > 14 and nb[a].min() > 0.9:
             field[a] = 1
             FIELDS.append((fx, fz, w, d, (i + j) % 3))
 builtup = np.minimum(rect(*TOWN), rect(*BASE))
 for n, (cx, cz) in VILLAGES.items():
     builtup = np.minimum(builtup, np.hypot(X - cx, Z - cz) - 24)
-wood = np.clip(soft(34, 21) * 0.55 + soft(12, 22) * 0.32 + 0.25 * step(-100, -400, Z) + 0.35 * step(-120, -420, X) - 0.10, 0, 1.2)
-wood *= step(6, 26, builtup) * step(8, 24, shore) * step(0.80, 0.9, up)
-wood[field > 0] = 0
-green = np.clip(0.50 + soft(20, 30) * 0.16 + soft(6, 31) * 0.07 + 0.20 * wood, 0, 1)
+HIGH, DRY, FARM, RIV, SEA = REG
+clear_ = step(6, 26, builtup) * step(0.74, 0.84, up) * step(1.6, 3.2, path_d) * (field == 0)
+groves = step(0.15, 0.9, soft(20, 22))
+wood = HIGH * np.clip(0.62 + soft(30, 21) * 0.42 + soft(10, 23) * 0.22, 0, 1.2) + RIV * np.clip(soft(13, 24) * 0.45 + 0.12, 0, 0.7) + FARM * groves * 0.45 + SEA * np.clip(soft(12, 25) * 0.25 - 0.05, 0, 0.25)
+wood = wood * clear_ * step(4, 18, shore)
+green = HIGH * 0.40 + DRY * 0.14 + FARM * 0.60 + RIV * 0.98 + SEA * 0.24
+green = np.clip(green + soft(20, 30) * 0.13 + soft(6, 31) * 0.09, 0, 1)
 PLANTS = {}
 taken = {}
 
@@ -445,31 +571,114 @@ def apart(x, z, gap):
     return True
 
 
+IN_TOWN, IN_BASE = rect(*TOWN), rect(*BASE)
 TRUNKS = []
+soft_reed = np.stack([gaussian_filter(np.random.default_rng(96 + q).normal(size=N), 7) * 7 ** 0.5 * 1.9 for q in (0, 1)], 1)
+
+
+def tree(key, x, z, s, tall=None):
+    put("places/" + key, x, z, s, 0.0, tall)
+    TRUNKS.append((x, z)); blocked[int(round(z - O)), int(round(x - O))] = 1
+
+
+def hide(key, x, z, s, r=1.05):
+    put("places/" + key, x, z, s, -0.12 * s)
+    HIDES.append([round(x, 2), round(z, 2), round(r * s, 2)])
+
+
+def stone(x, z, s, big=False):
+    n = (["boulder_b", "boulder_d"] if big else ["boulder_a", "boulder_c"])[R.integers(2)]
+    thing(n, x, z, R.uniform(0, 360), s, -0.08 * s)
+    if not big:
+        COVER.append([round(x, 2), round(at(x, z), 2), round(z, 2), 0.8 * s, 0.7 * s, 0.0])
+
+
+# Below a rock face lies what has fallen from it.
+foot = gaussian_filter((up < 0.72).astype(np.float32), 3.0) * (up > 0.80)
 for x, z in zip(R.uniform(-500, 500, 90000), R.uniform(-500, 460, 90000)):
     i, j = int(round(z - O)), int(round(x - O))
-    if blocked[i, j] or road_d[i, j] < 1.8 or house_d[i, j] < 4.5 or off[i, j] < 6.5 or field[i, j] or h[i, j] < 1.2 or pave[i, j] > 0.1 or up[i, j] < 0.80:
+    if blocked[i, j] or road_d[i, j] < 1.8 or path_d[i, j] < 1.6 or house_d[i, j] < 4.5 or off[i, j] < 6.0 or field[i, j] or h[i, j] < 1.2 or pave[i, j] > 0.1 or up[i, j] < 0.78 or IN_TOWN[i, j] <= 0 and R.random() < 0.6:
         continue
     w = wood[i, j]
-    u = R.random()
-    if u < w * 0.34 and apart(x, z, 2.9 - w * 0.5):
-        kind = "pine" if h[i, j] > 14 or R.random() < 0.6 else "olive"
-        key = "places/" + (["pine_a", "pine_b", "pine_c"][R.integers(3)] if kind == "pine" else ["olive_a", "olive_b"][R.integers(2)])
-        put(key, x, z, R.uniform(0.8, 1.2)); TRUNKS.append((x, z)); blocked[i, j] = 1
-    elif u < 0.012 + 0.02 * (builtup[i, j] < 10) and builtup[i, j] > -40 and rect(*BASE)[i, j] > 2 and apart(x, z, 5.5):
-        key = "places/" + (["olive_a", "olive_b"][R.integers(2)] if h[i, j] > 5 else ["palm_a", "palm_b"][R.integers(2)])
-        put(key, x, z, R.uniform(0.85, 1.2)); TRUNKS.append((x, z)); blocked[i, j] = 1
-    elif u < 0.035 + w * 0.05 and rect(*TOWN)[i, j] > 0 and rect(*BASE)[i, j] > 0 and apart(x, z, 1.8):
-        s = R.uniform(1.0, 1.55)
-        put("places/" + ["bush_a", "bush_b"][R.integers(2)], x, z, s, -0.12 * s); HIDES.append([round(x, 2), round(z, 2), round(1.05 * s, 2)])
-    elif u > 0.9945 and apart(x, z, 3):
-        s = R.uniform(0.8, 1.6)
-        thing(["boulder_a", "boulder_c"][R.integers(2)], x, z, R.uniform(0, 360), s, -0.08 * s)
-        COVER.append([round(x, 2), round(at(x, z), 2), round(z, 2), 0.8 * s, 0.7 * s, 0.0])
-    elif 0.985 < u < 0.988 and h[i, j] < 16 and apart(x, z, 3):
-        thing(["cactus_a", "cactus_b"][R.integers(2)], x, z, R.uniform(0, 360), R.uniform(0.8, 1.2))
-    elif 0.95 < u < 0.965:
+    u, v = R.random(), R.random()
+    who = int(np.searchsorted(np.cumsum(REG[:, i, j]), R.random() * 0.9999))
+    near_town = builtup[i, j] < 10
+    base_out = IN_BASE[i, j] > 2
+    if foot[i, j] > 0.05 and u < foot[i, j] * 0.35 and apart(x, z, 1.9):
+        stone(x, z, R.uniform(0.6, 1.7))
+    elif who == 0:  # Pine mountain: tall trees, ferns under them, trunks the wind has thrown.
+        if u < w * 0.30 and apart(x, z, 2.9 - w * 0.4):
+            k = R.uniform(0.85, 1.30)
+            tree("oak_a" if v < 0.10 else ["pine_a", "pine_b", "pine_c"][R.integers(3)], x, z, k, k * R.uniform(1.0, 1.18))
+        elif u < 0.30 + 0.05 * w and u > 0.30 and base_out and apart(x, z, 1.7):
+            hide("bush_c" if v < 0.7 else "bush_a", x, z, R.uniform(0.9, 1.4))
+        elif 0.40 < u < 0.40 + 0.10 * w:
+            put("places/fern", x, z, R.uniform(0.8, 1.5))
+        elif 0.60 < u < 0.603 and w > 0.3 and apart(x, z, 3.2):
+            thing("dead_trunk" if v < 0.5 else "stump", x, z, R.uniform(0, 360), R.uniform(0.9, 1.2), -0.05)
+        elif u > 0.994 and apart(x, z, 3):
+            stone(x, z, R.uniform(0.8, 1.7), v < 0.25)
+    elif who == 1:  # Dry hills: thorn, cactus, bare stones, now and then an old olive tree.
+        if u < 0.010 and base_out and apart(x, z, 7):
+            tree(["olive_a", "olive_b"][R.integers(2)], x, z, R.uniform(0.75, 1.05))
+        elif u < 0.046 and base_out and apart(x, z, 2.0):
+            hide("bush_d", x, z, R.uniform(0.8, 1.35))
+        elif u < 0.054 and base_out and apart(x, z, 3):
+            thing(["cactus_a", "cactus_b"][R.integers(2)], x, z, R.uniform(0, 360), R.uniform(0.8, 1.3))
+        elif u > 0.986 and base_out and apart(x, z, 2.6):
+            stone(x, z, R.uniform(0.7, 1.8), v < 0.35)
+        elif 0.90 < u < 0.955:
+            put("props/" + ["rock_a", "rock_b"][R.integers(2)], x, z, R.uniform(0.2, 0.9), -0.04)
+    elif who == 2:  # Farmland: groves of olive trees, a cypress, hedges.
+        if u < w * 0.22 and apart(x, z, 4.6):
+            tree(["olive_a", "olive_b"][R.integers(2)], x, z, R.uniform(0.95, 1.25))
+        elif u < 0.007 + 0.016 * near_town and base_out and apart(x, z, 6):
+            if v < 0.35:
+                tree("cypress", x, z, R.uniform(0.85, 1.15), R.uniform(0.85, 1.35))
+            else:
+                tree("oak_a" if v < 0.6 else "olive_a", x, z, R.uniform(0.95, 1.3))
+        elif u < 0.030 and base_out and apart(x, z, 1.8):
+            hide(["bush_a", "bush_b"][R.integers(2)], x, z, R.uniform(1.0, 1.5))
+        elif u > 0.9965 and apart(x, z, 3):
+            stone(x, z, R.uniform(0.7, 1.4))
+    elif who == 3:  # By the river: poplars, thick green, reeds (below).
+        if u < w * 0.20 and off[i, j] > 8 and apart(x, z, 3.4):
+            k = R.uniform(0.85, 1.2)
+            tree("poplar" if v < 0.55 else "oak_a", x, z, k, k * R.uniform(0.95, 1.25))
+        elif u < 0.055 + w * 0.05 and apart(x, z, 1.7):
+            hide(["bush_a", "bush_c"][R.integers(2)], x, z, R.uniform(1.0, 1.6))
+        elif u > 0.993 and apart(x, z, 3):
+            stone(x, z, R.uniform(0.7, 1.5))
+    else:  # The coast: palms, tufts of dune grass (below), sun-bleached stones.
+        if u < 0.012 + 0.012 * near_town and shore[i, j] > 14 and apart(x, z, 6):
+            tree(["palm_a", "palm_b"][R.integers(2)], x, z, R.uniform(0.85, 1.25))
+        elif u < 0.034 and shore[i, j] > 16 and base_out and apart(x, z, 2.0):
+            hide("bush_d" if v < 0.5 else "bush_b", x, z, R.uniform(0.9, 1.4))
+        elif u > 0.995 and apart(x, z, 3):
+            stone(x, z, R.uniform(0.7, 1.6))
+    if 0.955 < u < 0.965:
         put("props/" + ["rock_a", "rock_b"][R.integers(2)], x, z, R.uniform(0.2, 0.75), -0.04)
+# Cypresses in a row before the farms, as people plant them against the wind.
+for i, (x, z) in enumerate(FARMS):
+    for j in range(5):
+        a, b = x - 13 + (i % 3), z - 8 + j * 3.2
+        q, r_ = int(round(b - O)), int(round(a - O))
+        if DRY[q, r_] < 0.5 and not blocked[q, r_] and road_d[q, r_] > 2 and path_d[q, r_] > 1.8 and field[q, r_] == 0 and up[q, r_] > 0.8:
+            tree("cypress", a, b, R.uniform(0.85, 1.05), R.uniform(0.9, 1.25))
+# Reeds stand in the river's edge: one can hide in them, with wet feet.
+for z in np.arange(-500, 440, 1.0):
+    for s in (-1, 1):
+        i = int(z - O)
+        if soft_reed[i, 0 if s < 0 else 1] < 0.15:
+            continue
+        x = float(rx[i]) + s * R.uniform(4.3, 6.6) * float(slant[i, 0])
+        j = int(round(x - O))
+        if any(abs(z - bz) < 12 for _, bz in BRIDGES) or path_d[i, j] < 2 or road_d[i, j] < 3:
+            continue
+        for _ in range(3):
+            put("places/reed", x + R.normal(0, 0.5), z + R.normal(0, 0.5), R.uniform(0.85, 1.25), -0.05)
+        if i % 2 == 0:
+            HIDES.append([round(x, 2), round(float(z), 2), 1.5])
 # Hedges of bushes along the roads and fields: somewhere to disappear.
 for name, q in LINES.items():
     if name in ("runway", "quay", "back"):
@@ -481,9 +690,9 @@ for name, q in LINES.items():
                 n = np.array([-d[1], d[0]]) / (np.hypot(*d) + 1e-6)
                 x, z = q[i] + n * s * R.uniform(5.5, 9)
                 a, b = int(round(z - O)), int(round(x - O))
-                if not blocked[a, b] and builtup[a, b] > 0 and off[a, b] > 6 and road_d[a, b] > 1.2 and house_d[a, b] > 3 and apart(x, z, 1.6):
+                if not blocked[a, b] and path_d[a, b] > 1.6 and builtup[a, b] > 0 and off[a, b] > 6 and road_d[a, b] > 1.2 and house_d[a, b] > 3 and apart(x, z, 1.6):
                     t = R.uniform(1.1, 1.6)
-                    put("places/" + ["bush_a", "bush_b"][R.integers(2)], x, z, t, -0.1 * t); HIDES.append([round(x, 2), round(z, 2), round(1.05 * t, 2)])
+                    hide("bush_d" if DRY[a, b] > 0.5 else ("bush_c" if HIGH[a, b] > 0.5 else ["bush_a", "bush_b"][R.integers(2)]), x, z, t)
 # Corn that hides a man, stubble, and rows of vines.
 for fx, fz, w, d, kind in FIELDS:
     if kind < 2:
@@ -498,47 +707,70 @@ for fx, fz, w, d, kind in FIELDS:
             for z in np.arange(fz - d + 0.6, fz + d, 1.15):
                 put("places/bush_b", x, z, R.uniform(0.5, 0.68), -0.1)
         blocked[int(fz - d - O):int(fz + d - O), :][:, :0] = 0
-grass = np.clip(green - 0.34, 0, 1) * step(0.3, -0.5, road) * step(0.82, 0.9, up) * step(1.0, 3.5, shore) * (pave < 0.1) * (field == 0) * (off > 5) * (house_d > 1.2)
+grass = step(0.3, -0.5, road) * step(0.5, 1.7, path_d) * step(0.76, 0.86, up) * step(1.0, 3.5, shore) * (pave < 0.1) * (field == 0) * (off > 5) * (house_d > 1.2)
+grass *= HIGH * 0.26 + DRY * 0.20 + FARM * 0.46 + RIV * 0.80 + SEA * 0.30
 grass *= np.where(rect(*BASE) < 2, 0.15, 1.0)
-clump = np.clip(soft(2.2, 40) * 0.8 + 0.35, 0, 1.6)
-m = 1300000
+clump = np.clip(soft(2.2, 40) * 0.8 + soft(9, 41) * 0.35 + 0.45, 0, 1.6)
+m = 1900000
 gx_, gz_ = R.uniform(-506, 506, m), R.uniform(-506, 452, m)
 gi, gj = np.rint(gz_ - O).astype(int), np.rint(gx_ - O).astype(int)
-pick = R.random(m) < grass[gi, gj] * clump[gi, gj] * 1.5
-for x, z in zip(gx_[pick], gz_[pick]):
-    put("places/tuft_b" if R.random() < 0.8 else "places/tuft_c", x, z, R.uniform(0.8, 1.5))
+pick = R.random(m) < grass[gi, gj] * clump[gi, gj] * 1.9
+tufts = [("tuft_b", "tuft_c", 0.85), ("tuft_e", "tuft_c", 0.7), ("tuft_b", "tuft_d", 0.62), ("tuft_d", "tuft_b", 0.8), ("dune", "tuft_c", 0.75)]
+cum = np.cumsum(REG[:, gi[pick], gj[pick]], 0)
+whose = (cum < R.random(int(pick.sum()))[None] * 0.9999).sum(0).clip(0, 4)
+for x, z, w in zip(gx_[pick], gz_[pick], whose):
+    a, b, share = tufts[w]
+    put("places/" + (a if R.random() < share else b), x, z, R.uniform(0.85, 1.55))
 print("tufts", int(pick.sum()))
-for i in range(5200):
+for i in range(6500):
     x, z = R.uniform(-490, 490), R.uniform(-490, 440)
     a, b = int(round(z - O)), int(round(x - O))
-    if grass[a, b] > 0.05 and builtup[a, b] > 4 and clump[a, b] > 0.7:
+    if grass[a, b] < 0.04 or builtup[a, b] < 4:
+        continue
+    f = REG[:, a, b]
+    if clump[a, b] > 0.7 and R.random() < f[2] * 0.9 + f[1] * 0.8 + f[3] * 0.4 + f[0] * 0.35 + f[4] * 0.5:
         for _ in range(7):
             put("places/tuft_a", x + R.normal(0, 0.55), z + R.normal(0, 0.55), R.uniform(0.9, 1.4), 0, R.uniform(1.2, 1.7))
         HIDES.append([round(x, 2), round(z, 2), 1.25])
-    elif grass[a, b] > 0.1 and R.random() < 0.5:
-        put("places/flower", x, z, R.uniform(0.8, 1.3))
+    elif R.random() < 0.55:
+        # Flowers stand together: poppies in the fields, thyme and lavender on the hills.
+        key = "places/lavender" if R.random() < f[1] * 0.9 + f[0] * 0.5 else "places/flower"
+        for _ in range(R.integers(2, 7)):
+            put(key, x + R.normal(0, 0.8), z + R.normal(0, 0.8), R.uniform(0.8, 1.4))
 blocked[(blocked == 0) & wet_river] = 2
 
 # ---- Pictures ----
 side = 2048
 big = lambda a: map_coordinates(a, np.meshgrid((np.arange(side) + 0.5) / side * (N - 1), (np.arange(side) + 0.5) / side * (N - 1), indexing="ij"), order=1).clip(0, 1)
-beds = np.maximum(step(5.6, 3.6, off + soft(3, 50) * 0.5) * (Z < 446), step(9, 1, shore) * (port < 0.5))
+beds = np.maximum(step(5.9, 3.6, off + soft(3, 50) * 0.7) * (Z < 446), step(9, 1, shore) * (port < 0.5))
 vill = np.zeros((N, N), np.float32)
 for n, (cx, cz) in VILLAGES.items():
     vill = np.maximum(vill, step(26, 10, np.hypot(X - cx, Z - cz) + soft(5, 51) * 3) * 0.8)
 vill = np.maximum(vill, step(6, 0, rect(*TOWN)) * 0.72 * (0.8 + 0.2 * soft(5, 52)))
 vill = np.maximum(vill, step(8, 0, rect(*BASE)) * (0.42 + 0.25 * soft(7, 53)))
-r = np.maximum(road, vill).clip(0, 1) * (1 - beds)
+trod = step(1.9, 0.5, path_d + soft(4, 97) * 0.35) * (0.78 + 0.2 * soft(6, 98)).clip(0.45, 1)
+r = np.maximum(np.maximum(road, vill), trod).clip(0, 1) * (1 - beds)
 g = green * (1 - r * 0.9) * (1 - field * 0.7) * (1 - beds)
 splat = np.stack([big(r), big(g), big(pave), big(beds)], 2)
 Image.fromarray((splat * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(ROOT, "world", "splat_land.png"))
+# Clouds of light and dark for the ground. blotch.png is made on a grid, and on a wide floor its grid shows as straight edges; this one is round.
+q = np.random.default_rng(23).normal(size=(5, 512, 512)).astype(np.float32)
+q = [gaussian_filter(a, s_, mode="wrap") for a, s_ in zip(q, (34, 17, 8.5, 4, 1.8))]
+q = sum(a / a.std() * w for a, w in zip(q, (1.0, 0.80, 0.52, 0.32, 0.20)))
+q = 0.5 + (q - q.mean()) / q.std() * 0.155
+Image.fromarray((q.clip(0, 1) * 255 + 0.5).astype(np.uint8), "L").save(os.path.join(ROOT, "world", "cloudy.png"))
+# What kind of land it is: needles under pines, red earth, straw, sand. Half as fine as the other two pictures: it only changes slowly.
+kinds = np.stack([(HIGH * (0.35 + 0.9 * gaussian_filter(wood, 2)) + soft(5, 55) * 0.10 * HIGH), DRY + soft(5, 56) * 0.10 * DRY, np.maximum(DRY * 0.55 + FARM * (0.30 + 0.30 * soft(15, 57)), field * 0.9), np.maximum(SEA * step(80, 40, shore + soft(6, 58) * 6), step(12, 2, shore)) * (port < 0.5)], 2).clip(0, 1)
+lay = np.meshgrid((np.arange(1024) + 0.5) / 1024 * (N - 1), (np.arange(1024) + 0.5) / 1024 * (N - 1), indexing="ij")
+kinds = np.stack([map_coordinates(gaussian_filter(kinds[..., q], 1.0), lay, order=1).clip(0, 1) for q in range(4)], 2)
+Image.fromarray((kinds * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(ROOT, "world", "kinds_land.png"))
 near = np.zeros((N, N), np.float32)
 near[~houses] = 1.0
 trunk = np.zeros((N, N), np.float32)
 for x, z in TRUNKS:
     trunk[int(round(z - O)), int(round(x - O))] += 1
 sky = 1 - 0.55 * np.clip(gaussian_filter(near, 1.1) * 1.5, 0, 1) - np.clip(gaussian_filter(trunk, 1.4) * 5.0, 0, 0.42)
-for key, k in (("places/bush_a", 3.2), ("places/bush_b", 3.2), ("places/tuft_a", 0.6)):
+for key, k in (("places/bush_a", 3.2), ("places/bush_b", 3.2), ("places/bush_c", 3.2), ("places/bush_d", 2.6), ("places/reed", 0.6), ("places/tuft_a", 0.6)):
     q = np.zeros((N, N), np.float32)
     for p in PLANTS.get(key, ()):
         q[int(round(p[2] - O)), int(round(p[0] - O))] += 1
@@ -551,7 +783,7 @@ for t in THINGS:
 sky -= np.clip(gaussian_filter(q, 1.0), 0, 0.45)
 curve = gaussian_filter(h, 5) - h
 sky -= np.clip(curve * 0.35, 0, 0.35)
-wetness = np.maximum(step(6.4, 4.2, off) * (Z < 446), step(4.0, 0.4, shore) * (port < 0.5) * (shore > -30))
+wetness = np.maximum(step(8.5, 4.2, off + soft(5, 59) * 1.2) * (Z < 446), step(4.0, 0.4, shore) * (port < 0.5) * (shore > -30))
 ruts = np.zeros((N, N), np.float32)
 detail = np.stack([big(sky.clip(0.25, 1)), big(wetness * 0.75), big(np.where(field > 0, 0.55 + 0.45 * np.sin(X * 2.6), 0) * 0.5)], 2)
 # Two wheel lines on every road, drawn on the fine picture itself.
@@ -599,9 +831,16 @@ print("wrecks", len(wrecks))
 
 # ---- For the rules ----
 h.tofile(os.path.join(OUT, "heights.bin"))
-blocked.tofile(os.path.join(OUT, "blocked.bin"))
 on_road = (road_d < 0.4) | (pave > 0.4) | (rect(140, -340, 392, -286) < 1)
+# Where nobody can get to, nobody is set down either: the top of a rock, a ledge.
+lab, cnt = label(blocked != 1)
+home = np.bincount(lab[lab > 0]).argmax()
+alone = (lab > 0) & (lab != home) & (house_d > 0.5)
+print("ledges nobody reaches: %.1f%% of the land" % (100 * alone[60:-60, 60:-60].mean()))
+blocked[alone] = 1
+REG.argmax(0)[:1024:4, :1024:4].astype(np.uint8).tofile(os.path.join(OUT, "region.bin"))
 (np.array(Image.fromarray(on_road[:1024, :1024].astype(np.uint8) * 255).resize((256, 256), Image.BOX)) > 90).astype(np.uint8).tofile(os.path.join(OUT, "road.bin"))
+blocked.tofile(os.path.join(OUT, "blocked.bin"))
 lvl.astype(np.float32).tofile(os.path.join(OUT, "river.bin"))
 rx.astype(np.float32).tofile(os.path.join(OUT, "river_x.bin"))
 index = {}
@@ -652,11 +891,10 @@ for i, (x, z) in enumerate(RUINS):
 VEHICLES = [["jeep", *spot(70, 372)], ["jeep", *spot(244, -278)], ["jeep", *spot(216, -290)], ["jeep", *spot(2, 112)], ["truck", *spot(110, 388)], ["truck", *spot(306, -290)], ["truck", *spot(196, -284)], ["motorbike", *spot(46, 345)], ["motorbike", *spot(-28, -40)], ["motorbike", *spot(338, 56)], ["motorbike", *spot(150, 280)],
             ["mule", *spot(-322, 372)], ["mule", *spot(-292, -8)], ["mule", *spot(-262, -326)], ["mule", *spot(-52, 208)], ["mule", *spot(118, 158)], ["mule", *spot(-222, 258)], ["mule", *spot(248, 28)]]
 # What can be looked through under the open sky: [what, x, y, z, turn, half its width, half its depth]. Only where a man can get to it.
-from scipy.ndimage import label
 OUTSIDE = {"well": "well", "boat_a": "boat", "boat_b": "boat", "haystack": "haystack", "house_ruin_a": "ruin", "house_ruin_b": "ruin", "house_ruin_c": "ruin", "cart": "cart", "stall_a": "stall", "stall_b": "stall",
            "tent_a": "tent", "tent_b": "tent", "wreck_a": "wreck", "wreck_b": "wreck", "barrel": "barrel", "crate_ammo": "crate_ammo"}
 lab, cnt = label(blocked != 1)
-home = lab[300 - O + 0, -392 - O] or lab[ZONES["harbour"]["spots"][0][1] - O, ZONES["harbour"]["spots"][0][0] - O]
+home = np.bincount(lab[lab > 0]).argmax()
 OUTDOOR = []
 for t in THINGS:
     if t[0] not in OUTSIDE:
@@ -679,6 +917,7 @@ json.dump({
     "outdoor": OUTDOOR,
     "origin": [O, O], "size": [N, N], "things": THINGS, "wire": WIRE, "index": index, "trunks": trunks, "cover": COVER, "hides": HIDES, "zones": ZONES, "vehicles": VEHICLES,
     "houses": [[n, x, round(y, 3), z, d, zone] for (n, x, z, d, zone), y in zip(HOUSES, FLOOR)], "buildings": B, "roads": {k: np.round(v[::4], 1).tolist() for k, v in LINES.items() if k not in ("quay", "back", "runway")},
+    "paths": [np.round(q[::3], 1).tolist() for q in PATHS], "peaks": {k: [v[0], round(at(v[0], v[1]), 1), v[1]] for k, v in bones.PEAKS.items()},
     "bridges": [[bx, bz, float(lvl[bz - O] + 1.75)] for bx, bz in BRIDGES], "piers": PIERS, "camp": spot(-392, 300), "crows": [[x + 5, z + 4] for x, z in RUINS] + [[x + 6, z + 5] for x, z in FARMS[::2]], "goats": [[[x - 11, z + 9], 3] for x, z in FARMS[1::2]],
 }, open(os.path.join(OUT, "land.json"), "w"), default=float)
 

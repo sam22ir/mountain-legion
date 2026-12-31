@@ -43,7 +43,11 @@ C. Food he makes himself
 
 Left out on purpose: broken bones, sickness, more hunger. He chose medium survival.
 
-## Terrain and land of the open mode: suggested to him on 31 Dec 2026, waiting for his choice
-Measured first: 89% of the walkable land is flatter than 15 degrees and 0.4% steeper than 30; 84% lies more than 60 m from any house; eight pictures from eight places look alike; patches of grass and stone have square edges.
-1. Shape: cliffs, ridges, gullies, terraces. 2. Five regions with their own ground, plants and light. 3. Better ground: no square edges, thicker grass, paths. 4. Landmarks. 5. A river with fords, a gorge, a waterfall, reeds.
-6. Fill the empty stretches: mule paths, stone walls, groves, huts. 7. Villages that differ. 8. The paper map follows (names of hills, paths, shading). Not larger yet.
+## Terrain and land of the open mode: he said "go ahead" on 31 Dec 2026
+DONE in 0.22: shape (cliffs, ridges, gullies, terraces), five regions with their own ground, plants and light, better ground, the paper map follows.
+NEXT, 0.23, agreed as the second half:
+1. Landmarks: an old fort, a lighthouse (the headland in the south-east is made for it), a cave, a quarry, a watermill, a waterfall.
+2. A better river: fords, a gorge, reeds.
+3. Fill the empty stretches: huts, groves, stone walls.
+4. Villages that differ.
+Not larger than 1 x 1 km yet.

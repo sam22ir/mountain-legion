@@ -59,6 +59,9 @@ var war := {}
 var words := ""
 var words_t := 0.0
 var place := ""
+## The region he is in, as he last heard its name, and how long he has been in another.
+var _part := -1
+var _part_t := 0.0
 var killer := ""
 var _seen_spare := 0
 var _seen_gun := ""
@@ -141,7 +144,56 @@ func _supply_list() -> void:
 	_supplies = []
 
 
+## The shape of the land changes now and then. An older save is set down on the new one: what lay on a spot that is rock now moves aside.
+const SHAPE := 2
+
+
+func _onto(p: Vector3, wide := 0, up := 0.0) -> Vector3:
+	var c := ground.cell(p)
+	for r in 60:
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) != r:
+					continue
+				var q := (c + Vector2i(x, y)).clamp(Vector2i(4, 4), ground.size - Vector2i(5, 5))
+				var here := Vector3(ground.origin.x + q.x, 0, ground.origin.y + q.y) if r > 0 else Vector3(p.x, 0, p.z)
+				var y0 := data.height(here.x, here.z)
+				var good := true
+				for a in range(-wide, wide + 1):
+					for b in range(-wide, wide + 1):
+						var w := (q + Vector2i(a, b)).clamp(Vector2i.ZERO, ground.size - Vector2i.ONE)
+						if ground.blocked[w.y * ground.size.x + w.x] != 0 or absf(data.height(here.x + a, here.z + b) - y0) > 1.2:
+							good = false
+							break
+					if not good:
+						break
+				if good:
+					return data.on_ground(here) + Vector3(0, up, 0)
+	return data.on_ground(p) + Vector3(0, up, 0)
+
+
+func _reshape(saved: Dictionary) -> void:
+	if saved.is_empty() or int(saved.get("shape", 1)) >= SHAPE:
+		return
+	if saved.has("at"):
+		saved["at"] = _onto(saved.at)
+	if saved.has("camp"):
+		saved.camp["at"] = _onto(saved.camp.at, 3)
+	for q: Dictionary in saved.get("piles", []):
+		q["at"] = _onto(q.at)
+	for q: Dictionary in saved.get("rides", []):
+		if not q.get("gone", false):
+			q["at"] = _onto(q.at, 1, 0.3)
+	for q: Dictionary in saved.get("crowd", []):
+		if q.get("at") is Vector3:
+			q["at"] = _onto(q.at)
+	for q: Dictionary in saved.get("traps", []):
+		q["at"] = _onto(q.at)
+	saved["shape"] = SHAPE
+
+
 func _people(saved: Dictionary) -> void:
+	_reshape(saved)
 	if saved.get("won", false):
 		saved = Front.renew(saved)
 		stats = saved.stats
@@ -226,7 +278,8 @@ func _people(saved: Dictionary) -> void:
 	elif fresh:
 		at = _beach()
 	land.settle(at)
-	_make_hero({}, at, 0.0)
+	# People are set down by how high above the ground they stand, not above the sea.
+	_make_hero({}, Vector3(at.x, clampf(at.y - data.height(at.x, at.z), 0.0, 3.0), at.z), 0.0)
 	hero.guns = {}
 	hero.grenades = 0
 	hero.bandages = 0
@@ -402,7 +455,7 @@ func _make_spots() -> void:
 		if _flags.has(z):
 			# For those a convoy brings.
 			for k in Convoy.MOST:
-				_spots.append({"zone": z, "i": n + k, "at": open_spot(_flags[z] + Vector3(7.0, 0, 0).rotated(Vector3.UP, k * 2.1 + 0.6)), "man": null, "dog": null, "extra": k})
+				_spots.append({"zone": z, "i": n + k, "at": open_spot(_flags[z] + Vector3(7.0, 0, 0).rotated(Vector3.UP, k * 2.1 + 0.6)) * Vector3(1, 0, 1), "man": null, "dog": null, "extra": k})
 
 
 func _left_in(z: String) -> int:
@@ -686,7 +739,7 @@ func _attacker(z: String, by: String, from: Vector3, to: Vector3, i: int, man :=
 	var p := Vector3(data.origin.x + c.x, 0, data.origin.y + c.y)
 	if by == "army":
 		# One place to go to, and there he stays.
-		var s := _soldier(p, [to + Vector3(i * 1.5 - 3.0, 0, 2.0)] as Array[Vector3], 0.0, man[1] if man else ["rifle", "smg", "rifle", "rifle", "rifle"][i], man[0] if man else ["soldier", "sergeant", "grenadier", "soldier", "soldier"][i], 9.0)
+		var s := _soldier(p * Vector3(1, 0, 1), [to + Vector3(i * 1.5 - 3.0, 0, 2.0)] as Array[Vector3], 0.0, man[1] if man else ["rifle", "smg", "rifle", "rifle", "rifle"][i], man[0] if man else ["soldier", "sergeant", "grenadier", "soldier", "soldier"][i], 9.0)
 		s.squad = "war"
 		s.pace = 2.6
 		s.wary = true
@@ -1955,7 +2008,41 @@ func light_sign() -> int:
 
 
 ## Hunger, thirst, cold and blood.
+## Should a gap between rocks ever hold him: he has pushed three ways for some seconds and stands where he stood. Then he is out.
+var _held_at := Vector3.INF
+var _held_t := 0.0
+var _held_ways := 0
+
+
+func _unstick(dt: float) -> void:
+	var p := hero.global_position
+	if riding or not hero.alive or p.distance_to(_held_at) > 1.0:
+		_held_at = p
+		_held_t = 0.0
+		_held_ways = 0
+		return
+	if hero.stick.length() < 0.5 or hero.busy > 0.0:
+		return
+	_held_t += dt
+	_held_ways |= 1 << (int(roundf(hero.stick.angle() / TAU * 8.0)) & 7)
+	var n := 0
+	for i in 8:
+		n += _held_ways >> i & 1
+	if _held_t < 5.0 or n < 3:
+		return
+	_held_t = 0.0
+	for r: float in [2.0, 3.0, 4.0, 5.5]:
+		for i in 12:
+			var q := data.on_ground(p + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 12.0))
+			if data.is_free(q) and absf(q.y - p.y) < r and ray(p + Vector3(0, 1.7, 0), q + Vector3(0, 1.2, 0), 1).is_empty() and ray(q + Vector3(0, 9.0, 0), q + Vector3(0, 0.4, 0), 1).is_empty():
+				hero.global_position = q + Vector3(0, 0.1, 0)
+				hero.reset_physics_interpolation()
+				return
+
+
 func _live(dt: float) -> void:
+	_unstick(dt)
+	land.breathe(hero.global_position, dt)
 	land.set_hour(clock)
 	weather.tick(dt)
 	front.tick()
@@ -2022,6 +2109,16 @@ func _live(dt: float) -> void:
 			glass.place_name(Tr.t("z_" + z), Tr.t("own_" + states[z].own))
 			if states[z].own == "army":
 				_patrol_t = maxf(_patrol_t, 60.0)
+	# Another kind of land, once he is well inside it: its name, and nothing more.
+	var part := ground.region_at(h)
+	_part_t = _part_t + dt if part != _part and z == "" else 0.0
+	if _part < 0:
+		_part = part
+	elif _part_t > 5.0 and glass._where_t <= 0.0:
+		_part = part
+		_part_t = 0.0
+		if not fought():
+			glass.place_name(Tr.t("r_" + LandData.REGIONS[part]), "")
 	_meet_t -= dt
 	if _meet_t <= 0.0:
 		_meet_t = _rng.randf_range(120.0, 230.0)
@@ -2661,7 +2758,7 @@ func _store(dead: bool, won := false) -> void:
 	var guns := {}
 	for g: String in hero.guns:
 		guns[g] = hero.in_mag if g == hero.gun else int(hero.guns[g].mag)
-	var d := {"mode": "land", "clock": clock, "states": states, "crowd": who, "rides": wheels, "piles": heaps, "emptied": emptied, "stats": stats,
+	var d := {"mode": "land", "shape": SHAPE, "clock": clock, "states": states, "crowd": who, "rides": wheels, "piles": heaps, "emptied": emptied, "stats": stats,
 		"pack": pack.keep(), "worn": worn, "fine": fine, "food": food, "water": water, "warm": warm, "bleeding": bleeding, "hp": hero.hp, "guns": guns, "gun": hero.gun, "riding": riding.id if riding else -1, "dead": dead}
 	if not dead:
 		d["at"] = hero.global_position if riding == null else riding.global_position

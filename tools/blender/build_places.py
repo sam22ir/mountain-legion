@@ -725,7 +725,7 @@ def olive(name, h, seed):
     k.save(name, soft_normals=(0, 0, h * 0.42))
 
 
-def bush(name, h, seed):
+def bush(name, h, seed, a_="leaf_bush_a", b_="leaf_bush_b"):
     k = Kit(seed)
     r = k.r
     n = 5
@@ -733,12 +733,12 @@ def bush(name, h, seed):
         a = math.pi * i / n + r.uniform(-0.15, 0.15)
         x = Vector((math.cos(a), math.sin(a), 0)) * h * 0.62
         off = Vector((-math.sin(a), math.cos(a), 0)) * r.uniform(-0.18, 0.18) * h
-        k.card(off, x, Vector((off.x * 0.6, off.y * 0.6, h)), "leaf_bush_a", shade=r.uniform(0.8, 1.05))
+        k.card(off, x, Vector((off.x * 0.6, off.y * 0.6, h)), a_, shade=r.uniform(0.8, 1.05))
     for i in range(3):
         a = r.uniform(0, 6.28)
         x = Vector((math.cos(a), math.sin(a), r.uniform(-0.2, 0.2))) * h * 0.55
         y = Vector((-math.sin(a), math.cos(a), r.uniform(-0.2, 0.3))) * h * 1.1
-        k.card(Vector((0, 0, h * (0.35 + 0.18 * i))) - y / 2, x, y, "leaf_bush_b", shade=0.75 + 0.12 * i)
+        k.card(Vector((0, 0, h * (0.35 + 0.18 * i))) - y / 2, x, y, b_, shade=0.75 + 0.12 * i)
     k.save(name, soft_normals=(0, 0, -h * 0.1))
 
 
@@ -767,6 +767,107 @@ def tuft(name, h, seed, count, spread, wide, bend, root, tip):
     k = Kit(seed)
     blades(k, count, spread, h, wide, bend, root, tip)
     k.save(name, corners=False)
+
+
+def oak(name, h, seed):
+    """Broad and old: the shade a whole patrol can sleep in."""
+    k = Kit(seed)
+    r = k.r
+    fork = Vector((0.12, -0.08, h * 0.30))
+    k.tube([(0, 0, -0.3), (0.10, 0.02, h * 0.14), fork], [0.42, 0.29, 0.24], "bark", 9)
+    tips = []
+    for i in range(6):
+        a = math.tau * i / 6 + r.uniform(-0.3, 0.3)
+        far = h * r.uniform(0.30, 0.40)
+        tip = fork + Vector((math.cos(a) * far, math.sin(a) * far, h * r.uniform(0.20, 0.36)))
+        mid = (fork + tip) / 2 + Vector((0, 0, h * 0.06))
+        k.tube([fork, mid, tip], [0.17, 0.11, 0.04], "bark", 6)
+        tips.append(tip)
+    tips += [fork + Vector((0, 0, h * 0.48)), fork + Vector((h * 0.16, h * 0.10, h * 0.42)), fork + Vector((-h * 0.15, -h * 0.12, h * 0.44))]
+    for t in tips:
+        for j in range(6):
+            u = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0.3, 0.7))).normalized()
+            s = h * r.uniform(0.17, 0.23)
+            x = u.orthogonal().normalized()
+            x.rotate(Matrix.Rotation(r.uniform(0, 6.28), 3, u))
+            k.card(t + u * s * 0.35 - u.cross(x) * s, x * s, u.cross(x) * s * 2, "leaf_oak", shade=0.62 + 0.42 * (0.5 + 0.5 * u.z))
+    k.save(name, soft_normals=(0, 0, h * 0.40))
+
+
+def column(name, h, seed, wide, leaf, trunk, low, count):
+    """A tree that goes straight up: a cypress is a flame of dark green, a poplar looser and lighter."""
+    k = Kit(seed)
+    r = k.r
+    k.tube([(0, 0, -0.3), (0.03, 0, h * 0.4), (0, 0.02, h * 0.92)], [trunk, trunk * 0.7, 0.02], "bark", 7)
+    for i in range(count):
+        t = i / (count - 1)
+        z = h * (low + (0.93 - low) * t)
+        a = i * 2.4 + r.uniform(-0.3, 0.3)
+        w = wide * math.sin(math.pi * min(0.10 + 0.86 * (1 - t) ** 0.72, 1) * 0.62 + 0.10)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        side = Vector((-math.sin(a), math.cos(a), 0))
+        high = h * r.uniform(0.17, 0.23)
+        at = Vector((0, 0, z - high * 0.45)) + d * w * r.uniform(0.18, 0.42)
+        k.card(at, side * w, Vector((d.x * w * 0.12, d.y * w * 0.12, high)), leaf, shade=(0.60 + 0.42 * t) * r.uniform(0.85, 1.08))
+        if i % 2:
+            # Seen from above it must be round, not a cross of cards.
+            tilt = Vector((d.x * 0.8, d.y * 0.8, 0.75)).normalized()
+            k.card(Vector((0, 0, z)) - tilt * w * 0.5, side * w * 0.9, tilt * w * 1.7, leaf, shade=(0.66 + 0.40 * t))
+    k.save(name, soft_normals=(0, 0, h * 0.30))
+
+
+def fern(name, seed):
+    """Fronds that hang outwards; no picture, only corners, like the grass."""
+    k = Kit(seed)
+    r = k.r
+    for i in range(9):
+        a = math.tau * i / 9 + r.uniform(-0.25, 0.25)
+        long = r.uniform(0.34, 0.50)
+        d, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+        g = r.uniform(0.75, 1.15)
+        rib = [d * long * t + Vector((0, 0, 0.30 * math.sin(math.pi * min(t * 0.80 + 0.06, 1)))) for t in (0.05, 0.28, 0.52, 0.76, 1.0)]
+        wide = [0.015, 0.075, 0.090, 0.055, 0.0]
+        for j in range(4):
+            c0, c1 = 0.35 + 0.16 * j, 0.35 + 0.16 * (j + 1)
+            for q in (-1, 1):
+                p = [rib[j], rib[j + 1], rib[j + 1] + s * q * wide[j + 1] + Vector((0, 0, -0.02)) + d * 0.02, rib[j] + s * q * wide[j] + Vector((0, 0, -0.02)) + d * 0.02]
+                f = k.face([k.bm.verts.new(x) for x in (p if q > 0 else p[::-1])], "blade", [(0, 0)] * 4, smooth=True)
+                for l in f.loops:
+                    c = c0 if (l.vert.co - rib[j]).length < (l.vert.co - rib[j + 1]).length else c1
+                    l[k.col] = (0.17 * g * c, 0.27 * g * c, 0.075 * g * c, 1)
+    k.save(name, corners=False)
+
+
+def reed(name, seed):
+    k = Kit(seed)
+    r = k.r
+    blades(k, 15, 0.30, 1.75, 0.045, 0.30, (0.09, 0.095, 0.035), (0.33, 0.33, 0.14))
+    for i in range(5):
+        a, d = r.uniform(0, math.tau), r.uniform(0.02, 0.26)
+        foot = Vector((math.cos(a) * d, math.sin(a) * d, 0))
+        top = foot + Vector((r.gauss(0, 0.10), r.gauss(0, 0.10), r.uniform(1.55, 2.0)))
+        for turn in (0, 1.57):
+            s = Vector((math.cos(turn), math.sin(turn), 0))
+            k.face([k.bm.verts.new(p) for p in (foot - s * 0.008, foot + s * 0.008, top + s * 0.006, top - s * 0.006)], "blade", [(0, 0)] * 4, shade=(0.24, 0.22, 0.09))
+            k.face([k.bm.verts.new(p) for p in (top - s * 0.020, top + s * 0.020, top + s * 0.030 + Vector((0, 0, 0.15)), top + Vector((0.03, 0, 0.32)))], "blade", [(0, 0)] * 4, shade=(0.40, 0.29, 0.16))
+    k.save(name, corners=False)
+
+
+def lavender():
+    k = Kit(12)
+    r = k.r
+    blades(k, 13, 0.15, 0.22, 0.020, 0.55, (0.09, 0.10, 0.055), (0.27, 0.29, 0.16))
+    for i in range(15):
+        a, d = r.uniform(0, math.tau), r.uniform(0.02, 0.19)
+        foot = Vector((math.cos(a) * d * 0.5, math.sin(a) * d * 0.5, 0.08))
+        top = Vector((math.cos(a) * d * 1.3, math.sin(a) * d * 1.3, r.uniform(0.28, 0.40)))
+        s = Vector((-math.sin(a), math.cos(a), 0))
+        g = r.uniform(0.75, 1.2)
+        k.face([k.bm.verts.new(p) for p in (foot - s * 0.004, foot + s * 0.004, top + s * 0.004, top - s * 0.004)], "blade", [(0, 0)] * 4, shade=(0.17, 0.19, 0.09))
+        tip = top + (top - foot).normalized() * 0.10
+        for w in (s, s.cross(Vector((0, 0, 1)))):
+            k.face([k.bm.verts.new(p) for p in (top - (top - foot) * 0.18, top + w * 0.017, tip, top - w * 0.017)], "blade", [(0, 0)] * 4, shade=(0.30 * g, 0.17 * g, 0.42 * g))
+    k.save("lavender", corners=False)
 
 
 def flower():
@@ -1075,6 +1176,12 @@ ALL = {
     "mast": lambda n: mast(), "truck": lambda n: truck(), "bridge": lambda n: bridge(), "cell": lambda n: cell(),
     "pine_a": lambda n: pine(n, 8.0, 1), "pine_b": lambda n: pine(n, 6.2, 2), "pine_c": lambda n: pine(n, 9.5, 5),
     "olive_a": lambda n: olive(n, 4.6, 3), "olive_b": lambda n: olive(n, 3.8, 9), "bush_a": lambda n: bush(n, 1.25, 4), "bush_b": lambda n: bush(n, 0.9, 6),
+    "oak_a": lambda n: oak(n, 6.6, 14), "cypress": lambda n: column(n, 8.6, 21, 0.92, "leaf_cypress", 0.15, 0.10, 30), "poplar": lambda n: column(n, 10.5, 22, 1.35, "leaf_poplar", 0.19, 0.20, 30),
+    "bush_c": lambda n: bush(n, 1.15, 17, "leaf_oak", "leaf_oak"), "bush_d": lambda n: bush(n, 0.95, 19, "leaf_thorn", "leaf_thorn"),
+    "fern": lambda n: fern(n, 31), "reed": lambda n: reed(n, 32), "lavender": lambda n: lavender(),
+    "tuft_d": lambda n: tuft(n, 0.34, 41, 26, 0.30, 0.028, 0.70, (0.045, 0.085, 0.022), (0.21, 0.33, 0.085)),
+    "tuft_e": lambda n: tuft(n, 0.27, 42, 20, 0.20, 0.022, 0.80, (0.16, 0.115, 0.055), (0.55, 0.42, 0.20)),
+    "dune": lambda n: tuft(n, 0.62, 43, 22, 0.16, 0.020, 0.62, (0.13, 0.125, 0.065), (0.46, 0.45, 0.25)),
     "tuft_a": lambda n: tuft(n, 0.52, 1, 26, 0.24, 0.026, 0.42, (0.14, 0.108, 0.048), (0.44, 0.355, 0.175)),
     "tuft_b": lambda n: tuft(n, 0.24, 2, 24, 0.30, 0.026, 0.75, (0.065, 0.082, 0.028), (0.29, 0.31, 0.105)),
     "tuft_c": lambda n: tuft(n, 0.36, 7, 20, 0.12, 0.024, 0.85, (0.10, 0.10, 0.040), (0.44, 0.40, 0.17)),

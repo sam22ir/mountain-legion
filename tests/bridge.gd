@@ -35,7 +35,7 @@ func _ready() -> void:
 	g.hud.set_meta("bot", true)
 	g.hud.touch = true
 	await wait(0.5)
-	for b: Array in g.ground.bridges:
+	for b: Array in g.ground.bridges if not OS.get_cmdline_user_args().has("only=holes") else []:
 		for way: int in [1, -1]:
 			for side: float in [0.0, 0.9, -0.9]:
 				for how: String in ["walk", "low", "run"]:
@@ -109,6 +109,10 @@ func _ready() -> void:
 		h.stick = Vector2.ZERO
 		bad += 0 if t < 9.0 else 1
 		print("LOG %s pier %s: got to %.1f" % ["ok  " if t < 9.0 else "FAIL", q, h.global_position.z])
+	await _holes()
+	if OS.get_cmdline_user_args().has("only=holes"):
+		get_tree().quit(1 if bad else 0)
+		return
 	await _roads()
 	# A convoy finds its way between any two places, and through no house.
 	var lost := []
@@ -242,3 +246,57 @@ func _doors() -> void:
 				fails.append([q[0], Vector2i(q[1], q[3]), d, snappedf((h.global_position - at).dot(dir), 0.1)])
 	bad += 0 if fails.is_empty() else 1
 	print("LOG %s %d doors: %s" % ["ok  " if fails.is_empty() else "FAIL", n, fails])
+
+
+## Nowhere between the rocks may hold him: from each of these spots he must get 3 m away by himself.
+func _holes() -> void:
+	var h := g.hero
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var spots: Array[Vector2] = [Vector2(-261.3, -37.8), Vector2(349, -401)]
+	while spots.size() < 420:
+		var p := Vector2(dice.randf_range(-455, 455), dice.randf_range(-455, 390))
+		var at := Vector3(p.x, 0, p.y)
+		if not g.ground.is_free(at):
+			continue
+		# Mostly where it is steep near by.
+		var y := g.data.height(p.x, p.y)
+		var steep := 0.0
+		for k in 8:
+			var o := Vector2.from_angle(k * TAU / 8.0) * 3.0
+			steep = maxf(steep, absf(g.data.height(p.x + o.x, p.y + o.y) - y))
+		if steep > 1.4 or dice.randf() < 0.04:
+			spots.append(p)
+	var held := []
+	for p in spots:
+		h.hp = h.max_hp
+		g.food = 100.0
+		g.water = 100.0
+		g.warm = 100.0
+		g._starting = true
+		h.global_position = Vector3(p.x, g.data.height(p.x, p.y) + 0.15, p.y)
+		g.land.settle(h.global_position)
+		for i in 3:
+			await get_tree().physics_frame
+		calm_down()
+		g._starting = false
+		var out := false
+		for k in 8:
+			for i in 55:
+				h.stick = Vector2.from_angle(k * TAU / 8.0)
+				await get_tree().physics_frame
+			if Vector2(h.global_position.x, h.global_position.z).distance_to(p) > 3.0:
+				out = true
+				break
+			if k == 7 and not out:
+				# The game itself lets him out after five seconds of trying.
+				for i in 420:
+					h.stick = Vector2.from_angle(i * 0.05)
+					await get_tree().physics_frame
+				out = Vector2(h.global_position.x, h.global_position.z).distance_to(p) > 1.5
+				print("LOG let out at ", p, " ", out)
+		h.stick = Vector2.ZERO
+		if not out:
+			held.append(Vector2i(p))
+	bad += 0 if held.is_empty() else 1
+	print("LOG %s %d spots among the rocks, held at: %s" % ["ok  " if held.is_empty() else "FAIL", spots.size(), held])

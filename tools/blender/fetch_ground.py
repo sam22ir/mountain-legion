@@ -26,6 +26,11 @@ GROUND = {
     "g_bed": ("ganges_river_pebbles", 30, 0.42, 0.85, (1.0, 1.0, 0.98)),
     "g_pave": ("cobblestone_floor_08", 18, 0.40, 0.55, (1.04, 0.99, 0.92)),
     "g_sand": ("coast_sand_01", 10, 0.52, 0.60, (1.06, 0.99, 0.88)),
+    # The regions of the open land: under pines, red earth of the dry hills, dead grass, a meadow by the river.
+    "g_needles": ("mud_forest", 16, 0.28, 0.52, (1.03, 0.98, 0.88)),
+    "g_red": ("red_mud_stones", 18, 0.44, 0.44, (1.07, 0.98, 0.84)),
+    "g_straw": ("withered_grass", 14, 0.50, 0.90, (1.06, 0.98, 0.74)),
+    "g_meadow": ("leafy_grass", 14, 0.36, 0.90, (0.92, 1.06, 0.74)),
     "g_burnt": ("burned_ground_01", 18, 0.13, 0.55, (0.98, 1.0, 1.04)),
 }
 
@@ -46,6 +51,9 @@ def make(name, pid, deep, bright, colour, tint):
     c = lin(pic(key))
     n = pic("nor_gl") * 2 - 1
     h = pic("Displacement")[..., 0]
+    if name in ("g_needles", "g_red", "g_straw", "g_meadow"):
+        # Some lie on a slope from one edge of the picture to the other: where it repeats there would be a step, and a straight line on the ground.
+        h = h - gaussian_filter(h, 70, mode="nearest")
     h = (h - np.percentile(h, 1)) / max(np.percentile(h, 99) - np.percentile(h, 1), 1e-3)
     h = np.clip(h, 0, 1)
     # Wide patches of light and dark would show how often the picture repeats.
@@ -72,6 +80,14 @@ def make(name, pid, deep, bright, colour, tint):
     c = (g + (c - g) * colour) * np.array(tint)
     c *= lin(np.float32(bright)) / (c @ np.array([0.3, 0.59, 0.11])).mean()
     out = np.concatenate([gam(c), h[..., None]], 2)
+    if name in ("g_needles", "g_red", "g_straw", "g_meadow"):
+        # And some do not close at all. Round the rim the picture's own middle is laid over it, the higher dots first.
+        other = np.roll(out, (SIDE // 2, SIDE // 2), (0, 1))
+        t = np.abs(np.linspace(-1, 1, SIDE))
+        rim = np.clip((np.maximum(t[:, None], t[None, :]) - 0.70) / 0.24, 0, 1)
+        k = np.clip((rim * 2 - 1) * 1.5 + 0.5 + (other[..., 3] - out[..., 3]) * 0.8, 0, 1) * (rim > 0)
+        k = np.where(rim >= 1, 1, k)[..., None]
+        out = out * (1 - k) + other * k
     Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{OUT}/{name}.webp", quality=88, exact=True)
     print("GROUND", name, np.round(out[..., :3].reshape(-1, 3).mean(0), 2))
 

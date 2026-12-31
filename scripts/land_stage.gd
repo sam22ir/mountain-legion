@@ -14,7 +14,11 @@ const HIGH := {"tent_a": 2.0, "tent_b": 2.4, "truck": 2.5, "well": 0.85, "bags_a
 const HALF := {"tent_a": [1.9, 2.6], "tent_b": [2.4, 3.3], "truck": [1.25, 3.4], "well": [1.05, 1.05], "bags_a": [1.45, 0.40], "wall_a": [2.05, 0.35], "wall_b": [2.05, 0.35], "mast": [0.45, 0.45], "flag": [0.2, 0.2], "haystack": [1.2, 1.2], "woodpile": [0.9, 0.6],
 	"washing": [2.2, 0.1], "cart": [1.1, 1.6], "grave": [0.5, 1.1], "pen": [2.0, 0.12], "fountain": [2.0, 2.0], "stall_a": [1.3, 0.55], "stall_b": [1.3, 0.55], "fuel": [1.2, 0.4], "lighthouse": [2.1, 2.1], "street_lamp": [0.12, 0.12], "bench": [0.5, 0.2],
 	"crate_wood": [0.4, 0.4], "crate_ammo": [0.62, 0.32], "barrel": [0.3, 0.3], "cactus_a": [0.7, 0.5], "cactus_b": [0.5, 0.4], "wreck_a": [0.8, 1.7], "wreck_b": [1.1, 3.1]}
-const SHAPED := ["bridge", "pier", "tower", "plane", "house_ruin_a", "house_ruin_b", "house_ruin_c", "boulder_a", "boulder_c", "water_tower", "boat_a", "boat_b"]
+const SHAPED := ["bridge", "pier", "tower", "plane", "house_ruin_a", "house_ruin_b", "house_ruin_c", "boulder_a", "boulder_b", "boulder_c", "boulder_d", "dead_trunk", "stump", "cliff_a", "water_tower", "boat_a", "boat_b"]
+## Whose leaves are thinned for their shadow.
+const TREES := ["pine", "olive", "oak", "cypress", "poplar"]
+## Grass and the like: no shadow of its own, and fewer of it on a slower phone.
+const GRASS := ["tuft", "dune", "fern", "reed", "lavender"]
 const NO_SHADOW := ["runway", "runway_line", "grave"]
 
 var land: LandData
@@ -88,7 +92,7 @@ func _remember() -> void:
 	for w: String in names:
 		var m: Mesh = load("res://world/mesh/%s.res" % w.replace("/", "_"))
 		_kept.append(m)
-		if w.contains("pine") or w.contains("olive"):
+		if _is(w, TREES):
 			_bare(m)
 
 
@@ -313,7 +317,16 @@ func _plan(k: Vector2i) -> void:
 
 
 static func _is_small(what: String) -> bool:
-	return what.contains("tuft") or what.contains("rock") or what.contains("flower")
+	return _is(what, GRASS) or what.contains("rock") or what.contains("flower")
+
+
+static func _is(what: String, names: Array) -> bool:
+	return names.any(func(n: String) -> bool: return what.contains(n))
+
+
+## What a man hides in stays thick enough to be believed.
+func _share(what: String) -> float:
+	return maxf(_part, 0.6) if what.contains("tuft_a") or what.contains("reed") else _part
 
 
 func _plants_of(what: String, at: Array) -> Node3D:
@@ -324,11 +337,11 @@ func _plants_of(what: String, at: Array) -> Node3D:
 	mi.multimesh = mm
 	if _is_small(what):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if what.contains("tuft"):
-		var p := maxf(_part, 0.6) if what.contains("tuft_a") else _part
+	if _is(what, GRASS):
+		var p := _share(what)
 		mm.visible_instance_count = -1 if p >= 1.0 else ceili(mm.instance_count * p)
 		mi.set_meta("tuft", what)
-	if what.contains("pine") or what.contains("olive"):
+	if _is(what, TREES):
 		var si := MultiMeshInstance3D.new()
 		si.multimesh = _spread(_bare(mesh), buf)
 		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -642,14 +655,47 @@ func _rooms(where: Vector3) -> void:
 
 
 func thin(part: float) -> void:
-	_part = part
+	# The meadows of the open land are thicker than the story's: a phone draws a little less of them, about as many blades as in the village.
+	_part = part if part >= 1.0 else part * 0.85
 	for m: MultiMeshInstance3D in get_node("Valley").find_children("*", "MultiMeshInstance3D", true, false):
 		if m.has_meta("tuft"):
-			var k := maxf(part, 0.6) if String(m.get_meta("tuft")).contains("tuft_a") else part
+			var k := _share(m.get_meta("tuft"))
 			m.multimesh.visible_instance_count = -1 if k >= 1.0 else ceili(m.multimesh.instance_count * k)
 
 
 # ---------------------------------------------------------------- the hour
+
+## The air of each region: mist, how far it lets one see, sun, how light the shade is, colour. In the order of LandData.REGIONS.
+const AIR := [
+	{"fog": Color(0.50, 0.57, 0.61), "near": 21.0, "far": 84.0, "sun": Color(0.95, 0.97, 1.0), "light": 0.94, "shade": 1.5, "full": 1.06},
+	{"fog": Color(0.74, 0.63, 0.50), "near": 25.0, "far": 96.0, "sun": Color(1.0, 0.96, 0.88), "light": 1.04, "shade": 0.95, "full": 1.00},
+	{"fog": Color(0.62, 0.62, 0.60), "near": 26.0, "far": 100.0, "sun": Color(1, 1, 1), "light": 1.0, "shade": 1.0, "full": 1.10},
+	{"fog": Color(0.55, 0.64, 0.60), "near": 21.0, "far": 88.0, "sun": Color(0.97, 1.0, 0.95), "light": 0.97, "shade": 1.08, "full": 1.12},
+	{"fog": Color(0.66, 0.71, 0.74), "near": 32.0, "far": 118.0, "sun": Color(1.0, 0.99, 0.97), "light": 1.07, "shade": 1.0, "full": 1.06}]
+## How much of each region is in the air now.
+var airs: Array[float] = []
+
+
+## He walks from one region into another: the light follows him within half a minute.
+func breathe(where: Vector3, dt: float) -> void:
+	var here := land.region_at(where)
+	if airs.is_empty():
+		for i in AIR.size():
+			airs.append(1.0 if i == here else 0.0)
+		return
+	for i in AIR.size():
+		airs[i] = move_toward(airs[i], 1.0 if i == here else 0.0, dt / 14.0)
+
+
+func _air(what: String) -> Variant:
+	var sum := 0.0
+	var out: Variant = null
+	for i in airs.size():
+		if airs[i] > 0.0:
+			sum += airs[i]
+			out = AIR[i][what] * airs[i] if out == null else out + AIR[i][what] * airs[i]
+	return AIR[2][what] if out == null else out / sum
+
 
 static func gloom_at(h: float) -> float:
 	return clampf(1.0 - smoothstep(4.8, 6.6, h) + smoothstep(18.8, 20.6, h), 0.0, 1.0)
@@ -664,7 +710,8 @@ func set_hour(h: float) -> void:
 	if gloom < 0.5:
 		sun.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(52.0), 0)
 		sun.light_color = Color(1.0, 0.90, 0.74).lerp(Color(1.0, 0.52, 0.30), low)
-		sun.light_energy = lerpf(2.3, 0.0, low * low)
+		sun.light_color *= _air("sun")
+		sun.light_energy = lerpf(2.3 * float(_air("light")), 0.0, low * low)
 		sun.directional_shadow_max_distance = 40.0
 	else:
 		var m := (gloom - 0.5) * 2.0
@@ -674,11 +721,13 @@ func set_hour(h: float) -> void:
 		sun.directional_shadow_max_distance = 32.0
 	env.background_color = Color(0.60, 0.60, 0.58).lerp(Color(0.030, 0.045, 0.075), gloom)
 	env.ambient_light_color = Color(0.50, 0.465, 0.42).lerp(Color(0.34, 0.44, 0.60), gloom)
-	env.ambient_light_energy = lerpf(0.70, 0.34 if fresh else 0.22, gloom)
-	env.fog_light_color = Color(0.62, 0.62, 0.60).lerp(Color(0.70, 0.48, 0.36), low * (1.0 - gloom)).lerp(Color(0.042, 0.062, 0.100), smoothstep(0.25, 1.0, gloom))
-	env.fog_depth_begin = lerpf(26.0, 20.0, gloom)
-	env.fog_depth_end = lerpf(100.0, 82.0, gloom)
+	env.ambient_light_energy = lerpf(0.70 * float(_air("shade")), 0.34 if fresh else 0.22, gloom)
+	var mist: Color = _air("fog")
+	mist.a = 1.0
+	env.fog_light_color = mist.lerp(Color(0.70, 0.48, 0.36), low * (1.0 - gloom)).lerp(Color(0.042, 0.062, 0.100), smoothstep(0.25, 1.0, gloom))
+	env.fog_depth_begin = lerpf(_air("near"), 20.0, gloom)
+	env.fog_depth_end = lerpf(_air("far"), 82.0, gloom)
 	env.glow_intensity = lerpf(0.55, 0.8, gloom)
-	env.adjustment_saturation = lerpf(1.10, 1.0, gloom)
+	env.adjustment_saturation = lerpf(_air("full"), 1.0, gloom)
 	env.adjustment_contrast = lerpf(1.24, 1.12, gloom) if fresh else lerpf(1.06, 1.04, gloom)
 	RenderingServer.global_shader_parameter_set("night", gloom)
