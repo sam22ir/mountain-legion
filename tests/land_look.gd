@@ -295,6 +295,23 @@ func _ready() -> void:
 		g.states.east.own = "other"
 		g.camp = {"at": Vector3(-396, 4, 296), "yaw": 0.0, "chest": Bag.make(28)}
 		main._map()
+	elif todo.begins_with("men"):
+		# men, men:orders (the words open), men:attack, men:down
+		g.front.fame = 9
+		for q: Array in [["Said", "medic", "rifle", "farmer"], ["Arezki", "scout", "rifle", "drifter_a"], ["Kaci", "gunner", "lmg", "drifter_b"], ["Lounes", "", "smg", "drifter_c"], ["Farid", "", "", "yanis"]]:
+			g.men.enlist({"called": q[0], "who": q[3], "trade": q[1]}, g.hero.global_position + Vector3(randf_range(-3, 3), 0, randf_range(1, 4)), true, q[2])
+		await get_tree().create_timer(2.5).timeout
+		if todo == "men:orders":
+			(g.hud as LandHud)._do("phrase")
+		elif todo == "men:down":
+			g.team()[3]._go_down()
+		elif todo == "men:attack":
+			for i in 3:
+				var s := g._soldier(g.hero.global_position * Vector3(1, 0, 1) + Vector3(i * 5 - 5, 0, -14), [] as Array[Vector3], PI, "rifle", "soldier")
+				s.beat_look = PI
+				s._yaw = PI
+			g.men.order("o_attack")
+			await get_tree().create_timer(3.0).timeout
 	elif todo == "title":
 		main._title()
 	elif todo == "fell":

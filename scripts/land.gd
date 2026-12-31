@@ -105,6 +105,7 @@ var ruse: Ruse
 var traps: Traps
 var scout: Scout
 var sites: Sites
+var men: Men
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
 var _woods: Array[Dictionary] = []
 var _wood := {}
@@ -237,6 +238,9 @@ func _people(saved: Dictionary) -> void:
 		var z := ground.zone_at(Vector3(t[1], 0, t[3]), 4.0)
 		if z != "":
 			_flags[z] = Vector3(t[1], t[2], t[3])
+	men = Men.new()
+	men.g = self
+	add_child(men)
 	front = Front.new()
 	front.g = self
 	add_child(front)
@@ -899,7 +903,7 @@ func _newcomer(i: int, away: Vector3) -> Dictionary:
 			b.add(q[0], q[1])
 	b.add("rounds", _rng.randi_range(6, 16))
 	var luck := _rng.randf()
-	return {"id": i, "called": NAMES[(i * 3 + _rng.randi() % 3) % NAMES.size()], "who": FACES[i % FACES.size()], "temper": [0, 1, 2, 0, 1, 1, 2, 0, 1, 0, 2, 1, 0, 1][i % 14], "bond": "new", "trust": 0, "bag": b.keep(),
+	return {"id": i, "trade": ["", "medic", "", "scout", "", "gunner", ""][_rng.randi() % 7], "called": NAMES[(i * 3 + _rng.randi() % 3) % NAMES.size()], "who": FACES[i % FACES.size()], "temper": [0, 1, 2, 0, 1, 1, 2, 0, 1, 0, 2, 1, 0, 1][i % 14], "bond": "new", "trust": 0, "bag": b.keep(),
 		"gun": "rifle" if luck < 0.7 else ("smg" if luck < 0.85 else ""), "hp": 100.0, "met": false, "at": data.on_ground(Vector3(at.x, 0, at.y)), "trail": PackedVector2Array(), "trail_i": 0, "stay": Vector3.INF}
 
 
@@ -1215,14 +1219,9 @@ func ward() -> Comrade:
 	return null
 
 
+## All of them are on the glass: LandHud._men().
 func ward_sign() -> Array:
-	var c: Stranger = ward()
-	if c == null:
-		var t := team()
-		if t.is_empty():
-			return []
-		c = t[0]
-	return [c.called, ceili(c.bleed) if c.bleed >= 0.0 else -1, roundi(c.hp)]
+	return []
 
 
 func on_down(c: Comrade) -> void:
@@ -2077,6 +2076,7 @@ func _live(dt: float) -> void:
 	_shelves()
 	camping.tick()
 	sites.tick(dt)
+	men.tick(dt)
 	_wood = {}
 	for w in _woods:
 		if absf(w.at.x - hero.global_position.x) < 2.6 and Vector2(w.at.x - hero.global_position.x, w.at.z - hero.global_position.z).length() < 2.3 and not emptied.has(w.id):
@@ -2296,7 +2296,9 @@ func _story_action(h: Vector3) -> Dictionary:
 			return {"key": "do_camp", "do": func() -> void: glass.open_camp()}
 	if not hunted() and market.near(h).size():
 		return {"key": "do_trade", "do": func() -> void: glass.open_trade(market.near(hero.global_position))}
-	here = front.at_hand(h)
+	here = men.at_hand(h)
+	if here.is_empty():
+		here = front.at_hand(h)
 	if here.size():
 		return here
 	var r := _near_ride()
@@ -2473,6 +2475,8 @@ func _is_foe(p: Person) -> bool:
 
 ## Strangers hear a shot as well as any soldier.
 func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
+	if loud and by == hero and men:
+		men.shot()
 	radius *= weather.hush(loud)
 	if not loud:
 		radius *= sites.hush(at)

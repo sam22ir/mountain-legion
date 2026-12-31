@@ -12,8 +12,6 @@ var land: Land:
 var called := ""
 ## So many cigarettes win a careful man over.
 const SMOKES := 4
-## So many walk with the hero.
-const MOST := 3
 ## What he can do better than others: "", "medic", "scout" or "gunner".
 var trade := ""
 var temper := Temper.KIND
@@ -68,6 +66,10 @@ func say(key: String) -> void:
 	land.speak(self, key)
 
 
+func steady() -> float:
+	return 0.55 if trade == "gunner" else 1.0
+
+
 func aimed_at() -> bool:
 	return game.hero.alive and game.hero.aiming and game.hero.target == self
 
@@ -103,7 +105,7 @@ func hear_words(key: String) -> void:
 			elif temper == Temper.KILLER:
 				mask = randf_range(4.0, 9.0)
 				_calm("r_lie")
-			elif land.team().size() + land.away().size() >= MOST:
+			elif not land.men.room():
 				say("r_many")
 			elif temper == Temper.KIND or trust >= 1 or land.front.fame >= Front.FAME_JOIN:
 				# The careful ones come too once they have heard of him.
@@ -223,7 +225,14 @@ func join_hero() -> void:
 	mask = -1.0
 	quiet = true
 	legs = 6.0
-	offset = [Vector3(-1.5, 0, 1.6), Vector3(1.5, 0, 1.8), Vector3(0.1, 0, 2.6)][land.team().size() % 3]
+	hold_fire = land.men != null and land.men.calm
+	# The first place at his side that nobody has: men come and go.
+	var taken: Array = land.team().filter(func(c: Comrade) -> bool: return c != self).map(func(c: Comrade) -> Vector3: return c.offset)
+	offset = Men.PLACES[-1]
+	for at: Vector3 in Men.PLACES:
+		if not at in taken:
+			offset = at
+			break
 	land.on_joined(self)
 
 
@@ -338,7 +347,8 @@ func _nearest_army() -> Person:
 func think(delta: float) -> void:
 	words_t = maxf(words_t - delta, 0.0)
 	if bond == "ally":
-		super(delta)
+		if not land.men.leads(self, delta):
+			super(delta)
 		return
 	_think -= delta
 	_react = maxf(_react - delta, 0.0)

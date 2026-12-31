@@ -570,11 +570,15 @@ func _tell(s: Dictionary, box: Control) -> Array:
 				var e: Dictionary = s.away.errand
 				word = "m_coming" if e.what == "back" else ("m_at_" + e.what if e.get("there", false) else "m_going")
 				_fact(box, "men", Tr.t(word))
+				if s.away.get("trade", "") != "":
+					_fact(box, Men.icon(s.away.trade), Tr.t("trade_" + s.away.trade))
 				return [s.away.called, Tr.t("m_friend"), Look.FRIEND]
 			var c: Comrade = s.who
 			var there := c.hold_at != Vector3.INF and c.hold_at.distance_to(c.global_position) < 2.5
 			word = "m_with" if c.hold_at == Vector3.INF else (("m_at_" + (c.errand if c.errand != "" else "wait")) if there else "m_going")
 			_fact(box, "men", Tr.t(word))
+			if c is Stranger and (c as Stranger).trade != "":
+				_fact(box, Men.icon((c as Stranger).trade), Tr.t("trade_" + (c as Stranger).trade))
 			_fact(box, "medic", "%d %%" % roundi(clampf(c.hp / c.max_hp, 0.0, 1.0) * 100.0), Look.SIGNAL if c.hp < 40.0 else Look.ASH)
 			return [game.called(c), Tr.t("m_friend"), Look.FRIEND]
 		"pin":

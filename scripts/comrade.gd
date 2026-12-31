@@ -13,6 +13,10 @@ var gentle := false
 ## Holds his fire until the shooting has begun or he is told whom to take.
 var quiet := false
 var prey: Person = null
+## Not one shot, whatever happens, until he is told otherwise.
+var hold_fire := false
+## 0..1: he shoots faster than well, to keep heads down.
+var eager := 0.0
 ## What he was sent to do from the map: "", "wait", "watch" or "attack"; told: he has said that he is there.
 var errand := ""
 var told := false
@@ -28,6 +32,12 @@ var _down := 0.0
 var _think := 0.0
 var _peek := 0.0
 var _far := 0.0
+var _shots := 0
+
+
+## Smaller for one who knows his gun.
+func steady() -> float:
+	return 1.0
 
 
 func _ready() -> void:
@@ -101,7 +111,7 @@ func think(delta: float) -> void:
 		return
 	if prey and (not is_instance_valid(prey) or not prey.alive):
 		prey = null
-	if prey and gun != "":
+	if prey and gun != "" and not hold_fire:
 		foe = prey
 		if prey is Soldier and prey._duck > 0.25 and prey.global_position.distance_to(global_position) > 6.0 and _flank(delta):
 			return
@@ -113,7 +123,7 @@ func think(delta: float) -> void:
 			walk_to(prey.global_position, 3.6, delta, 3.0)
 		return
 	var lag := leader.global_position.distance_to(global_position) if leader and hold_at == Vector3.INF else 0.0
-	if fighting and gun != "" and (not quiet or game._heat > 0.05) and lag < 13.0:
+	if fighting and gun != "" and not hold_fire and (not quiet or game._heat > 0.05) and lag < 13.0:
 		if _think <= 0.0:
 			_think = 0.25
 			_pick()
@@ -135,6 +145,9 @@ func think(delta: float) -> void:
 			spot = leader.global_position
 		var d := spot.distance_to(global_position)
 		_far = 1.0 if d > 2.2 else (0.0 if d < 0.9 else _far)
+		# Two men never stand in one place: each goes on to his own.
+		if d > 0.4 and _far < 0.5 and spot != leader.global_position and game.team().any(func(c: Comrade) -> bool: return c != self and c.global_position.distance_squared_to(global_position) < 0.36):
+			_far = 1.0
 		if _far > 0.5:
 			walk_to(spot, clampf(d * 1.2, 1.6, legs) if not leader.low else 2.0, delta, 0.8)
 		else:
@@ -182,7 +195,7 @@ func _fight(delta: float) -> void:
 	_peek -= delta
 	if _peek <= 0.0:
 		low = not low
-		_peek = randf_range(0.8, 1.5) if low else randf_range(1.4, 2.4)
+		_peek = (randf_range(0.8, 1.5) if low else randf_range(1.4, 2.4)) * (1.0 if eager <= 0.0 else (0.4 if low else 1.8))
 	if in_mag <= 0 and reloading <= 0.0:
 		spare = 30
 		reload()
@@ -192,5 +205,12 @@ func _fight(delta: float) -> void:
 		return
 	focus = 0.8
 	# He leaves the hero work to do.
-	if shoot_at(foe.chest(), 4.5):
-		cool += randf_range(0.5, 1.4)
+	if shoot_at(foe.chest(), 4.5 * steady() * lerpf(1.0, 1.35, eager)):
+		_shots += 1
+		if gun in ["smg", "lmg"]:
+			# Short bursts.
+			if _shots >= (9 if gun == "lmg" else 5):
+				_shots = 0
+				cool += randf_range(0.6, 1.3) * steady() * lerpf(1.0, 0.45, eager)
+		else:
+			cool += randf_range(0.5, 1.4) * steady() * lerpf(1.0, 0.4, eager)

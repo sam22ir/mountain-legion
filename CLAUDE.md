@@ -150,6 +150,10 @@
   Houses of a village: `STYLES` in `build_town.py` (`home_a_s` stone, `_m` clay, `_b` blue), plan in `PLANS` of `make_land.py`.
   `tests/sites_test.tscn` plays all of it; `land_look.tscn -- "tour=name:x,z:cx,cy,cz:lx,ly,lz/..."` photographs many places in one run (`/tmp`-free: `out=` + name).
 
+- 0.24 (1 Jan 2027): his men, `men.gd` (`Land.men`): `most()` = 3, then 4 and 5 by `Front.fame`; `enlist()` makes a crowd entry with an id from 100 on (also used by the cells); `volunteer(z)` = the last of the people who come out in a free village (the first ones have the jobs and take the guns);
+  trades: medic (`_heals`: lifts the fallen, binds wounds, one cloth each), scout (`_scouts` marks through `Scout.mark`), gunner (`Stranger.steady`, the only one who wants the `lmg`). Orders (`ORDERS`, a row under the ready phrases): "attack" = everybody creeps up on another man and waits, `shot()` is called by `Land.noise`;
+  "cover" = `Comrade.eager`; "hold fire" = `Comrade.hold_fire`. While `leads()` says true a man does nothing else. `LandHud._men` draws them in a row under the task; `ward_sign()` is only for the chapters now. New Darija lines without a voice: `r_free`.
+
 ## Check
 
 ```
@@ -165,6 +169,7 @@ godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # ea
 godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open,locks,outside,finds,map)
 godot --headless --fixed-fps 60 res://tests/ruse_test.tscn                  # uniform, traps, binoculars, scope, silent pistol (-- only=uniform,traps,road,glass,guns,keep)
 godot --headless --fixed-fps 60 res://tests/sites_test.tscn                 # fort, mill, cave, lighthouse, waterfall (-- only=fort,mill,cave,light,fall,keep)
+godot --headless --fixed-fps 60 res://tests/men_test.tscn                   # volunteers, trades, orders (-- only=join,trades,orders,keep)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn

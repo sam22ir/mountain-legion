@@ -103,14 +103,13 @@ func rumour() -> void:
 
 # ---------------------------------------------------------------- as he comes near
 
-func tick(dt: float) -> void:
+func tick(_dt: float) -> void:
 	var h := g.hero.global_position
 	_prison(h)
 	_mill(h)
 	_water(h)
 	_light(h)
 	_cave(h)
-	_arm_friends(dt)
 	if g.clock - filled > FILL and h.distance_to(spot("cells", 0, 0)) > 150.0 and g._left_in(FORT) > 3:
 		_fill()
 
@@ -248,17 +247,9 @@ func _let_out(i: int) -> void:
 		at = _men[i].global_position
 		g._put_away(_men[i])
 	_men[i] = null
-	var room: bool = g.team().size() + g.away().size() < Stranger.MOST
-	var id := 100
-	for q in g.crowd:
-		id = maxi(id, int(q.id) + 1)
-	var q := {"id": id, "called": who.called, "who": who.who, "temper": Stranger.Temper.KIND, "bond": "ally" if room else "calm", "trust": 4, "trade": who.trade, "bag": Bag.make(12, [["rags", 1]]).keep(), "gun": "", "hp": 70.0, "met": true,
-		"at": at, "trail": PackedVector2Array(), "trail_i": 0, "stay": Vector3.INF}
-	g.crowd.append(q)
-	g._silent = true
-	q["man"] = g._stranger(q)
-	g._silent = false
-	(q.man as Stranger).say("r_free")
+	var room := g.men.room()
+	var freed := g.men.enlist(who, at, room)
+	freed.say("r_free")
 	g.stats["rescued"] = int(g.stats.get("rescued", 0)) + 1
 	g.front.fame += 1
 	g._worth("rescue_%d_%d" % [int(filled), i], 1)
@@ -276,34 +267,6 @@ func _let_out(i: int) -> void:
 		Sfx.ui("freed")
 		g.chart.happened("rescued", at, FORT)
 	g._save()
-
-
-## A friend without a gun takes one from his pack, or from a dead man beside him.
-func _arm_friends(_dt: float) -> void:
-	for c in g.team():
-		var s := c as Stranger
-		if s.gun != "" or s.bleed >= 0.0 or s.seated:
-			continue
-		for w: String in ["smg", "rifle", "scoped", "pistol", "lmg", "silent"]:
-			if s.bag.take(w, 1):
-				_give(s, w)
-				break
-		if s.gun != "":
-			continue
-		for b in g.bodies:
-			if String(b.gun) != "" and b.at.distance_to(s.global_position) < 5.0:
-				_give(s, b.gun)
-				b.gun = ""
-				if is_instance_valid(b.who) and is_instance_valid(b.who.fallen_gun):
-					b.who.fallen_gun.visible = false
-				break
-
-
-func _give(s: Stranger, w: String) -> void:
-	s.arm(w, -1, 40)
-	s.figure.play_upper("interact", 1.4)
-	Sfx.at("bolt", s.global_position + Vector3.UP, -4.0)
-	g.hud.toast(Tr.t("armed_himself") % [s.called, Items.label(w)])
 
 
 # ---------------------------------------------------------------- the mill

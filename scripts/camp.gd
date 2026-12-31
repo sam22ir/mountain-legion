@@ -18,7 +18,7 @@ const MAKES := [["rounds", 10, {"scrap": 1}], ["rounds_smg", 18, {"scrap": 1}], 
 const TUNE := [{"gun_parts": 1, "scrap": 2}, {"gun_parts": 2, "scrap": 3}]
 const STORE := 28
 const BIG_STORE := 48
-const MOST := 2
+const MOST := 3
 
 var g: Land
 var _nodes: Array[Node] = []

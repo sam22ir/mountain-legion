@@ -208,6 +208,10 @@ func _toast_x(w: float) -> float:
 
 func _say(key: String) -> void:
 	_wheel = false
+	if key in Men.ORDERS:
+		if game.hero.alive and not game.talking:
+			land.men.order(key)
+		return
 	if game.hero.alive and not game.talking:
 		land.say_phrase(game.hero, key)
 
@@ -259,6 +263,7 @@ func _draw() -> void:
 			_glass_words()
 		else:
 			_needs()
+			_men()
 			_box_marks()
 			_trap_marks()
 		_people_marks()
@@ -506,6 +511,51 @@ func _draw_wheel() -> void:
 		_on.draw_rect(Rect2(r.position if not Tr.rtl() else Vector2(r.end.x - 5.0, r.position.y), Vector2(5, r.size.y)), Color(Look.FRIEND if i < 2 else (Look.SIGNAL if i < 4 else Look.ASH), k))
 		Look.say(_on, Vector2(r.position.x + 22.0 if not Tr.rtl() else r.end.x - 22.0, r.get_center().y), Tr.t(key), 21, Color(Look.BONE, k), -1 if not Tr.rtl() else 1, "strong", w - 36.0)
 		_chips.append({"r": r, "key": key})
+	if land.men.count() == 0:
+		return
+	# What his men are to do: one row under the words.
+	var all := Men.ORDERS
+	var wide := minf((size.x - 330.0 - 4 * 8.0) / 5.0, 190.0)
+	var x0 := size.x * 0.5 - (wide * 5.0 + 32.0) * 0.5
+	var top := y + 5 * 54.0 + 6.0
+	for i in all.size():
+		var key: String = all[i]
+		var j := i if not Tr.rtl() else all.size() - 1 - i
+		var r := Rect2(x0 + j * (wide + 8.0), top + (1.0 - k) * 10.0, wide, 74.0)
+		var on := key == "o_quiet" and land.men.calm or key == "o_attack" and land.men.plan == "attack" or key == "o_cover" and land.men.plan == "cover"
+		_plate(r, 0.90 * k)
+		if on:
+			_on.draw_rect(r, Color(Look.BONE, k))
+		_on.draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), Color(Look.FRIEND, k))
+		_icon({"o_attack": "hit", "o_cover": "cover", "o_quiet": "unseen", "o_follow": "go", "o_stay": "stay"}[key], Vector2(r.get_center().x, r.position.y + 27.0), 30.0, Color(Look.CARBON if on else Look.BONE, k))
+		Look.say(_on, Vector2(r.get_center().x, r.end.y - 15.0), Tr.t(key if not (on and key == "o_quiet") else "o_free"), 18, Color(Look.CARBON if on else Look.BONE, k), 0, "strong", wide - 10.0)
+		_chips.append({"r": r, "key": key})
+
+
+## Those who are with him: what each can do, how he is, and whether he waits somewhere.
+func _men() -> void:
+	var all := land.men.list()
+	if all.is_empty():
+		return
+	# Small plates in a row: their names hang over their heads already.
+	var x := _safe.position.x
+	var y := _safe.position.y + 80.0
+	for q: Array in all:
+		var r := Rect2(x, y, 45.0, 45.0)
+		var down: bool = q[3] >= 0
+		var c := Look.SIGNAL.lightened(0.2) if down else (Color(Look.ASH, 0.75) if q[5] else Look.BONE)
+		_plate(r, DEEP)
+		if down:
+			_on.draw_rect(r, Color(Look.SIGNAL, 0.30 + 0.25 * sin(_time * 7.0)))
+			Look.say(_on, Vector2(r.get_center().x, r.position.y + 20.0), str(q[3]), 23, Look.BONE, 0, "num")
+		else:
+			_icon(q[1], Vector2(r.get_center().x, r.position.y + 20.0), 25.0, c)
+		if not down and (q[6] or q[4]):
+			var at := Vector2(r.end.x - 8.0, r.position.y + 8.0)
+			_on.draw_circle(at, 9.0, Look.GOAL if q[6] else Look.CARBON, true, -1.0, true)
+			_icon("fire" if q[6] else "stay", at, 12.0, Look.CARBON if q[6] else Look.BONE)
+		Look.gauge(_on, Rect2(r.position.x + 5.0, r.end.y - 8.0, r.size.x - 10.0, 4.0), float(q[3]) / Comrade.BLEEDS if down else q[2], Look.SIGNAL if down or q[2] < 0.4 else Look.FRIEND, 0, 0.0)
+		x += 48.0
 
 
 func _big_words() -> void:

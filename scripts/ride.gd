@@ -6,7 +6,7 @@ const KINDS := {
 	"mule": {"size": Vector3(0.7, 1.5, 1.9), "fast": 7.2, "pull": 4.0, "turn": 2.6, "tank": 0.0, "room": 12, "seats": [Vector3(0, 0.90, -0.18)], "loud": 9.0, "off": 1.0},
 	"motorbike": {"size": Vector3(0.6, 1.0, 1.9), "fast": 14.5, "pull": 8.0, "turn": 2.7, "tank": 10.0, "burn": 0.010, "room": 3, "seats": [Vector3(0, 0.39, 0.01), Vector3(0, 0.37, 0.42)], "loud": 42.0, "off": 0.72},
 	"jeep": {"size": Vector3(1.5, 1.1, 3.2), "fast": 13.0, "pull": 5.5, "turn": 1.75, "tank": 30.0, "burn": 0.016, "room": 10, "seats": [Vector3(-0.34, 0.42, -0.10), Vector3(0.34, 0.42, -0.10), Vector3(-0.34, 0.54, 0.90), Vector3(0.34, 0.54, 0.90)], "loud": 46.0, "off": 0.66},
-	"truck": {"size": Vector3(2.1, 2.0, 6.2), "fast": 9.5, "pull": 3.0, "turn": 1.05, "tank": 60.0, "burn": 0.030, "room": 24, "seats": [Vector3(-0.45, 0.70, -1.12), Vector3(0.45, 0.70, -1.12), Vector3(-0.6, 0.74, 0.5), Vector3(0.6, 0.74, 0.5)], "loud": 55.0, "off": 0.50},
+	"truck": {"size": Vector3(2.1, 2.0, 6.2), "fast": 9.5, "pull": 3.0, "turn": 1.05, "tank": 60.0, "burn": 0.030, "room": 24, "seats": [Vector3(-0.45, 0.70, -1.12), Vector3(0.45, 0.70, -1.12), Vector3(-0.6, 0.74, 0.5), Vector3(0.6, 0.74, 0.5), Vector3(-0.6, 0.74, 1.55), Vector3(0.6, 0.74, 1.55)], "loud": 55.0, "off": 0.50},
 }
 
 var kind := "jeep"
