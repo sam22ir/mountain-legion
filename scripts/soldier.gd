@@ -54,6 +54,9 @@ var _search_i := 0
 var _shouted := false
 var _held := false
 var _sway := randf() * TAU
+## He has given up: out of the war, but alive.
+var yielded := false
+var _alone := 0.0
 
 
 func _ready() -> void:
@@ -113,6 +116,7 @@ func grabbed() -> void:
 
 func near_miss(by: Person) -> void:
 	_duck = maxf(_duck, randf_range(0.7, 1.5))
+	doubt(0.15)
 	if mood != Mood.FIGHT:
 		alert(by.global_position, by)
 
@@ -123,13 +127,28 @@ func hear(at: Vector3, loud: bool, by: Person) -> void:
 			last_seen = at
 		return
 	if loud:
-		last_seen = at
+		# An ear knows the direction, not the place: the further off, the less.
+		var d := global_position.distance_to(at)
+		var off := clampf((d - 6.0) * 0.32, 0.0, 10.0)
+		last_seen = game.data.on_ground(at + Vector3(randf_range(-off, off), 0, randf_range(-off, off)))
+		wary = true
+		if d > FAR_OFF and mood == Mood.POST:
+			# One shot somewhere: he goes to look. A second one, and he knows.
+			notice = maxf(notice, 0.45)
+			_change(Mood.WONDER)
+			return
+		if by == null or by.side == Side.REBEL:
+			game.seek(last_seen, 9.0 + off * 0.5)
 		_change(Mood.SEARCH)
 		_react = randf_range(0.3, 0.9)
 	else:
 		notice = maxf(notice, 0.45)
 		last_seen = at
 		_change(Mood.WONDER)
+
+
+## From here on a shot is only a shot somewhere.
+const FAR_OFF := 24.0
 
 
 ## A flash in the bushes: he may not see the man, but he knows where to shoot.
@@ -256,11 +275,12 @@ func _look(dt: float) -> void:
 	# A dead friend in plain sight.
 	if mood == Mood.POST:
 		for b in game.bodies:
-			if not b.has("found") and b.at.distance_to(global_position) < game.reach(15.0, null, self):
+			if not b.has("found") and not b.has("hid") and b.at.distance_to(global_position) < game.reach(15.0, null, self):
 				var a := absf(wrapf(yaw_of(b.at - global_position) - _yaw - _look_off, -PI, PI))
 				if a < 1.0 and game.ray(eye(), b.at + Vector3(0, 0.4, 0), 1).is_empty():
 					b["found"] = true
 					last_seen = b.at
+					game.seek(b.at, 13.0)
 					_change(Mood.SEARCH)
 					game.noise(global_position, 16.0, self, false)
 					break
@@ -342,8 +362,12 @@ func _do_search(delta: float) -> void:
 			_change(Mood.POST)
 		return
 	var goal := last_seen
+	var ring: bool = game.hunt.size() > 0 and game.hunt.at.distance_to(global_position) < 52.0
 	if _search_i > 0:
-		goal = last_seen + Vector3(cos(_search_i * 2.4 + _sway), 0, sin(_search_i * 2.4 + _sway)) * (4.0 + _search_i * 2.0)
+		# All of them comb the same circle, each his own corner of it.
+		var mid: Vector3 = game.hunt.at if ring else last_seen
+		var far: float = game.hunt.r * (0.30 + 0.70 * fposmod(_search_i * 0.618 + _sway, 1.0)) if ring else 4.0 + _search_i * 2.0
+		goal = mid + Vector3(cos(_search_i * 2.4 + _sway), 0, sin(_search_i * 2.4 + _sway)) * far
 		if not game.data.is_free(goal):
 			goal = last_seen
 	var there := walk_to(goal, 2.1, delta, 1.6)
@@ -356,9 +380,14 @@ func _do_search(delta: float) -> void:
 		if lost > 2.2:
 			lost = 0.0
 			_search_i += 1
-	if _search_i > 4 or _wait > 32.0:
-		notice = 0.0
-		_change(Mood.POST)
+	if (_search_i > 4 or _wait > 32.0) and not ring or _wait > 75.0:
+		give_up()
+
+
+## He has looked long enough.
+func give_up() -> void:
+	notice = 0.0
+	_change(Mood.POST)
 
 
 func _do_fight(delta: float) -> void:
@@ -376,8 +405,14 @@ func _do_fight(delta: float) -> void:
 		_shouted = true
 		game.pass_word(self, last_seen, foe)
 	if lost > 9.0 and not fixed:
+		if foe == game.hero:
+			game.seek(last_seen, 10.0)
 		_change(Mood.SEARCH)
 		return
+	_alone += delta
+	if _alone > 3.0:
+		_alone = 0.0
+		doubt(0.10)
 	var to := last_seen + Vector3(0, 1.1, 0) - eye()
 	aiming = true
 	# A heavy gun swings slowly: that is the way round it.
@@ -518,6 +553,7 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	if alive:
 		alert(from, by)
 		_duck = 1.0
+		doubt(0.45)
 		if kind == "gunner" or fixed:
 			# Behind his gun, or up on a tower with no room to fall back: it only stops him for a moment.
 			_react = maxf(_react, 0.3)
@@ -526,6 +562,51 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 			_react = maxf(_react, t)
 			cool = maxf(cool, t + 0.25)
 			low = false
+
+
+## The last one standing, or badly hurt with friends dead round him: does he go on? k: how likely this moment breaks him.
+func doubt(k: float) -> void:
+	if yielded or not alive or fixed or seated or kind in ["officer", "gunner"] or (self as Soldier) is Dog or not game.hero.alive:
+		return
+	if global_position.distance_to(game.hero.global_position) > 20.0 or not game.in_view(chest()):
+		return
+	for p in game.people:
+		if p != self and p is Soldier and p.alive and not (p is Dog) and not p.yielded and p.mood != Mood.POST and p.global_position.distance_to(global_position) < 26.0:
+			return
+	var dead := 0
+	for b in game.bodies:
+		if b.at.distance_to(global_position) < 28.0:
+			dead += 1
+	if dead < 2 and (hp > max_hp * 0.45 or dead == 0):
+		return
+	if randf() < k * (1.25 - 0.3 * Quality.hard):
+		yielded = true
+		surrender.call_deferred()
+
+
+## Hands where they can be seen. He counts as out of it from now on, and can be asked what he knows.
+func surrender() -> void:
+	if not alive:
+		return
+	yielded = true
+	alive = false
+	want = Vector3.ZERO
+	velocity = Vector3.ZERO
+	aiming = false
+	low = false
+	set_physics_process(false)
+	remove_from_group("shootable")
+	collision_layer = 0
+	figure.velocity = Vector2.ZERO
+	figure.crouch = 0.0
+	_drop_gun()
+	figure.hold.release()
+	figure.stay("sit")
+	if not test_move(global_transform, Vector3.DOWN * 0.3):
+		global_position = game.data.on_ground(global_position)
+	_yaw = yaw_of(game.hero.global_position - global_position)
+	figure.rotation.y = _yaw
+	game.on_yield(self)
 
 
 ## A blow with the gun: for a moment he can do nothing at all.

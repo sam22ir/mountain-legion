@@ -184,7 +184,7 @@ func plan(wait := WAIT) -> bool:
 
 func _fill() -> Bag:
 	var r := g._rng
-	var b := Bag.make(Ride.KINDS.truck.room, [["rounds", r.randi_range(40, 70)], ["rounds_smg", r.randi_range(96, 150)], ["grenade", r.randi_range(2, 4)], ["medkit", 2], ["fuel", 2], ["can", r.randi_range(4, 7)], ["rags", 5]])
+	var b := Bag.make(Ride.KINDS.truck.room, [["rounds", r.randi_range(40, 70)], ["rounds_smg", r.randi_range(96, 150)], ["grenade", r.randi_range(2, 4)], ["medkit", 2], ["fuel", 2], ["can", r.randi_range(4, 7)], ["rags", 5], ["scrap", r.randi_range(3, 6)], ["charge", 1]])
 	# One thing that is found nowhere else, or nearly.
 	b.add("lmg" if r.randf() < 0.5 else "smg", 1)
 	if r.randf() < 0.4:

@@ -52,6 +52,8 @@ var seated := false
 var ride: Ride = null
 ## The gun that slid out of his hands.
 var fallen_gun: Node3D = null
+## He lies on his back.
+var on_back := false
 var step_len := 0.0
 var _plants := 0
 var _yaw := 0.0
@@ -352,6 +354,7 @@ func _fall(from: Vector3, _by: Person) -> void:
 	away.y = 0
 	# Hit from the front they go back, hit from behind they go forward.
 	var front := forward().dot(away.normalized()) < 0.0
+	on_back = front
 	figure.die("death_a" if front else "death_b")
 	global_position = game.data.on_ground(global_position) if not test_move(global_transform, Vector3.DOWN * 0.3) else global_position
 	_drop_gun()

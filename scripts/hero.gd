@@ -10,6 +10,10 @@ const AIM_WALK := 2.1
 ## What a blow with the gun takes, and how far his arms reach.
 const BUTT := 40.0
 const BUTT_REACH := 1.9
+## From how close a gun in the back is enough.
+const HOLD_UP := 5.5
+## How fast he pulls a body.
+const HAUL := 1.45
 const RIM: ShaderMaterial = preload("res://world/mat/rim.tres")
 
 ## Filled by the screen, the keyboard, or a test.
@@ -53,6 +57,8 @@ var _vault := -1.0
 var _vault_a := Vector3.ZERO
 var _vault_b := Vector3.ZERO
 var _press := 0.0
+## How long he has held his gun on a man who does not know it.
+var _hold_up := 0.0
 const VAULT := 0.56
 
 
@@ -100,6 +106,7 @@ func toggle_low() -> void:
 func roll() -> void:
 	if busy > 0.0 or stick.length() < 0.2:
 		return
+	game.let_down()
 	# Towards a low wall the same button takes him over it.
 	var over_ := over_wall(Vector3(stick.x, 0, stick.y).normalized(), 1.5)
 	if over_ != Vector3.INF:
@@ -311,6 +318,20 @@ func think(delta: float) -> void:
 		return
 	var push := minf(stick.length(), 1.0)
 	var mouse := mouse_point != Vector3.INF
+	if game.hauling.size():
+		if aim_stick.length() > 0.22 or mouse or trigger or busy > 0.0:
+			game.let_down()
+		else:
+			# Backwards, bent down, with a man's shoulders in his hands.
+			aiming = false
+			low = true
+			hidden = false
+			face_move = false
+			var o: Vector3 = game.hauling.at - global_position
+			if Vector2(o.x, o.z).length() > 0.05:
+				aim_yaw = yaw_of(o)
+			want = Vector3(stick.x, 0, stick.y).normalized() * (HAUL if push > 0.12 else 0.0)
+			return
 	aiming = gun != "" and busy <= 0.0 and (aim_stick.length() > 0.22 or mouse)
 	var speed := 0.0
 	if push > 0.12:
@@ -462,6 +483,7 @@ func _aim(mouse: bool, delta: float) -> void:
 				target = p
 		_unseen = 0.0
 	_lock(target if lock else null)
+	_threaten(delta)
 	over = false
 	if target:
 		aim_point = target.chest()
@@ -481,6 +503,23 @@ func _aim(mouse: bool, delta: float) -> void:
 		over = not game.ray(from, from + Vector3(way.x, 0, way.z).normalized() * 2.4, 1).is_empty() and game.ray(_tall(), aim_point if target else _tall() + way * 5.0, 1).is_empty()
 	aim_yaw = yaw_of(to2)
 	aim_pitch = clampf(atan2(to2.y, Vector2(to2.x, to2.z).length()), -0.6, 0.6)
+
+
+## Behind a man who has not noticed, close, with the gun on him: he gives up without a shot.
+func _threaten(delta: float) -> void:
+	var s := target as Soldier
+	if s == null or s is Dog or trigger or s.mood == Soldier.Mood.FIGHT or s.kind == "gunner" or s.seated or s.yielded or figure.hold._aim < 0.8 or game.pressed():
+		_hold_up = 0.0
+		return
+	var to := (global_position - s.global_position) * Vector3(1, 0, 1)
+	if to.length() > HOLD_UP or s.forward().dot(to.normalized()) > 0.45:
+		_hold_up = 0.0
+		return
+	_hold_up += delta
+	if _hold_up > 0.55:
+		_hold_up = 0.0
+		s.yielded = true
+		s.surrender.call_deferred()
 
 
 func _lock(p: Person) -> void:
@@ -539,6 +578,7 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	if game.filming:
 		return
 	_calm = 0.0
+	game.let_down()
 	game.struck(by)
 	super(damage * game.level("hurt"), from, by)
 	game.on_hurt(damage, by)

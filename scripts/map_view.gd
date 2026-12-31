@@ -62,6 +62,16 @@ func _draw() -> void:
 		draw_arc(g, 15.0 + 3.0 * sin(_t * 4.0), 0, TAU, 32, INK, 6.0, true)
 		draw_arc(g, 15.0 + 3.0 * sin(_t * 4.0), 0, TAU, 32, SAND, 3.0, true)
 		draw_circle(g, 5.0, SAND)
+	if game.hunt.size():
+		var at := _spot(game.hunt.at)
+		var r: float = game.hunt.r / game.data.size.x * size.x
+		draw_circle(at, r, Color(SAND, 0.28))
+		draw_arc(at, r, 0, TAU, 48, BLOOD, 2.5, true)
+	if game.told_t > 0.0:
+		for p in game.people:
+			if p is Soldier and p.alive:
+				draw_circle(_spot(p.global_position), 6.0, INK)
+				draw_circle(_spot(p.global_position), 4.0, BLOOD)
 	if game is Land:
 		_land()
 	for f in game.followers():

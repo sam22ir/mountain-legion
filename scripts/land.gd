@@ -82,6 +82,10 @@ var _folk := {}
 var _starting := true
 var convoy: Convoy
 var market: Market
+var camping: Camp
+## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
+var _woods: Array[Dictionary] = []
+var _wood := {}
 ## One small thing nobody finds on him: [what, how many], or empty.
 var pocket: Array = []
 ## What a smuggler told him of: a buried chest, as one of the piles; and how many hold a place, until when.
@@ -145,10 +149,16 @@ func _people(saved: Dictionary) -> void:
 			_flags[z] = Vector3(t[1], t[2], t[3])
 	for z: String in _flags:
 		_banner(z)
+	for w: String in ["woodpile", "crate_wood"]:
+		for t: Array in _all_of(w):
+			_woods.append({"at": Vector3(t[1], t[2], t[3]), "id": "wood_%d_%d" % [t[1], t[3]], "n": 4 if w == "woodpile" else 2})
+	camping = Camp.new()
+	camping.g = self
+	add_child(camping)
 	land.set_hour(clock)
 	if saved.has("camp"):
 		var c: Dictionary = saved.camp
-		camp = {"at": c.at, "yaw": c.yaw, "chest": Bag.back(c.chest)}
+		camp = {"at": c.at, "yaw": c.yaw, "chest": Bag.back(c.chest), "built": c.get("built", []), "guards": c.get("guards", [])}
 	for q: Dictionary in saved.get("piles", []):
 		piles.append({"at": q.at, "bag": Bag.back(q.bag), "t": q.t, "mine": q.get("mine", false), "stash": q.get("stash", false)})
 		if q.get("stash", false):
@@ -602,6 +612,7 @@ func _hourly() -> void:
 	var day := int(clock / 24.0)
 	if day > _last_day:
 		_last_day = day
+		camping.morning()
 		_robbed()
 
 
@@ -647,6 +658,10 @@ func _robbed() -> void:
 		for p: Vector2 in ground.roads[r]:
 			near = minf(near, Vector2(camp.at.x, camp.at.z).distance_to(p))
 	if _rng.randf() > clampf(0.55 - near / 160.0, 0.04, 0.55):
+		return
+	if _rng.randf() > camping.risk():
+		if camping.guards().size():
+			hud.toast(Tr.t("c_drove_off"))
 		return
 	var thief: Dictionary = crowd[_rng.randi() % crowd.size()]
 	var his := Bag.back(thief.bag)
@@ -1212,7 +1227,7 @@ func _place_camp() -> bool:
 				hud.toast(Tr.t("camp_room"))
 				return false
 	pack.take("tent", 1)
-	camp = {"at": at, "yaw": hero._yaw + PI, "chest": Bag.make(28)}
+	camp = {"at": at, "yaw": hero._yaw + PI, "chest": Bag.make(Camp.STORE), "built": [], "guards": []}
 	_raise_camp()
 	Sfx.at("cloth", at, 2.0)
 	glass.banner(Tr.t("camp_up"), Tr.t("camp_up_sub"))
@@ -1230,6 +1245,8 @@ func _raise_camp() -> void:
 		m.global_basis = turn * Basis(Vector3.UP, q[2])
 		m.reset_physics_interpolation()
 		_camp_nodes.append(m)
+		if q[0] == "tent_camp":
+			camping.raise_all()
 		if q[0] != "fire_pit":
 			var b := StaticBody3D.new()
 			b.collision_mask = 0
@@ -1257,6 +1274,7 @@ func _strike_camp() -> void:
 	for n in _camp_nodes:
 		n.queue_free()
 	_camp_nodes.clear()
+	camping.strike()
 	camp = {}
 	Sfx.at("cloth", hero.global_position, 2.0)
 
@@ -1369,6 +1387,7 @@ func open_spot(p: Vector3) -> Vector3:
 func _get_on(r: Ride) -> void:
 	if riding or hero.busy > 0.0 and not _starting:
 		return
+	let_down()
 	hero.low = false
 	hero._lock(null)
 	riding = r
@@ -1491,6 +1510,11 @@ func _live(dt: float) -> void:
 	_light_lamps()
 	_garrisons()
 	_shelves()
+	camping.tick()
+	_wood = {}
+	for w in _woods:
+		if absf(w.at.x - hero.global_position.x) < 2.6 and Vector2(w.at.x - hero.global_position.x, w.at.z - hero.global_position.z).length() < 2.3 and not emptied.has(w.id):
+			_wood = w
 	_villagers()
 	var run := hero.speed_flat() > 5.0 and riding == null
 	food = maxf(food - dt * 100.0 / 2300.0 * (1.5 if run else 1.0), 0.0)
@@ -1670,8 +1694,10 @@ func _story_action(h: Vector3) -> Dictionary:
 	if camp.size():
 		if _chest_at().distance_to(h) < 1.7:
 			return {"key": "do_open", "do": func() -> void: glass.open_bag()}
-		if camp.at.distance_to(h) < 2.6:
-			return {"key": "do_sleep", "do": _sleep} if land.gloom > 0.35 else {"key": "do_pack", "do": _strike_camp}
+		if camp.at.distance_to(h) < 2.6 and land.gloom > 0.35:
+			return {"key": "do_sleep", "do": _sleep}
+		if camp.at.distance_to(h) < 2.6 or _hearth().distance_to(h) < 2.2 or camping.built("bench") and camping.place("bench").distance_to(h) < 1.8:
+			return {"key": "do_camp", "do": func() -> void: glass.open_camp()}
 	if not hunted() and market.near(h).size():
 		return {"key": "do_trade", "do": func() -> void: glass.open_trade(market.near(hero.global_position))}
 	var r := _near_ride()
@@ -1683,6 +1709,8 @@ func _story_action(h: Vector3) -> Dictionary:
 				return {"key": "do_flag", "do": _raise_flag.bind(z)}
 			if states[z].own == "free" and int(clock / 24.0) > int(states[z].gift):
 				return {"key": "do_supply", "do": _gift.bind(z)}
+	if _wood.size():
+		return {"key": "do_wood", "do": _break_up.bind(_wood)}
 	if _water_near() and (water < 88.0 or pack.count("flask_empty") > 0):
 		return {"key": "do_drink", "do": _drink}
 	return {}
@@ -1704,6 +1732,28 @@ func _gift(z: String) -> void:
 func act() -> void:
 	super()
 	_find_action()
+
+
+## Boards and logs for the camp.
+func _break_up(w: Dictionary) -> void:
+	hero.busy = 1.9
+	hero.figure.play_full("kneel_work", 1.2)
+	Sfx.at("step_wood", w.at, 2.0)
+	await _wait(0.9)
+	Sfx.at("step_wood", w.at, 3.0)
+	await _wait(0.9)
+	if not hero.alive:
+		return
+	hero.figure.stop_actions()
+	var left := pack.add("wood", w.n)
+	if left == w.n:
+		hud.toast(Tr.t("full"))
+		return
+	emptied[w.id] = clock
+	_wood = {}
+	hud.toast("+ " + Items.label("wood", w.n - left))
+	Sfx.ui("take")
+	hint("h_wood")
 
 
 # ---------------------------------------------------------------- rules that differ here
@@ -1763,7 +1813,7 @@ func alarm(by: Soldier) -> void:
 			s.alert(hero.global_position, hero))
 
 
-func pressed() -> bool:
+func fought() -> bool:
 	if super():
 		return true
 	for p in people:
@@ -1826,13 +1876,7 @@ func _on_died(p: Person) -> void:
 		companion = team()[0] if team().size() else null
 		return
 	if p is Soldier:
-		if p.id.contains("|"):
-			var z: String = p.id.get_slice("|", 0)
-			var dead: Dictionary = states[z].dead
-			dead[int(p.id.get_slice("|", 1))] = clock
-			if z in _flags and _left_in(z) == 0:
-				glass.banner(Tr.t("cleared") % Tr.t("z_" + z), Tr.t("cleared_sub"))
-				_goal_now()
+		_out_of_it(p)
 		if p.kind == "officer":
 			p.whistle = -1.0
 			for q in people:
@@ -1840,15 +1884,63 @@ func _on_died(p: Person) -> void:
 					q.waver(randf_range(1.6, 3.2))
 		if p is Dog:
 			return
-		var b := Bag.make(8)
-		b.add("smg" if p.gun == "smg" else "rifle", 1)
-		b.add("rounds_smg" if p.gun == "smg" else "rounds", int((_rng.randi_range(12, 30) if p.gun == "smg" else _rng.randi_range(4, 11)) * Gear.of("pouch", [1.0, 1.5, 2.0])))
-		if p.kind == "grenadier" and p.bombs > 0:
-			b.add("grenade", mini(p.bombs, 2))
-		for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["medkit", 0.05]]:
-			if _rng.randf() < q[1]:
-				b.add(q[0], 1)
-		leave_pile(at, b)
+		_shock(p.global_position)
+		leave_pile(at, _carried(p))
+
+
+## One man fewer in his place.
+func _out_of_it(p: Soldier) -> void:
+	if not p.id.contains("|"):
+		return
+	var z: String = p.id.get_slice("|", 0)
+	var dead: Dictionary = states[z].dead
+	dead[int(p.id.get_slice("|", 1))] = clock
+	if z in _flags and _left_in(z) == 0:
+		glass.banner(Tr.t("cleared") % Tr.t("z_" + z), Tr.t("cleared_sub"))
+		_goal_now()
+
+
+## He gave up: his gun and pack are the hero's, and he talks.
+func on_yield(s: Soldier) -> void:
+	Sfx.at("huh", s.global_position, -2.0)
+	hud.toast(Tr.t("yields"))
+	hint("h_ask")
+	stats["spared"] = int(stats.get("spared", 0)) + 1
+	_out_of_it(s)
+	leave_pile(data.on_ground(s.global_position + s.forward() * 0.9), _carried(s))
+	bodies.append({"at": s.global_position, "gun": "", "ammo": "rifle", "rounds": 0, "who": s, "bomb": false, "tied": true})
+	people.erase(s)
+
+
+## The others here, and one thing more.
+func tell() -> void:
+	told_t = 90.0
+	var news := market.news()
+	if "men" in news:
+		spy()
+	elif "convoy" in news:
+		hear_of_convoy()
+	elif "stash" in news:
+		hide_stash()
+	else:
+		hud.toast(Tr.t("told_men"))
+
+
+func tucked_away(at: Vector3) -> bool:
+	return super(at) or land.home.size() > 0
+
+
+## What a soldier has on him.
+func _carried(p: Soldier) -> Bag:
+	var b := Bag.make(8)
+	b.add("smg" if p.gun == "smg" else "rifle", 1)
+	b.add("rounds_smg" if p.gun == "smg" else "rounds", int((_rng.randi_range(12, 30) if p.gun == "smg" else _rng.randi_range(4, 11)) * Gear.of("pouch", [1.0, 1.5, 2.0])))
+	if p.kind == "grenadier" and p.bombs > 0:
+		b.add("grenade", mini(p.bombs, 2))
+	for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["medkit", 0.05]]:
+		if _rng.randf() < q[1]:
+			b.add(q[0], 1)
+	return b
 
 
 # ---------------------------------------------------------------- what smugglers know, and the pocket
@@ -2016,7 +2108,7 @@ func _store(dead: bool) -> void:
 	if not dead:
 		d["at"] = hero.global_position if riding == null else riding.global_position
 	if camp.size():
-		d["camp"] = {"at": camp.at, "yaw": camp.yaw, "chest": camp.chest.keep()}
+		d["camp"] = {"at": camp.at, "yaw": camp.yaw, "chest": camp.chest.keep(), "built": camp.get("built", []), "guards": camp.get("guards", [])}
 	d["convoy"] = convoy.keep()
 	d["market"] = market.keep()
 	d["pocket"] = pocket

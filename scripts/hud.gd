@@ -172,6 +172,8 @@ func _buttons() -> Dictionary:
 			b["ord_hit"] = own.ord_hit
 	if game and game.hero and game.hero.guns.size() > 1:
 		b["swap"] = own.swap if touch else [_safe.end - Vector2(60, 40), 34.0, 1.0]
+	if game and (game.hauling.size() or game.body_at_hand.size()):
+		b["body"] = own.body if touch else [Vector2(size.x * 0.5 - 96.0, _safe.end.y - 170), 31.0, 1.0]
 	if game and not game.action.is_empty():
 		b["act"] = own.act if touch else [Vector2(size.x * 0.5, _safe.end.y - 170), 44.0, 1.0]
 	return b
@@ -231,6 +233,7 @@ func _do(n: String) -> void:
 		"bandage": h.bandage()
 		"swap": h.swap()
 		"act": game.act()
+		"body": game.haul()
 		"ord_go": game.order("go")
 		"ord_hit": game.order("hit")
 
@@ -318,7 +321,7 @@ func _input(event: InputEvent) -> void:
 				game.skip_line()
 			else:
 				var b := _hit(event.position)
-				if b in ["pause", "swap", "map", "mini"]:
+				if b in ["pause", "swap", "map", "mini", "body"]:
 					_do(b)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		touch = false
@@ -339,6 +342,7 @@ func _input(event: InputEvent) -> void:
 			KEY_E, KEY_F:
 				if not game.action.is_empty():
 					_do("act")
+			KEY_Z: game.haul()
 			KEY_M, KEY_TAB: _do("map")
 			KEY_X: game.order("go")
 			KEY_V: game.order("hit")
@@ -824,6 +828,10 @@ func _warnings() -> void:
 			_text(at + Vector2(0, 7), "!", 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 		elif fight:
 			_text(at + Vector2(0, 6), "!", 30, BLOOD.lightened(0.12), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+			if s._duck > 0.2 and not (s is Dog) and s.kind != "gunner":
+				# Rounds are passing close: he keeps his head down and does not shoot. The moment to move.
+				_on.draw_circle(at + Vector2(22, -4), 11.0, Color(INK, 0.6), true, -1.0, true)
+				_icon("pinned", at + Vector2(22, -4), 15.0, Color(0.70, 0.88, 1.0, clampf(s._duck * 3.0, 0.0, 1.0)))
 		else:
 			var k := 1.0 if s.mood == Soldier.Mood.SEARCH else s.notice
 			_on.draw_arc(at, 12.0, 0, TAU, 24, Color(INK, 0.55), 5.0, true)
@@ -1010,6 +1018,23 @@ func _mini_more(_at: Vector2, _r: float, _k: float) -> void:
 	pass
 
 
+## The circle they comb, as far as it is on this piece of the map. Out of it, unseen, and they give up.
+func _mini_hunt(at: Vector2, r: float, k: float) -> void:
+	if game.hunt.is_empty():
+		return
+	var mid := _mini_spot(game.hunt.at, at, k)
+	var c := BLOOD if game.hunt.hot else SAND
+	var fade := clampf(game.hunt.left / 6.0, 0.25, 1.0)
+	var line := PackedVector2Array()
+	for i in 49:
+		line.append(at + (mid + Vector2.from_angle(TAU * i / 48.0) * game.hunt.r * k - at).limit_length(r - 1.0))
+	var body := line.duplicate()
+	body.remove_at(48)
+	if Geometry2D.triangulate_polygon(body).size():
+		_on.draw_colored_polygon(body, Color(c, 0.24 * fade))
+	_on.draw_polyline(line, Color(c, 0.95 * fade), 2.4, true)
+
+
 ## A round piece of the paper map with the hero in the middle. North is up, as on the screen. Soldiers are on it when the
 ## player could know of them: they stand in the picture, or they are after him.
 func _mini() -> void:
@@ -1035,6 +1060,7 @@ func _mini() -> void:
 		# Past the edge of the paper there is only its rim.
 		uv[i] = uv[i].clamp(inside.position, inside.end)
 	_on.draw_polygon(ring, [Color(0.86, 0.84, 0.80, 0.92 * see)], uv, _paper)
+	_mini_hunt(at, r, k)
 	_mini_more(at, r, k)
 	for p in game.people:
 		if p == game.hero or not p.alive or not p.figure.visible:
@@ -1045,7 +1071,7 @@ func _mini() -> void:
 		if p is Soldier:
 			var s := p as Soldier
 			var after := s.mood == Soldier.Mood.FIGHT and s.foe == game.hero
-			if not after and not game.in_view(p.chest()):
+			if not after and not game.in_view(p.chest()) and game.told_t <= 0.0:
 				continue
 			c = BLOOD if after or s.mood == Soldier.Mood.SEARCH else Color(0.62, 0.30, 0.20)
 			if off > r - 5.0:
@@ -1176,7 +1202,7 @@ func _knob(held: bool, aim: bool) -> void:
 
 ## The picture on each button, and how much of the button it fills.
 const PICTURE := {"fire": ["fire", 1.05], "fire_l": ["fire", 1.0], "map": ["map", 1.0], "pause": ["pause", 0.86], "low": ["low", 1.24], "roll": ["roll", 1.30], "load": ["load", 1.30],
-	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0]}
+	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 0.92], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "body": ["drag", 1.16], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0]}
 
 
 func _draw_buttons() -> void:
@@ -1191,7 +1217,7 @@ func _draw_buttons() -> void:
 		if n == "stone" and h._stone > 0.0:
 			see *= 0.45
 		var r: float = b[n][1] * (1.0 - 0.09 * push)
-		var lit: bool = n == "act" or (n == "low" and h.low)
+		var lit: bool = n == "act" or (n == "low" and h.low) or (n == "body" and game.hauling.size() > 0)
 		var shot := n.begins_with("fire")
 		var hot := shot and h.trigger and (n == _fire_name or _fire < 0 and n == "fire")
 		var back := Color(GLASS, 0.40 + 0.25 * push)
@@ -1221,7 +1247,7 @@ func _draw_buttons() -> void:
 			"bandage":
 				_count(at, r, h.bandages)
 			"act":
-				_icon(game.action.icon if game.action.has("icon") else {"do_off": "out", "do_trade": "swap", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_knife": "knife", "do_butt": "butt", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
+				_icon(game.action.icon if game.action.has("icon") else {"do_off": "out", "do_trade": "swap", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_camp": "camp", "do_wood": "take", "do_knife": "knife", "do_butt": "butt", "do_ask": "ask", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}.get(game.action.key, "take"), at, r * 1.05, c)
 				_text(at + Vector2(0, r + 23.0), str(game.action.get("text", Tr.t(game.action.key))) + ("" if touch else "  [E]"), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 
 

@@ -46,6 +46,17 @@ func open_trade(who: Dictionary) -> void:
 	Sfx.ui("zip")
 
 
+func open_camp() -> void:
+	if land.camp.is_empty() or bag_open():
+		return
+	_wheel = false
+	_let_go()
+	view = CampView.new()
+	view.game = land
+	add_child(view)
+	Sfx.ui("zip")
+
+
 func bag_open() -> bool:
 	return view != null and is_instance_valid(view) and not view.is_queued_for_deletion()
 
@@ -230,6 +241,8 @@ func _people_marks() -> void:
 			_text(at, p.called, 17, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 			if p.words_t > 0.0:
 				_bubble(at + Vector2(0, -24), p.words, minf(p.words_t * 2.0, 1.0), SAND)
+		if p.has_meta("called") and game.in_view(p.chest(), 0.97):
+			_text(_to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0)), str(p.get_meta("called")), 17, Color(0.62, 0.88, 0.50), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 		if p is Stranger:
 			var s: Stranger = p
 			var at := _to_screen(s.global_position + Vector3(0, s.tall() + 0.55, 0))

@@ -91,6 +91,10 @@ func _ready() -> void:
 		await _convoy()
 	if want("market"):
 		await _market()
+	if want("build"):
+		await _build()
+	if want("give"):
+		await _give()
 	if want("hands"):
 		await _hands()
 	if want("disk"):
@@ -711,6 +715,119 @@ func _siege() -> void:
 
 
 ## Saves that were cut short, and the story that asks before it is thrown away.
+## 0.15: the camp that grows.
+func _build() -> void:
+	await put(Vector3(-392, 0, 300))
+	_alone()
+	calm_down()
+	h.armour = 0.0
+	g.camp = {"at": g.open_spot(Vector3(-392, 0, 292)), "yaw": 0.0, "chest": Bag.make(Camp.STORE, [["wood", 20], ["scrap", 14], ["rags", 6]]), "built": [], "guards": []}
+	g._raise_camp()
+	g.pack = Bag.make(20, [["wood", 10], ["grenade", 1]])
+	await put(g._hearth() + Vector3(1.2, 0, 0.6))
+	await wait(0.5)
+	ok("the camp opens at the fire", g.action.get("key", "") == "do_camp", g.action.get("key", ""))
+	g.act()
+	await wait(0.4)
+	var v := (g.hud as LandHud).view as CampView
+	ok("what can be built is shown", v != null and v._keys.any(func(k: Dictionary) -> bool: return k.do == "build:store"), v._keys.map(func(k: Dictionary) -> String: return k.do) if v else [])
+	v.do("build:store")
+	ok("a bigger store", g.camping.built("store") and g.camp.chest.room == Camp.BIG_STORE and g.pack.count("wood") == 4, [g.camp.chest.room, g.pack.count("wood")])
+	v.do("build:bench")
+	v.do("make:0")
+	ok("the bench makes rounds", g.pack.count("rounds") >= 10, g.pack.slots)
+	v.do("make:4")
+	ok("and a charge out of a grenade", g.pack.count("charge") == 1 and g.pack.count("grenade") == 0, g.pack.slots)
+	v.do("build:post")
+	v.do("build:stable")
+	ok("post and stable", g.camping.built("post") and g.camping.built("stable"), g.camp.built)
+	var mules := 0
+	for q in g._parked:
+		if q.kind == "mule" and not q.has("gone") and q.at.distance_to(g.camp.at) < 25.0:
+			mules += 1
+	ok("a mule stands there", mules == 1, mules)
+	g.camping.morning()
+	ok("one, not two", g._parked.filter(func(q: Dictionary) -> bool: return q.kind == "mule" and not q.has("gone") and q.at.distance_to(g.camp.at) < 25.0).size() == 1)
+	v.do("close")
+	await wait(0.2)
+	# A friend stays.
+	var q := g._newcomer(2, h.global_position)
+	q.at = g.open_spot(h.global_position + Vector3(1.5, 0, 1))
+	q.temper = Stranger.Temper.KIND
+	g.crowd[2] = q
+	var s := g._stranger(q)
+	q["man"] = s
+	s.join_hero()
+	await wait(0.4)
+	ok("he would stay", g.camping.willing() == s)
+	g.camping.post_man(s)
+	await wait(0.6)
+	ok("and stands guard, armed", g.camping.guards().size() == 1 and g.camping._men.size() == 1 and g.camping._men[0].gun != "" and g.team().is_empty(), [g.camping.guards(), g.team().size()])
+	var r := g._soldier(g.open_spot(g.camping._men[0].global_position + Vector3(9, 0, 2)) * Vector3(1, 0, 1), [], 0.0)
+	r.hp = 60.0
+	r.alert(g.camping._men[0].global_position, g.camping._men[0])
+	var t := 0.0
+	while r.alive and not r.yielded and t < 40.0:
+		await wait(0.5)
+		t += 0.5
+	ok("he shoots at soldiers who come", not r.alive or r.hp < 60.0, [t, r.hp])
+	for w: String in ["bread", "can", "dates"]:
+		g.camp.chest.take(w, 99)
+	g.camp.chest.add("bread", 1)
+	g.camping.morning()
+	ok("he eats", g.camp.chest.count("bread") == 0 and g.camping.guards()[0].hungry == 0)
+	g._save()
+	await begin(Land.read())
+	await wait(0.8)
+	ok("all of it is kept", g.camp.built.size() == 4 and g.camp.chest.room == Camp.BIG_STORE and g.camping.guards().size() == 1 and g.camping._men.size() == 1, [g.camp.built, g.camping.guards()])
+	g.camping.morning()
+	g.camping.morning()
+	ok("two hungry days and he is gone", g.camping.guards().is_empty() and g.camping._men.is_empty())
+	ok("thieves: with a net half as often", is_equal_approx(g.camping.risk(), 1.0) and g.camping.build("net") and is_equal_approx(g.camping.risk(), 0.5), g.camping.risk())
+	g.camp.chest.slots.clear()
+	g.pack = Bag.make(12)
+	g._strike_camp()
+	ok("half of the wood comes back", g.camp.is_empty() and g.piles.any(func(p: Dictionary) -> bool: return p.bag.count("wood") >= 12), g.piles.map(func(p: Dictionary) -> Array: return p.bag.slots))
+	# A woodpile.
+	var w: Dictionary = g._woods[0]
+	g.emptied.erase(w.id)
+	await put(w.at + Vector3(1.6, 0, 0.6))
+	calm_down()
+	g.drops.clear()
+	await wait(0.6)
+	h.global_position = g.data.on_ground(w.at + Vector3(1.6, 0, 0.6)) + Vector3(0, 0.1, 0)
+	await wait(0.6)
+	ok("a woodpile gives wood", g.action.get("key", "") == "do_wood", g.action.get("key", ""))
+	g.act()
+	await wait(2.3)
+	ok("once", g.pack.count("wood") == int(w.n) and g._wood.is_empty(), g.pack.slots)
+
+
+## 0.15: a soldier who gives up in a village counts as gone from it, leaves his pack and tells what he knows.
+func _give() -> void:
+	g.states.harbour = {"own": "army", "dead": {}, "gift": -9}
+	await put(Vector3(-330, 0, 372))
+	_alone()
+	h.armour = 0.0
+	await wait(1.2)
+	var men := g.people.filter(func(p: Person) -> bool: return p is Soldier and p.id.begins_with("harbour"))
+	var n := g._left_in("harbour")
+	var piles := g.piles.size()
+	g.spies = {}
+	(men[0] as Soldier).surrender()
+	await wait(0.3)
+	ok("one fewer holds the village", g._left_in("harbour") == n - 1 and g.piles.size() == piles + 1, [n, g._left_in("harbour")])
+	for p in g.people.duplicate():
+		if p is Soldier:
+			g._put_away(p)
+	h.global_position = men[0].global_position + Vector3(1.0, 0.1, 0)
+	await wait(0.4)
+	ok("he can be asked", g.action.get("key", "") == "do_ask", g.action.get("key", ""))
+	g.act()
+	await wait(2.0)
+	ok("and tells how many hold the nearest place", g.told_t > 50.0 and g.spies.size() == 1, g.spies)
+
+
 ## 0.14.2: strangers mind a shot, the deep pouch counts here too, a killer can be struck down.
 func _hands() -> void:
 	await put(Vector3(-250, 0, 230))

@@ -163,7 +163,48 @@ def knife():
     save("knife")
 
 
-MAKE = {"rifle": rifle, "smg": smg, "knife": knife, "lmg": lmg, "pistol": pistol}
+def wood():
+    """Three boards, one across the others."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    a = mat("board", (0.58, 0.42, 0.26), 0.8)
+    b = mat("board_dark", (0.45, 0.31, 0.19), 0.85)
+    box((0.13, 0.80, 0.030), (-0.08, 0, 0.015), a, 0.004)
+    box((0.13, 0.74, 0.030), (0.07, 0.03, 0.015), b, 0.004)
+    box((0.12, 0.78, 0.028), (0.0, 0.0, 0.045), a, 0.004, rot=(0, 0, 0.35))
+    save("wood")
+
+
+def scrap():
+    """A cog, a length of pipe and a bracket."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rust = mat("rust", (0.62, 0.36, 0.22), 0.8, 0.2)
+    iron = mat("iron", (0.62, 0.63, 0.65), 0.5, 0.4)
+    tube(0.115, (0, 0, 0), (0, 0, 0.040), iron, 16)
+    tube(0.040, (0, 0, 0.0), (0, 0, 0.062), rust, 10)
+    for i in range(8):
+        a = i * math.pi / 4
+        box((0.045, 0.045, 0.036), (math.cos(a) * 0.125, math.sin(a) * 0.125, 0.020), iron, 0.004, rot=(0, 0, a))
+    tube(0.024, (-0.24, 0.16, 0.026), (0.20, 0.24, 0.026), rust, 10)
+    box((0.050, 0.26, 0.018), (0.23, -0.02, 0.012), rust, 0.003, rot=(0, 0, 0.3))
+    save("scrap")
+
+
+def charge():
+    """Sticks in a bundle, a band round them, and the fuse."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    red = mat("paper", (0.62, 0.20, 0.14), 0.75)
+    band = mat("band", (0.13, 0.12, 0.11), 0.6)
+    cord = mat("cord", (0.75, 0.70, 0.58), 0.9)
+    for x, z in ((-0.036, 0.022), (0, 0.022), (0.036, 0.022), (-0.018, 0.053), (0.018, 0.053)):
+        tube(0.0175, (x, -0.11, z), (x, 0.11, z), red, 10)
+    for y in (-0.05, 0.05):
+        box((0.118, 0.020, 0.076), (0, y, 0.037), band, 0.012)
+    tube(0.004, (0, 0.11, 0.053), (0.02, 0.17, 0.085), cord, 6)
+    tube(0.004, (0.02, 0.17, 0.085), (0.06, 0.20, 0.07), cord, 6)
+    save("charge")
+
+
+MAKE = {"wood": wood, "scrap": scrap, "charge": charge, "rifle": rifle, "smg": smg, "knife": knife, "lmg": lmg, "pistol": pistol}
 # One by name, or all of them.
 for n in [a for a in sys.argv[1:] if a in MAKE] or MAKE:
     MAKE[n]()

@@ -86,6 +86,11 @@
   `Hero.butt` strikes a fighting man within `BUTT_REACH`: the act button, or the trigger of an empty gun. Every new life in the open land begins with the old revolver (`pistol`, eats `rounds_smg`).
   Strangers mind shots (`Stranger.hear_shot`, from `Land.noise`). `Gear`'s pouch counts in the open land too.
 
+- 0.15 (31 Dec 2026, he said "do all of it"): rules both games share, in `game.gd`: `hunt` = the circle they comb (`seek()` moves it, `_search()` lets it widen and end; drawn by `Hud._mini_hunt`); an ear gives only a rough
+  place and beyond `Soldier.FAR_OFF` a first shot only makes a man wonder. `haul()` / `_pull_body()` drag a body, `tucked_away()` says where nobody finds it (`hid`). `Soldier.doubt()` -> `surrender()`: he is no longer
+  `alive` and lies in `bodies` with `tied`, so every count of living men stays right; `Game.tell()` is what he knows. `Hero._threaten` = a gun in the back. A comrade sent against a man who keeps his head down (`_duck`) goes round him.
+- The camp that grows: `camp.gd` (`Camp.BUILDS`, `MAKES`, guards) and `camp_view.gd`; what is built lives in `Land.camp.built` and `.guards`. Wood comes from woodpiles and crates (`Land._woods`), parts from garages, barracks and convoys.
+
 ## Check
 
 ```
@@ -96,7 +101,7 @@ godot --headless --fixed-fps 60 res://tests/night.tscn                     # eac
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
-godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt)
+godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
 ```

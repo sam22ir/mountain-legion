@@ -100,6 +100,8 @@ func think(delta: float) -> void:
 		prey = null
 	if prey and gun != "":
 		foe = prey
+		if prey is Soldier and prey._duck > 0.25 and prey.global_position.distance_to(global_position) > 6.0 and _flank(delta):
+			return
 		if game.seen(eye(), prey) and prey.global_position.distance_to(global_position) < 21.0:
 			_fight(delta)
 		else:
@@ -137,6 +139,23 @@ func think(delta: float) -> void:
 		low = leader.low or cower
 	else:
 		want = Vector3.ZERO
+
+
+## His man keeps his head down because somebody shoots at him: this is the moment to get round his side.
+func _flank(delta: float) -> bool:
+	var to := (prey.global_position - game.hero.global_position) * Vector3(1, 0, 1)
+	if to.length() < 5.0:
+		return false
+	var side_ := to.normalized().cross(Vector3.UP) * 6.5
+	if side_.dot(global_position - prey.global_position) < 0.0:
+		side_ = -side_
+	var there := prey.global_position + side_
+	if not game.data.is_free(there) or there.distance_to(global_position) < 1.5:
+		return false
+	low = false
+	aiming = false
+	walk_to(there, 4.6, delta, 1.2)
+	return true
 
 
 func _pick() -> void:

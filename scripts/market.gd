@@ -11,7 +11,7 @@ const NAMES := ["Moussa", "Zoubir"]
 const FACES := ["drifter_c", "farmer"]
 ## Thing, how likely, fewest, most. The first deals in arms, the second in what one needs to live.
 const STOCK := [
-	[["rounds", 1.0, 20, 40], ["rounds", 0.6, 10, 30], ["rounds_smg", 0.9, 48, 96], ["grenade", 0.8, 1, 3], ["rifle", 0.7, 1, 1], ["smg", 0.55, 1, 1], ["rags", 0.8, 2, 4], ["fuel", 0.5, 1, 1], ["dates", 0.6, 1, 3], ["big_bag", 0.35, 1, 1]],
+	[["rounds", 1.0, 20, 40], ["rounds", 0.6, 10, 30], ["rounds_smg", 0.9, 48, 96], ["grenade", 0.8, 1, 3], ["rifle", 0.7, 1, 1], ["smg", 0.55, 1, 1], ["rags", 0.8, 2, 4], ["fuel", 0.5, 1, 1], ["dates", 0.6, 1, 3], ["scrap", 0.8, 2, 4], ["charge", 0.4, 1, 1], ["big_bag", 0.35, 1, 1]],
 	[["medkit", 1.0, 1, 1], ["medkit", 0.5, 1, 1], ["can", 1.0, 2, 3], ["bread", 0.9, 1, 3], ["flask", 0.8, 1, 1], ["rags", 1.0, 3, 6], ["fuel", 0.9, 1, 1], ["fuel", 0.4, 1, 1], ["coat", 0.7, 1, 1], ["tent", 0.5, 1, 1], ["big_bag", 0.6, 1, 1], ["rounds", 0.6, 10, 20]],
 ]
 ## What he has seen, and what he asks for it.

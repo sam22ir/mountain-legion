@@ -47,8 +47,11 @@ func _guns() -> Array:
 
 func _cells(at: Vector2, n: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	# More than five rows of five do not fit: then they are smaller.
+	var across := ACROSS if n <= ACROSS * ACROSS else (7 if n <= 35 else 8)
+	var cell := (CELL + GAP) * ACROSS / across - GAP
 	for i in n:
-		out.append(Rect2(at + Vector2(i % ACROSS, i / ACROSS) * (CELL + GAP), Vector2(CELL, CELL)))
+		out.append(Rect2(at + Vector2(i % across, i / across) * (cell + GAP), Vector2(cell, cell)))
 	return out
 
 
@@ -86,7 +89,7 @@ func _draw() -> void:
 	if box.size():
 		_word(Vector2(x1, 52), box[0], 26, Hud.SAND, true)
 		var b: Bag = box[1]
-		var room := mini(maxi(b.room, b.slots.size()), 25)
+		var room := mini(maxi(b.room, b.slots.size()), 56)
 		var cells := _cells(Vector2(x1, y0 - 22), room)
 		for i in cells.size():
 			_place(cells[i], b.slots[i] if i < b.slots.size() else [], ["box", i])

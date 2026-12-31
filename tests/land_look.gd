@@ -57,6 +57,49 @@ func _ready() -> void:
 		(g.hud as LandHud).open_bag()
 		await get_tree().create_timer(0.4).timeout
 		(g.hud as LandHud).view._chosen = ["pocket", 0]
+	elif todo.begins_with("camp"):
+		g.camp = {"at": g.open_spot(g.hero.global_position + Vector3(-1, 0, -5)), "yaw": 0.3, "chest": Bag.make(48, [["wood", 14], ["scrap", 7], ["rags", 5], ["can", 3], ["bread", 4], ["rounds", 60], ["grenade", 2], ["medkit", 2], ["fuel", 2]]), "built": ["store", "bench", "stable", "post", "net"] if todo != "campview" else ["store", "bench", "post"],
+			"guards": [{"called": "Rabah", "who": "drifter_a", "gun": "rifle", "hungry": 0}]}
+		g._raise_camp()
+		g.camping._mule()
+		g.camping.tick()
+		await get_tree().create_timer(1.0).timeout
+		if todo == "campview":
+			(g.hud as LandHud).open_camp()
+		elif todo == "campbag":
+			g.hero.global_position = g._chest_at() + Vector3(0.6, 0.1, 0.8)
+			(g.hud as LandHud).open_bag()
+	elif todo == "drag":
+		var s := g._soldier((g.hero.global_position + Vector3(1.6, 0, 0.3)) * Vector3(1, 0, 1), [], 0.0)
+		await get_tree().create_timer(0.3).timeout
+		s.take_hit(999.0, g.hero.global_position + Vector3(0, 0, 3.0 if not o.has("face") else -3.0), g.hero)
+		await get_tree().create_timer(2.6).timeout
+		g._pull_body()
+		g.haul()
+		g.hero.stick = Vector2(-1, 0.3)
+		if o.has("near"):
+			var c := Camera3D.new()
+			c.fov = 34.0
+			g.hero.add_child(c)
+			c.top_level = true
+			await get_tree().create_timer(2.2).timeout
+			c.global_position = g.hero.global_position + Vector3(1.0, 2.6, 5.0)
+			c.look_at(g.hero.global_position + Vector3(0.6, 0.5, 0))
+			c.make_current()
+	elif todo == "yield":
+		var s := g._soldier((g.hero.global_position + Vector3(3.0, 0, -2.0)) * Vector3(1, 0, 1), [], 0.0)
+		await get_tree().create_timer(0.5).timeout
+		s.surrender()
+		await get_tree().create_timer(1.0).timeout
+		print("LOG captive ", s.global_position, " hero ", g.hero.global_position, " seen ", s.visible, s.figure.visible, " tree ", s.is_inside_tree(), " stay ", s.figure._stay)
+		if o.has("near"):
+			var c := Camera3D.new()
+			c.fov = 40.0
+			add_child(c)
+			c.global_position = s.global_position + Vector3(2.0, 2.0, 3.0)
+			c.look_at(s.global_position + Vector3(0, 0.6, 0))
+			c.make_current()
+		g.seek(g.hero.global_position + Vector3(20, 0, -10), 16.0)
 	elif todo == "aim":
 		# A close look at how a gun is held.
 		g.hero.give(o.get("gun", "pistol"), 0)

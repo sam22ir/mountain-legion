@@ -62,6 +62,13 @@ var side: Side
 var known := false
 var bleeding := false
 var _bomb_at := -99.0
+## Where they look for him: {at, r, left, hot}. Empty: nobody does. hot: somebody has his eyes on him.
+var hunt := {}
+## The body he pulls along, one of bodies; and the one he could.
+var hauling := {}
+var body_at_hand := {}
+## A captured man has pointed out the others: seconds for which the map shows them.
+var told_t := 0.0
 var _ask_t := 0.0
 var _naming := ""
 var _named := 0
@@ -448,6 +455,8 @@ func _physics_process(delta: float) -> void:
 		return
 	stats.time += delta
 	_watch(delta)
+	_search(delta)
+	_pull_body()
 	_sleep_t -= delta
 	if _sleep_t <= 0.0:
 		_sleep_t = 0.4
@@ -748,11 +757,19 @@ func _find_action() -> void:
 			var to := h - p.global_position
 			if absf(to.y) < 1.2 and Vector2(to.x, to.z).length() < 1.95 and p.forward().dot(Vector3(to.x, 0, to.z).normalized()) < 0.45:
 				action = {"key": "do_knife", "who": p}
+				if hero.gun != "" and (chapter != 1 or step >= 5):
+					hint("h_holdup")
 				return
 	var near := in_reach()
 	if near:
 		action = {"key": "do_butt", "do": hero.butt.bind(near)}
 		return
+	if hauling.size():
+		return
+	for b in bodies:
+		if b.has("tied") and not b.has("asked") and b.at.distance_to(h) < 2.2 and not fought():
+			action = {"key": "do_ask", "do": _ask.bind(b)}
+			return
 	if side:
 		action = side.action(h)
 		if not action.is_empty():
@@ -772,8 +789,11 @@ func _find_action() -> void:
 
 ## Somebody is after the hero: no time for anything he would only do in peace.
 func pressed() -> bool:
-	if _heat > 0.3:
-		return true
+	return _heat > 0.3 or fought()
+
+
+## Somebody fights him this very moment.
+func fought() -> bool:
 	for p in people:
 		if p.alive and p is Soldier and p.mood == Soldier.Mood.FIGHT and p.foe == hero:
 			return true
@@ -1008,6 +1028,167 @@ func _watch(delta: float) -> void:
 	for p in people:
 		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
 			p.shown = minf(p.shown + delta, 1.0) if plain(p.chest()) else maxf(p.shown - delta * 3.0, 0.0)
+
+
+# ---------------------------------------------------------------- the search
+
+## Seconds they go on looking after the last sign of him.
+const HUNT := 34.0
+
+
+## A sign of him here. They comb a circle round it: he is not where the last shot came from, if he is clever.
+func seek(at: Vector3, room: float) -> void:
+	if hunt.is_empty():
+		hunt = {"at": at, "r": room, "left": HUNT, "hot": false}
+		hint("h_hunt")
+		return
+	hunt.at = at if at.distance_to(hunt.at) > hunt.r else (hunt.at as Vector3).lerp(at, 0.6)
+	hunt.r = maxf(room, hunt.r * 0.75)
+	hunt.left = HUNT
+
+
+func _search(delta: float) -> void:
+	told_t = maxf(told_t - delta, 0.0)
+	var looking := false
+	var eyes := Vector3.INF
+	for p in people:
+		if p is Soldier and p.alive and not (p is Dog):
+			if p.mood == Soldier.Mood.FIGHT and p.foe == hero:
+				looking = true
+				if p._saw:
+					eyes = p.last_seen
+			elif p.mood == Soldier.Mood.SEARCH:
+				looking = true
+	if eyes != Vector3.INF:
+		hunt = {"at": eyes, "r": 9.0, "left": HUNT, "hot": true}
+		return
+	if hunt.is_empty():
+		return
+	hunt.hot = false
+	# It widens while they find nothing, and they lose heart sooner when he is no longer in it.
+	hunt.r = minf(hunt.r + delta * 0.45, 26.0)
+	var mid: Vector3 = hunt.at
+	var out: bool = Vector2(mid.x - hero.global_position.x, mid.z - hero.global_position.z).length() > float(hunt.r) + 1.0
+	hunt.left -= delta * ((2.4 if out else 1.0) + (0.0 if looking else 3.0))
+	if hunt.left > 0.0:
+		return
+	hunt = {}
+	for p in people:
+		if p is Soldier and p.alive and p.mood == Soldier.Mood.SEARCH:
+			p.give_up()
+	if hero.alive and looking:
+		hud.toast(Tr.t("lost_you"))
+		Sfx.ui("tap")
+
+
+# ---------------------------------------------------------------- the dead, and those who gave up
+
+## Takes hold of the body at hand, or lets go of the one he has.
+func haul() -> void:
+	if hauling.size():
+		let_down()
+		return
+	if body_at_hand.is_empty() or hero.busy > 0.0 or hero.seated or talking:
+		return
+	hauling = body_at_hand
+	hauling.erase("hid")
+	hero.reloading = 0.0
+	hero._lock(null)
+	hero.figure.hold.load = -1.0
+	hero.figure.hold.influence = 0.0
+	if hero.gun_node:
+		hero.gun_node.visible = false
+	Sfx.at("cloth", hero.global_position, -5.0)
+
+
+func let_down() -> void:
+	if hauling.is_empty():
+		return
+	var b := hauling
+	hauling = {}
+	hero.face_move = true
+	hero.figure.hold.influence = 1.0
+	if hero.gun_node:
+		hero.gun_node.visible = true
+	Sfx.at("fall", b.at, -14.0)
+	if tucked_away(b.at):
+		b["hid"] = true
+		hud.toast(Tr.t("body_hid"))
+
+
+## Nobody walking by would see what lies here.
+func tucked_away(at: Vector3) -> bool:
+	return data.hidden_at(at)
+
+
+func _pull_body() -> void:
+	body_at_hand = {}
+	if hauling.size():
+		var who: Variant = hauling.who
+		if not is_instance_valid(who) or not hero.alive or hero.seated:
+			let_down()
+			return
+		var o: Vector3 = (who.global_position - hero.global_position) * Vector3(1, 0, 1)
+		var l := o.length()
+		if l > 1.7:
+			var at := data.on_ground(hero.global_position + o / l * 1.7)
+			if absf(at.y - hero.global_position.y) > 1.4:
+				at.y = hero.global_position.y
+			who.global_position = at
+			hauling.at = at
+		if l > 0.05:
+			# Head first, towards him.
+			var y := Person.yaw_of(o if who.on_back else -o)
+			who.figure.rotation.y = lerp_angle(who.figure.rotation.y, y, 0.12)
+		return
+	if talking or hero.busy > 0.0 or not hero.alive or hero.seated:
+		return
+	var best := 1.9
+	for b in bodies:
+		if b.has("tied") or not is_instance_valid(b.who) or b.who is Dog:
+			continue
+		var d: float = b.at.distance_to(hero.global_position)
+		if d < best:
+			best = d
+			body_at_hand = b
+	if body_at_hand.size() and not body_at_hand.has("hid"):
+		hint("h_body")
+
+
+## A man has thrown his gun away. For the story he is as good as dead.
+func on_yield(s: Soldier) -> void:
+	Sfx.at("huh", s.global_position, -2.0)
+	hud.toast(Tr.t("yields"))
+	hint("h_ask")
+	stats["spared"] = int(stats.get("spared", 0)) + 1
+	if s.id != "":
+		fallen.append(s.id)
+	bodies.append({"at": s.global_position, "gun": "", "ammo": "smg" if s.gun == "smg" else "rifle", "rounds": {"rifle": 6, "smg": 20}.get(s.gun, 0), "who": s, "bomb": s.bombs > 0 and s.kind == "grenadier", "tied": true})
+	people.erase(s)
+
+
+func _ask(b: Dictionary) -> void:
+	b["asked"] = true
+	hero.busy = 1.5
+	hero._yaw = Person.yaw_of(b.at - hero.global_position)
+	hero.figure.play_upper("talk", 1.0)
+	await _wait(1.3)
+	if hero.alive and not over:
+		Sfx.ui("paper")
+		tell()
+
+
+## What a captured man knows.
+func tell() -> void:
+	told_t = 90.0
+	hud.toast(Tr.t("told_men"))
+
+
+## The friends of one who fell: some lose heart.
+func _shock(at: Vector3) -> void:
+	for p in people:
+		if p is Soldier and p.alive and p.global_position.distance_to(at) < 26.0:
+			p.doubt(0.35)
 
 
 ## At most two men work out a way in the same moment; the rest a blink later.
@@ -1287,6 +1468,8 @@ func _on_died(p: Person) -> void:
 		"rounds": 0 if p is Dog else {"rifle": 6, "pistol": 6, "smg": 20, "lmg": 15}.get(p.gun, 0), "who": p, "bomb": p is Soldier and p.bombs > 0 and p.kind == "grenadier"}
 	bodies.append(b)
 	people.erase(p)
+	if p is Soldier and not (p is Dog):
+		_shock(p.global_position)
 
 
 func _lost(key: String) -> void:
