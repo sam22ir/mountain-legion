@@ -16,6 +16,8 @@ const WINDOW := 192
 ## [model, x, y, z, turn, zone] and what each model holds.
 @export var houses: Array = []
 @export var buildings: Dictionary = {}
+## What can be looked through under the open sky: [what, x, y, z, turn, half its width, half its depth].
+@export var outdoor: Array = []
 @export var zones: Dictionary = {}
 @export var vehicles: Array = []
 @export var river: PackedFloat32Array

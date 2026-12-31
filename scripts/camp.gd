@@ -13,6 +13,8 @@ const BUILDS := {
 }
 ## What the bench turns into what: [thing, how many, what it takes].
 const MAKES := [["rounds", 10, {"scrap": 1}], ["rounds_smg", 18, {"scrap": 1}], ["medkit", 1, {"rags": 5}], ["grenade", 1, {"scrap": 2}], ["charge", 1, {"scrap": 3, "grenade": 1}]]
+## A better gun, step by step: first it shoots straighter, then it loads faster.
+const TUNE := [{"gun_parts": 1, "scrap": 2}, {"gun_parts": 2, "scrap": 3}]
 const STORE := 28
 const BIG_STORE := 48
 const MOST := 2
@@ -89,6 +91,19 @@ func make(i: int) -> bool:
 	to.add(m[0], m[1])
 	g._even(true)
 	g.hud.toast("+ " + Items.label(m[0], m[1]))
+	Sfx.ui("lock")
+	return true
+
+
+## The gun in his hands, on the bench.
+func tune() -> bool:
+	var gun := g.hero.gun
+	var n := g.tuned(gun)
+	if gun == "" or n >= TUNE.size() or not built("bench") or not enough(TUNE[n]):
+		return false
+	_pay(TUNE[n])
+	g.fine[gun] = n + 1
+	g.hud.toast(Tr.t("tuned_%d" % (n + 1)) % Items.label(gun))
 	Sfx.ui("lock")
 	return true
 

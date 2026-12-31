@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_ijs44"]
+[ext_resource type="Texture2D" path="res://art/surfaces/tin.jpg" id="2_kof3k"]
+[ext_resource type="Texture2D" path="res://art/surfaces/tin_n.jpg" id="3_dqgwb"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ijs44")
+shader_parameter/albedo_tex = ExtResource("2_kof3k")
+shader_parameter/normal_tex = ExtResource("3_dqgwb")
+shader_parameter/tint = Color(1.04, 1.02, 0.98, 1)
+shader_parameter/tile = 0.7
+shader_parameter/roughness = 0.95
+shader_parameter/metallic = null
+shader_parameter/bump = 1.6
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.18

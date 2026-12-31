@@ -10,6 +10,8 @@ var land: Land:
 	get:
 		return game as Land
 var called := ""
+## So many cigarettes win a careful man over.
+const SMOKES := 4
 var temper := Temper.KIND
 ## "new", "calm" (they let each other be), "ally", "foe", "beaten" (gave up).
 var bond := "new"
@@ -103,8 +105,16 @@ func hear_words(key: String) -> void:
 				# The careful ones come too once they have heard of him.
 				join_hero()
 				say("r_join")
+			elif trust > -2 and land.pack.count("cigarettes") >= SMOKES:
+				# A few cigarettes say more than many words.
+				land.pack.take("cigarettes", SMOKES)
+				game.hud.toast("- " + Items.label("cigarettes", SMOKES))
+				trust = maxi(trust, 0) + 1
+				join_hero()
+				say("r_smoke")
 			else:
 				_calm("r_prove")
+				game.hint("h_smoke")
 		"p_hands":
 			if bond == "ally":
 				say("r_joke")

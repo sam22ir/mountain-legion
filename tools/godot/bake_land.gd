@@ -19,6 +19,7 @@ func _initialize() -> void:
 	d.road = FileAccess.get_file_as_bytes(DIR + "road.bin")
 	d.index = j.index
 	d.zones = j.zones
+	d.outdoor = j.outdoor
 	d.vehicles = j.vehicles
 	d.houses = j.houses
 	d.buildings = j.buildings
@@ -57,7 +58,7 @@ func _initialize() -> void:
 	for f: String in DirAccess.get_files_at("res://art/props"):
 		if f.begins_with("it_") and f.ends_with(".glb"):
 			models[f.get_basename()] = true
-	for n: String in ["jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
+	for n: String in ["mound", "jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
 		models[n] = true
 	for n: String in models:
 		_mesh(_model(n))
@@ -98,6 +99,7 @@ func _more_materials() -> void:
 	add.call("lime", "surfaces/plaster.jpg", "surfaces/plaster_n.jpg", Color(1.16, 1.15, 1.12), 0.45, 0.93, 0.05, 1.2, 0.72)
 	add.call("roof_clay", "surfaces/clay.jpg", "surfaces/clay_n.jpg", Color(1.30, 1.20, 1.06), 0.5, 0.95, 0.10, 1.0, 0.45)
 	add.call("concrete", "surfaces/concrete.jpg", "surfaces/concrete_n.jpg", Color(1.42, 1.38, 1.30), 0.40, 0.92, 0.12, 1.2)
+	add.call("rusted", "surfaces/tin.jpg", "surfaces/tin_n.jpg", Color(1.04, 1.02, 0.98), 0.7, 0.95, 0.10, 1.6, 0.18)
 	add.call("painted", "", "", Color(0.80, 0.79, 0.76), 1.0, 0.62, 0.14, 1.0)
 	add.call("water", "", "", Color(0.10, 0.22, 0.24), 1.0, 0.08, 0.0, 1.0)
 	mats["water"].set_shader_parameter("metallic", 0.5)

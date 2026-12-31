@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_5282j"]
+[ext_resource type="Texture2D" path="res://art/props/it_letter_it_letter_1.jpg" id="2_06m2a"]
+[ext_resource type="Texture2D" path="res://art/props/it_letter_it_letter.jpg" id="3_jpbf6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_5282j")
+shader_parameter/albedo_tex = ExtResource("2_06m2a")
+shader_parameter/normal_tex = ExtResource("3_jpbf6")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.06

@@ -913,6 +913,15 @@ def grave():
     k.save("grave")
 
 
+def mound():
+    """Where something was buried: turned earth, a ring of stones, and two sticks tied into a cross lying on it."""
+    k = Kit(29)
+    blob(k, (0, 0, -0.12), (0.62, 0.50, 0.34), "earth", None, 6, 14, 0.30)
+    k.rubble((0, 0, 0.02), 0.72, 13, "rock", (0.07, 0.15))
+    k.tube([(-0.36, -0.10, 0.20), (0.34, 0.14, 0.21)], 0.022, "wood", 5); k.tube([(-0.20, 0.26, 0.20), (0.18, -0.24, 0.24)], 0.020, "wood", 5)
+    k.save("mound")
+
+
 def cairn():
     k = Kit(41)
     z = 0.0
@@ -1053,7 +1062,7 @@ def torch():
 ALL = {
     "rope_half": lambda n: rope_half(), "beam_lamp": lambda n: beam_lamp(), "torch": lambda n: torch(),
     "cactus_a": lambda n: cactus(n, 24, 3), "cactus_b": lambda n: cactus(n, 13, 8), "haystack": lambda n: haystack(), "woodpile": lambda n: woodpile(), "washing": lambda n: washing(),
-    "cart": lambda n: cart(), "grave": lambda n: grave(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
+    "cart": lambda n: cart(), "grave": lambda n: grave(), "mound": lambda n: mound(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
     "dog": lambda n: dog(),
     "goat_a": lambda n: goat(n, "goat_dark", 1), "goat_b": lambda n: goat(n, "goat_pale", 2), "crow_fly": lambda n: crow(n, True), "crow_sit": lambda n: crow(n, False),
     "house_ruin_a": lambda n: house(n, 7.0, 5.5, 2.7, 0.55, 11, "burnt"),

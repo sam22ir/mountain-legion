@@ -33,6 +33,9 @@ func _process(delta: float) -> void:
 	_t += delta
 	for i: int in _pops:
 		_pops[i] += delta
+	if search.at_lock():
+		queue_redraw()
+		return
 	var s: Dictionary = search.stores[search.now.id]
 	if s.bag.empty():
 		_empty += delta
@@ -43,12 +46,14 @@ func _process(delta: float) -> void:
 
 
 func _lines() -> int:
+	if search.at_lock():
+		return Boxes.WAYS.size()
 	return maxi(search.stores[search.now.id].bag.slots.size(), 1)
 
 
 ## Beside the hero, on the side one reads towards, clear of both thumbs.
 func _place() -> void:
-	var high := TOP + _lines() * LINE + FOOT
+	var high := TOP + _lines() * LINE + (12.0 if search.at_lock() else FOOT)
 	var x := size.x * 0.5 + 84.0
 	x = minf(x, size.x - 210.0 - WIDE)
 	if Tr.rtl():
@@ -75,20 +80,25 @@ func _draw() -> void:
 	_keys.clear()
 	_place()
 	var b: Dictionary = search.now
-	var s: Dictionary = search.stores[b.id]
-	var bag: Bag = s.bag
 	var pack := search.g.pack
 	modulate.a = clampf(_t * 7.0, 0.0, 1.0)
 	Look.sheet(self, rect, 0.95, 0.10, Vector2(500, 200))
 	Look.border(self, Vector2(rect.position.x, rect.position.y + 6.0), Vector2(rect.end.x, rect.position.y + 6.0), 6.0, 0.9, 24.0)
 	var x := rect.position.x
 	var y := rect.position.y + 32.0
-	Look.icon(self, Boxes.ALL[b.what].icon, _p(Vector2(x + 30.0, y)), 24.0, Look.ASH)
+	Look.icon(self, "lock" if search.at_lock() else Boxes.about(b).icon, _p(Vector2(x + 30.0, y)), 24.0, Look.ASH)
 	_word(Vector2(x + 52.0, y), Tr.t("s_" + b.what) if Tr.TEXT.has("s_" + b.what) else b.what, 24, Look.BONE, "head", -1, 190.0)
 	var full := pack.slots.size() >= pack.room
 	_word(Vector2(rect.end.x - 62.0, y), "%d / %d" % [pack.slots.size(), pack.room], 19, Look.SIGNAL.lightened(0.2) if full else Look.ASH, "num", 1)
 	_key(Rect2(rect.end.x - 50.0, y - 21.0, 42.0, 42.0), "", "close", "close")
 	y = rect.position.y + TOP
+	if search.at_lock():
+		var ways := search.ways()
+		for i in ways.size():
+			_way(Rect2(x + 8.0, y + i * LINE, WIDE - 16.0, LINE - 5.0), ways[i][0], ways[i][1])
+		return
+	var s: Dictionary = search.stores[b.id]
+	var bag: Bag = s.bag
 	if bag.empty():
 		_word(Vector2(x + 24.0, y + LINE * 0.5), Tr.t("s_empty"), 20, Look.ASH)
 	for i in bag.slots.size():
@@ -108,6 +118,32 @@ func _draw() -> void:
 	var fy := rect.end.y - FOOT + 8.0
 	_key(Rect2(x + 8.0, fy, 236.0, 50.0), Tr.t("take_all"), "all", "", many > 0, many == 0)
 	_key(Rect2(x + 252.0, fy, WIDE - 260.0, 50.0), Tr.t("pack_short"), "pack", "")
+
+
+## One way in: what it takes, and who will hear it.
+func _way(r: Rect2, w: String, have: int) -> void:
+	var on := _down == "way:" + w or search.trying == w
+	var box := _r(r)
+	var off := have == 0 or search.trying != "" and search.trying != w
+	draw_rect(box, Color(Look.RAISED, 0.45 if off else 0.95))
+	if on:
+		draw_rect(box, Color(Look.BONE, 0.14))
+	var pic := Look.pic("items/%s.png" % w)
+	var s := Vector2(pic.get_width(), pic.get_height())
+	s *= minf(66.0 / s.x, (r.size.y - 8.0) / s.y)
+	draw_texture_rect(pic, Rect2(_p(Vector2(r.position.x + 42.0, r.get_center().y)) - s * 0.5, s), false, Color(1, 1, 1, 0.35 if off else 1.0))
+	var ink := Color(Look.BONE, 0.45) if off else Look.BONE
+	_word(Vector2(r.position.x + 86.0, r.get_center().y - 11.0), Tr.t("way_" + w), 20, ink, "strong", -1, r.size.x - 160.0)
+	_word(Vector2(r.position.x + 86.0, r.get_center().y + 13.0), Tr.t("way_%s_sub" % w if have else "way_none"), 16, Color(Look.ASH, 0.75 if off else 1.0), "body", -1, r.size.x - 130.0)
+	if have > 0:
+		_word(Vector2(r.end.x - 14.0, r.position.y + 18.0), "×%d" % have if w != "crowbar" else "", 18, ink, "num", 1)
+	if search.trying == w:
+		var full := Rect2(r.position.x, r.end.y - 4.0, r.size.x, 4.0)
+		var g := _r(full)
+		var k := g.size.x * search.part()
+		draw_rect(Rect2(g.end.x - k if Tr.rtl() else g.position.x, g.position.y, k, 4.0), Look.BONE)
+	if not off and search.trying == "":
+		_keys.append({"r": box.grow(2.0), "do": "way:" + w})
 
 
 func _line(r: Rect2, q: Array, i: int) -> void:
@@ -158,6 +194,8 @@ func do(what: String) -> void:
 	if what == "close":
 		Sfx.ui("tap")
 		search.shut()
+	elif what.begins_with("way:"):
+		search.try_way(what.get_slice(":", 1))
 	elif what == "all":
 		search.take_all()
 	elif what == "pack":

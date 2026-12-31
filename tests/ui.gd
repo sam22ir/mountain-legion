@@ -64,7 +64,7 @@ func _ready() -> void:
 	Keep.drop(Land.FILE)
 	if want(["hud", "fight", "talk", "letter", "pause", "map", "map_side", "won", "lost", "buttons", "film"]):
 		await _story()
-	if want(["land", "banner", "place", "wheel", "bag", "chest", "loot", "loot_full", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season"]):
+	if want(["land", "banner", "place", "wheel", "bag", "chest", "loot", "loot_full", "lock", "map_house", "worn", "bench", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season"]):
 		await _open_land()
 	Keep.drop(Game.SAVE)
 	Keep.drop(Land.FILE)
@@ -219,7 +219,7 @@ func _open_land() -> void:
 		glass.view._chosen = ["pack", 0]
 		await _screen("chest", func() -> void: pass)
 		glass.view.do("close")
-	if want(["loot", "loot_full"]):
+	if want(["loot", "loot_full", "lock", "map_house", "worn", "bench"]):
 		var was: Vector3 = g.hero.global_position
 		for q: Array in g.ground.houses:
 			if q[0] != "barracks":
@@ -247,6 +247,72 @@ func _open_land() -> void:
 		g.hero.global_position = was
 		g.land.settle(was)
 		await _wait(0.5)
+	if want(["lock", "map_house"]):
+		var was: Vector3 = g.hero.global_position
+		var q: Array = g.ground.houses.filter(func(d: Array) -> bool: return d[0] == "barracks")[0]
+		g.hero.global_position = Vector3(q[1], q[2], q[3]) + Basis(Vector3.UP, deg_to_rad(float(q[4]))) * Vector3(0.0, 0.1, -1.72)
+		g.land.settle(g.hero.global_position)
+		await _wait(1.0)
+		for p in g.people.duplicate():
+			if p != g.hero and p.alive:
+				g._put_away(p)
+		var b := g.search.near(g.hero.global_position)
+		var kept := g.pack.keep()
+		g.pack = Bag.make(12, [["keys", 1], ["crowbar", 1], ["can", 1]])
+		g.search.open(b)
+		await _wait(0.5)
+		g.search.try_way("crowbar")
+		await _screen("lock", func() -> void: pass, 1.4)
+		g.search.shut()
+		g.pack = Bag.back(kept)
+		for x: Dictionary in g.land.home.boxes.slice(0, 4):
+			g.search.store(x).bag = Bag.make(6, [["smg", 1], ["grenade", 2]] if x == g.land.home.boxes[0] else [])
+		g.search.seen_locks[b.id] = true
+		if want(["map_house"]):
+			for h: Array in g.ground.houses:
+				if h[5] == "base" and h != q and randf() < 0.5:
+					var n := 0
+					for f: Array in g.ground.buildings[h[0]].stuff:
+						if f.size() > 5 and randf() < 0.8:
+							g.search.stores["%d_%d_b%d" % [h[1], h[3], n]] = {"bag": Bag.make(6), "t": g.clock, "seen": 0, "again": false, "mine": false}
+						n += 1
+			for i in 40:
+				g.chart.draw_in(g.hero.global_position + Vector3(randf_range(-90, 90), 0, randf_range(-40, 60)), 24.0)
+			await _wait(0.5)
+			main._map()
+			await _wait(0.5)
+			var mv: MapScreen = null
+			for c in main.find_children("*", "Control", true, false):
+				if c is MapScreen:
+					mv = c
+			mv.view.closer(1.7)
+			await _wait(0.8)
+			for x in mv.view.signs:
+				if x.kind == "house" and x.house == q:
+					mv._tapped(x)
+			await _screen("map_house", func() -> void: pass, 1.0)
+			main._map_shut()
+			await _wait(0.3)
+		g.hero.global_position = was
+		g.land.settle(was)
+		await _wait(0.5)
+	if want(["worn"]):
+		var kept := g.pack.keep()
+		g.pack = Bag.make(12, [["keys", 2], ["crowbar", 1], ["gun_parts", 2], ["cigarettes", 7], ["gold", 3], ["letter", 1], ["can", 1], ["rounds", 20]])
+		g.worn = {"coat_thick": true, "boots": true, "knife": true}
+		glass.open_bag()
+		await _wait(0.3)
+		glass.view._chosen = ["pack", 5]
+		await _screen("worn", func() -> void: pass)
+		glass.view.do("close")
+		g.pack = Bag.back(kept)
+	if want(["bench"]):
+		g.camp = {"at": g.open_spot(g.hero.global_position + Vector3(-1, 0, -5)), "yaw": 0.3, "chest": Bag.make(48, [["wood", 14], ["scrap", 7], ["rags", 5], ["gun_parts", 1]]), "built": ["store", "bench", "post"], "guards": []}
+		g._raise_camp()
+		await _wait(0.6)
+		glass.open_camp()
+		await _screen("bench", func() -> void: pass)
+		glass.view.do("close")
 	if want(["camp"]):
 		g.camp = {"at": g.open_spot(g.hero.global_position + Vector3(-1, 0, -5)), "yaw": 0.3, "chest": Bag.make(48, [["wood", 14], ["scrap", 7], ["rags", 5], ["can", 3], ["fuel", 2]]), "built": ["store", "bench", "post"],
 			"guards": [{"called": "Rabah", "who": "drifter_a", "gun": "rifle", "hungry": 0}]}

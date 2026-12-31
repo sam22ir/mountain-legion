@@ -242,12 +242,8 @@ func throw_stone(at := Vector3.INF) -> void:
 		game.pebble(self, figure.bone_position("hand_r"), to)
 
 
-func knife(v: Person) -> void:
-	if busy > 0.0:
-		return
-	busy = figure.play_full("stab", 1.5)
-	_yaw = yaw_of(v.global_position - global_position)
-	_roll = 0.0
+## The knife comes into his hand and the gun out of the way. Free what comes back, and show the gun again.
+func _draw_blade() -> Node3D:
 	var k: Node3D = load("res://art/props/knife.glb").instantiate()
 	var hand := BoneAttachment3D.new()
 	hand.bone_name = "hand_r"
@@ -257,6 +253,16 @@ func knife(v: Person) -> void:
 	hand.add_child(k)
 	if gun_node:
 		gun_node.visible = false
+	return hand
+
+
+func knife(v: Person) -> void:
+	if busy > 0.0:
+		return
+	busy = figure.play_full("stab", 1.5)
+	_yaw = yaw_of(v.global_position - global_position)
+	_roll = 0.0
+	var hand := _draw_blade()
 	Sfx.at("cloth", global_position, -6.0)
 	v.call("grabbed")
 	await get_tree().create_timer(0.36, false).timeout
@@ -281,14 +287,27 @@ func butt(v: Person) -> void:
 	_yaw = yaw_of(v.global_position - global_position)
 	_roll = 0.0
 	Sfx.at("cloth", global_position, -3.0)
+	var blade := game.has_blade()
+	if blade:
+		# With a long knife one blow is enough.
+		var hand := _draw_blade()
+		get_tree().create_timer(busy, false).timeout.connect(func() -> void:
+			if is_instance_valid(hand):
+				hand.queue_free()
+			if gun_node and is_instance_valid(gun_node):
+				gun_node.visible = true)
 	await get_tree().create_timer(0.26, false).timeout
 	if not alive or not _good(v) or v.global_position.distance_to(global_position) > BUTT_REACH + 0.9:
 		return
-	Sfx.at("flesh", v.global_position, 1.0)
-	Sfx.at("stone", v.global_position, -9.0)
+	if blade:
+		Sfx.at("knife", v.global_position, 0.0)
+		game.fx.blood(v.chest(), forward())
+	else:
+		Sfx.at("flesh", v.global_position, 1.0)
+		Sfx.at("stone", v.global_position, -9.0)
 	Quality.buzz(30, 0.7)
 	game.shake(0.12)
-	v.take_hit(BUTT, global_position, self)
+	v.take_hit(110.0 if blade else BUTT, global_position, self)
 	if v.alive:
 		v.call("dazed", global_position)
 	game.hud.strike(v, v.chest(), false)
@@ -345,10 +364,10 @@ func think(delta: float) -> void:
 			elif gun == "lmg":
 				speed = 1.5
 		elif sprint and not tired and reloading <= 0.0 and push > 0.6:
-			speed = SPRINT * (0.88 if gun == "lmg" else 1.0)
+			speed = SPRINT * game.stride() * (0.88 if gun == "lmg" else 1.0)
 		else:
 			# Up to the middle of the ring a quiet walk; from there it grows with the thumb.
-			speed = lerpf(WALK, RUN, smoothstep(0.45, 0.95, push))
+			speed = lerpf(WALK, RUN * game.stride(), smoothstep(0.45, 0.95, push))
 	if busy > 0.0:
 		speed = minf(speed, 1.2)
 	want = Vector3(stick.x, 0, stick.y).normalized() * speed if speed > 0.0 else Vector3.ZERO
@@ -389,11 +408,11 @@ func concealed() -> bool:
 
 
 func pace_of(_what: String) -> float:
-	return Gear.of("bolt", [1.0, 0.86, 0.74])
+	return Gear.of("bolt", [1.0, 0.86, 0.74]) * (0.80 if game.tuned(gun) >= 2 else 1.0)
 
 
 func nerve() -> float:
-	return Gear.of("steady", [1.0, 0.78, 0.60])
+	return Gear.of("steady", [1.0, 0.78, 0.60]) * (0.82 if game.tuned(gun) >= 1 else 1.0)
 
 
 func _power() -> float:
@@ -404,6 +423,8 @@ func spread_now() -> float:
 	var s := super()
 	if gun == "smg":
 		s = lerpf(3.6, 1.5, focus) * (0.8 if low else 1.0)
+	if game.tuned(gun) >= 1:
+		s *= 0.80
 	if _good(target):
 		# A man who runs is hard to hit, even with a steady hand.
 		s += clampf(target.speed_flat() / 4.2, 0.0, 1.3) * lerpf(3.0, 1.9 if gun == "rifle" else 1.3, focus)
@@ -580,7 +601,7 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 	_calm = 0.0
 	game.let_down()
 	game.struck(by)
-	super(damage * game.level("hurt"), from, by)
+	super(damage * game.level("hurt") * game.shelter(), from, by)
 	game.on_hurt(damage, by)
 	game.shake(0.35)
 	game.hud.hurt(from)

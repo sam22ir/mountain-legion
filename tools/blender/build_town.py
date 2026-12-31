@@ -223,6 +223,7 @@ class House:
 
 
 BED, SHELF, CAB, TABLE, DESK = (0.45, 1.0, 0.7), (0.65, 0.3, 2.0), (0.6, 0.32, 1.1), (0.6, 0.6, 0.8), (0.95, 0.45, 0.8)
+SAFE = (0.31, 0.26, 0.8)
 DRESS, DRAW, NIGHT, LOCK, FOOT = (0.42, 0.28, 2.0), (0.58, 0.32, 0.8), (0.24, 0.24, 0.6), (0.47, 0.25, 1.9), (0.41, 0.26, 0.4)
 
 
@@ -304,6 +305,7 @@ def barracks():
     b.put("locker", 5.35, -2.58, 0, solid=LOCK, holds="locker"); b.put("locker", 6.33, -2.58, 0, solid=LOCK, holds="locker")
     for x in (-4.0, 2.0):
         b.put("crate_old", x, -0.52, 0, solid=FOOT, holds="footlocker")
+    b.put("strongbox", 0.0, -2.62, 0, solid=SAFE, holds="strongbox")
     b.find(-5.4, 2.2, "army_desk", 0.78)
     b.gable(m="tin", rise=1.3); b.done()
 
@@ -337,6 +339,7 @@ def warehouse():
         b.put("crate_wood", x, z, t, solid=(0.45, 0.45, 0.7), holds=holds)
     b.put("toolbox", 5.35, -3.85, -8, 0.42, holds="tools")
     b.put("crate_wood", -5.6, -3.6, 40, 0.62); b.put("sack_bag", 2.0, -4.0, 10); b.put("sack_bag", 2.5, -4.1, 80); b.put("sack_bag", 2.2, -4.0, 45, 0.2); b.put("barrel", -5.8, 3.4, 0, solid=(0.35, 0.35), holds="barrel"); b.put("jerrycan", -4.9, 3.6, 30); b.put("ladder", 6.4, 0.6, 90)
+    b.put("strongbox", -6.55, 0.4, 90, solid=(0.26, 0.31, 0.8), holds="strongbox")
     b.find(1.0, -4.0, "crate")
     b.gable(m="tiles", rise=1.9); b.done()
 
@@ -346,6 +349,7 @@ def control():
     b.shut = (0.3, 0.34, 0.22)
     b.around([(3, "door")], [(3, "win")], [(3, "win")], [])
     b.put("desk", -1.4, -2.3, 0, solid=DESK, holds="army_desk"); b.put("locker", -2.2, 2.6, 180, solid=LOCK, holds="locker"); b.put("radio", -1.4, -2.4, 180, 0.78); b.put("shelf", 2.0, -2.55, 0, solid=(0.65, 0.3, 2.0)); b.put("chair", -1.2, -1.2, 190)
+    b.put("strongbox", 0.4, -2.6, 0, solid=SAFE, holds="strongbox")
     b.find(1.8, -2.5, "locker", 0.96)
     z = b.upper([[1.5, 4.5], [3], [3], [3]], h=2.8)
     z = b.upper([[], [], [], []], z, 1.0)
@@ -366,6 +370,7 @@ def post():
     b.shut = (0.3, 0.34, 0.22)
     b.around([(2, "door")], [(2, "win")], [], [(2, "win")])
     b.put("desk", 0.0, -1.38, 0, solid=(0.92, 0.42, 0.8), holds="army_desk"); b.put("ammo_box", 0.5, -1.4, 20, 0.78); b.put("crate_old", -1.5, 0.9, 90, solid=(0.26, 0.41, 0.4), holds="footlocker")
+    b.put("strongbox", 1.55, 0.95, -90, solid=(0.26, 0.31, 0.8), holds="strongbox")
     b.find(-0.3, -1.4, "army_desk", 0.78)
     b.flat(m="concrete", rim=0.1, tint=GREY); b.done()
 

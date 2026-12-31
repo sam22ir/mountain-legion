@@ -143,7 +143,22 @@ func _draw() -> void:
 			_word(r.position + Vector2(64, 21), need[i][2], 20, Look.BONE, "strong")
 			_word(Vector2(r.end.x - 16, r.position.y + 21), str(roundi(need[i][1])), 21, c, "num", 1)
 			_level(Rect2(r.position + Vector2(64, 42), Vector2(wide - 80, 7)), need[i][1] / 100.0, c)
-		_word(Vector2(x1, y0 + 4 * 72.0 + 20.0), Tr.t("box_none"), 18, Look.ASH)
+		# What he has on him, and is not in the pack.
+		var y2 := y0 + 4 * 72.0 + 8.0
+		if game.worn.size():
+			_word(Vector2(x1, y2 + 12.0), Tr.t("worn"), 19, Look.ASH, "strong")
+			var n := 0
+			for w: String in Items.WEAR:
+				if game.worn.has(w):
+					var r := Rect2(x1 + n * 84.0, y2 + 32.0, 76.0, 62.0)
+					draw_rect(_r(r), Color(Look.RAISED, 0.7))
+					var t: Texture2D = _pics.get(w)
+					var k := minf(64.0 / t.get_width(), 52.0 / t.get_height())
+					var s := Vector2(t.get_width(), t.get_height()) * k
+					draw_texture_rect(t, Rect2(_r(r).get_center() - s * 0.5, s), false)
+					n += 1
+		else:
+			_word(Vector2(x1, y2 + 12.0), Tr.t("box_none"), 18, Look.ASH)
 	_middle(Rect2(x0 + wide + 36.0, 118.0, x1 - x0 - wide - 72.0, size.y - 148.0))
 
 
@@ -246,7 +261,7 @@ func _middle(r: Rect2) -> void:
 func _use_word(w: String) -> String:
 	if int(Items.of(w, "food")) > 0:
 		return Tr.t("eat")
-	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "fuel": "pour", "rifle": "hold_it", "pistol": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "pistol", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "big_bag", "fuel", "rifle", "smg"] else ""
+	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "coat_thick": "wear", "boots": "wear", "knife": "wear", "letter": "read_it", "fuel": "pour", "rifle": "hold_it", "pistol": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "pistol", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "coat_thick", "boots", "knife", "letter", "big_bag", "fuel", "rifle", "smg"] else ""
 
 
 func _key(r: Rect2, text: String, what: String, loud := false, pic := "", off := false) -> void:

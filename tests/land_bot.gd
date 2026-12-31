@@ -19,6 +19,8 @@ var _hps := {}
 var stage := []
 var _ride_t := 0.0
 var _look_t := 0.0
+var _goal_t := 0.0
+var _goal_was := Vector3.INF
 ## A goal with this height is a spot before a cupboard: he goes right up to it.
 const INSIDE := -99.0
 var _ms := PackedFloat32Array()
@@ -152,7 +154,7 @@ func _physics_process(delta: float) -> void:
 			tally.found += had - g.search.store(g.search.now).bag.slots.size()
 			g.search.shut()
 		return
-	if a == "do_search" and h.busy <= 0.0 and not fight and g.riding == null and g.pack.slots.size() < g.pack.room and g.search.near(p).size() and g.search.fresh(g.search.near(p).id):
+	if a == "do_search" and h.busy <= 0.0 and not fight and g.riding == null and g.pack.slots.size() < g.pack.room and g.search.near(p).size() and not g.search.locked(g.search.near(p)) and g.search.fresh(g.search.near(p).id):
 		_look_t = 0.0
 		tally.searched += 1
 		g.act()
@@ -178,6 +180,13 @@ func _physics_process(delta: float) -> void:
 		goal = stage.pop_front()
 		stage.append(goal)
 		path = PackedVector3Array()
+	_goal_t = 0.0 if goal != _goal_was else _goal_t + delta
+	_goal_was = goal
+	if goal.y == INSIDE and _goal_t > 20.0:
+		# The net of ways sometimes ends at the other side of the wall: his fault, a player walks round.
+		print("LOG never got to %s, he is at %s, home %s, box %s, action %s" % [goal, p, g.land.home.get("name", ""), g.search.near(p).get("what", ""), a])
+		goal = Vector3.INF
+		return
 	# Steps of at most seventy metres: further than that nobody knows a way.
 	if path.is_empty() or int(t * 60.0) % 90 == 0:
 		var to := goal - p

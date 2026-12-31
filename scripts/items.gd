@@ -22,43 +22,30 @@ const LIST := {
 	"tent": {"model": "it_tent", "size": 0.95, "stack": 1},
 	"coat": {"model": "it_coat", "size": 1.1, "stack": 1},
 	"big_bag": {"model": "it_big_bag", "size": 0.95, "stack": 1},
+	"coat_thick": {"model": "it_coat_thick", "size": 1.0, "stack": 1},
+	"boots": {"model": "it_boots", "size": 1.1, "stack": 1},
+	"knife": {"model": "it_knife", "size": 1.4, "stack": 1},
+	"keys": {"model": "it_keys", "size": 1.8, "stack": 5},
+	"crowbar": {"model": "it_crowbar", "size": 1.0, "stack": 1},
+	"gun_parts": {"model": "it_gun_parts", "size": 1.0, "stack": 4},
+	"cigarettes": {"model": "it_cigarettes", "size": 1.6, "stack": 20},
+	"gold": {"model": "it_gold", "size": 1.5, "stack": 10},
+	"letter": {"model": "it_letter", "size": 1.1, "stack": 3},
 	"rifle": {"model": "rifle", "size": 1.0, "stack": 1},
 	"pistol": {"model": "pistol", "size": 1.35, "stack": 1},
 	"smg": {"model": "smg", "size": 1.0, "stack": 1},
 	"lmg": {"model": "lmg", "size": 1.0, "stack": 1},
 }
+## What he puts on as soon as he finds it, if he has none yet.
+const WEAR := ["coat", "coat_thick", "boots", "knife"]
 const GUNS := ["rifle", "pistol", "smg", "lmg"]
 ## What one of it is worth in a swap: a loaf is three.
 const WORTH := {"bread": 3.0, "can": 5.0, "dates": 3.0, "flask": 4.0, "flask_empty": 1.0, "rags": 2.0, "medkit": 14.0, "rounds": 0.5, "rounds_smg": 0.2, "grenade": 6.0, "fuel": 9.0, "wood": 1.0, "scrap": 2.0, "charge": 16.0, "army_map": 6.0, "tent": 8.0, "coat": 8.0,
-	"big_bag": 14.0, "rifle": 12.0, "pistol": 6.0, "smg": 22.0, "lmg": 45.0}
+	"big_bag": 14.0, "rifle": 12.0, "pistol": 6.0, "smg": 22.0, "lmg": 45.0, "coat_thick": 18.0, "boots": 12.0, "knife": 10.0, "keys": 8.0, "crowbar": 9.0, "gun_parts": 18.0, "cigarettes": 1.5, "gold": 14.0, "letter": 6.0}
 ## What goes into the hidden pocket, and how much of it.
-const SMALL := {"bread": 1, "dates": 1, "rags": 2, "medkit": 1, "grenade": 1, "rounds": 10, "rounds_smg": 32}
+const SMALL := {"bread": 1, "dates": 1, "rags": 2, "medkit": 1, "grenade": 1, "rounds": 10, "rounds_smg": 32, "gold": 10, "keys": 5, "cigarettes": 10, "gun_parts": 1, "letter": 1}
 ## Which rounds go in which gun.
 const FEEDS := {"rifle": "rounds", "pistol": "rounds_smg", "smg": "rounds_smg", "lmg": "rounds"}
-
-## what a kind of room holds: [thing, how likely, fewest, most]; "" is an empty table.
-const ROOMS := {
-	"home": [["", 4.0, 0, 0], ["rifle", 0.3, 1, 1], ["pistol", 0.7, 1, 1], ["rounds_smg", 0.8, 6, 12], ["bread", 4.0, 1, 2], ["dates", 3.0, 1, 1], ["flask_empty", 1.6, 1, 1], ["flask", 1.8, 1, 1], ["rags", 4.0, 1, 2], ["coat", 0.9, 1, 1], ["can", 2.0, 1, 1], ["rounds", 1.2, 3, 7], ["big_bag", 0.5, 1, 1], ["wood", 1.6, 1, 3], ["scrap", 0.6, 1, 1]],
-	"food": [["", 2.0, 0, 0], ["bread", 5.0, 1, 3], ["can", 5.0, 1, 2], ["dates", 4.0, 1, 2], ["flask", 3.0, 1, 1]],
-	"town": [["", 3.0, 0, 0], ["can", 3.0, 1, 2], ["rags", 3.0, 1, 3], ["rounds", 2.2, 5, 10], ["coat", 1.6, 1, 1], ["big_bag", 1.0, 1, 1], ["flask", 2.0, 1, 1], ["medkit", 1.0, 1, 1], ["rounds_smg", 0.8, 16, 32], ["pistol", 0.6, 1, 1], ["smg", 0.15, 1, 1], ["rifle", 0.35, 1, 1], ["scrap", 1.8, 1, 2]],
-	"medical": [["", 1.5, 0, 0], ["rags", 5.0, 2, 4], ["medkit", 5.0, 1, 1], ["flask", 1.0, 1, 1]],
-	"army": [["", 2.0, 0, 0], ["rounds", 6.0, 10, 20], ["rounds_smg", 4.0, 24, 48], ["grenade", 2.6, 1, 2], ["rifle", 1.5, 1, 1], ["smg", 1.0, 1, 1], ["medkit", 1.4, 1, 1], ["can", 2.0, 1, 2], ["fuel", 1.0, 1, 1], ["scrap", 1.6, 1, 2], ["charge", 0.7, 1, 1]],
-	"garage": [["", 2.0, 0, 0], ["fuel", 6.0, 1, 1], ["scrap", 7.0, 1, 3], ["wood", 3.0, 2, 4], ["rags", 1.5, 1, 2], ["can", 1.0, 1, 1], ["rounds", 1.0, 5, 10], ["big_bag", 0.4, 1, 1]],
-}
-
-
-## [what, how many], or an empty place.
-static func roll(room: String, r: RandomNumberGenerator) -> Array:
-	var all := 0.0
-	for q: Array in ROOMS[room]:
-		all += q[1]
-	var at := r.randf() * all
-	for q: Array in ROOMS[room]:
-		at -= q[1]
-		if at <= 0.0:
-			return [] if q[0] == "" else [q[0], r.randi_range(q[2], q[3])]
-	return []
-
 
 static func of(what: String, key: String, other: Variant = 0) -> Variant:
 	return LIST[what].get(key, other)

@@ -1329,6 +1329,24 @@ func wet(_at: Vector3) -> bool:
 	return false
 
 
+## What he wears and what he has done to his guns; only the open land has any of it.
+func shelter() -> float:
+	return 1.0
+
+
+func stride() -> float:
+	return 1.0
+
+
+func has_blade() -> bool:
+	return false
+
+
+## 0, 1 or 2 steps better than it came from the factory.
+func tuned(_gun: String) -> int:
+	return 0
+
+
 func step_noise(p: Person, loud: float) -> float:
 	return clampf(loud * 1.55, 0.0, 10.0) * (Gear.of("steps", [1.0, 0.7, 0.45]) if p == hero else 1.0)
 

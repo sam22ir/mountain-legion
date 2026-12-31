@@ -68,11 +68,26 @@ func _draw() -> void:
 			_cost(Vector2(r.end.x - 138, r.get_center().y), m[2])
 			_key(Rect2(r.end.x - 122, r.position.y + 6, 110, 46), Tr.t("c_make"), "make:%d" % i if can else "poor", false, "", not can)
 			y += 64.0
+		# The gun in his hands can be made better.
+		var gun := game.hero.gun
+		if gun != "":
+			var n := game.tuned(gun)
+			var r := Rect2(x1, y, wide, 58)
+			draw_rect(_r(r), Color(Look.RAISED, 0.92))
+			_word(r.position + Vector2(18, 20), Items.label(gun), 21, Look.BONE, "strong", -1, wide * 0.40)
+			_word(r.position + Vector2(18, 43), Tr.t("tune_%d" % n), 16, Look.ASH, "body", -1, wide * 0.46)
+			if n < Camp.TUNE.size():
+				var can := c.enough(Camp.TUNE[n])
+				_cost(Vector2(r.end.x - 138, r.get_center().y), Camp.TUNE[n])
+				_key(Rect2(r.end.x - 122, r.position.y + 6, 110, 46), Tr.t("c_tune"), "tune" if can else "poor", false, "", not can)
+			else:
+				Look.icon(self, "check", _p(Vector2(r.end.x - 34, r.get_center().y)), 24.0, Look.FRIEND)
+			y += 64.0
 	else:
 		_word(Vector2(x1, y + 14), Tr.t("c_no_bench"), 18, Look.ASH)
 		y += 50.0
 	# The men.
-	y += 22.0
+	y += 28.0
 	_word(Vector2(x1, y), Tr.t("c_guards") % [c.guards().size(), Camp.MOST if c.built("post") else 0], 21, Look.BONE if c.built("post") else Look.ASH, "strong")
 	var names := ""
 	for q: Dictionary in c.guards():
@@ -107,6 +122,8 @@ func do(what: String) -> void:
 		"build":
 			if c.build(what.get_slice(":", 1)):
 				Sfx.ui("take")
+		"tune":
+			c.tune()
 		"make":
 			c.make(int(what.get_slice(":", 1)))
 		"guard":

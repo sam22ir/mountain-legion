@@ -264,10 +264,14 @@ func _needs() -> void:
 
 ## Something here can still be opened: an empty diamond; a full one is a thing that lies in the open.
 func _box_marks() -> void:
-	for m in land.boxes_near():
-		if not game.in_view(m, 1.0):
+	for q: Array in land.boxes_near():
+		if not game.in_view(q[0], 1.0):
 			continue
-		var p := _to_screen(m)
+		var p := _to_screen(q[0])
+		if q[1]:
+			_on.draw_circle(p, 12.5, Color(INK, 0.72))
+			_icon("lock", p, 15.0, PAPER)
+			continue
 		var line := PackedVector2Array([p + Vector2(0, -8), p + Vector2(6, 0), p + Vector2(0, 8), p + Vector2(-6, 0), p + Vector2(0, -8)])
 		_on.draw_polyline(line, Color(INK, 0.65), 5.0, true)
 		_on.draw_polyline(line, PAPER, 1.9, true)

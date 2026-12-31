@@ -36,6 +36,10 @@ var ground: LandData
 var clock := 8.0
 var pack := Bag.make(12)
 var worn := {}
+## Guns he has made better at the workbench: which -> 1 or 2.
+var fine := {}
+## What can be looked through under the open sky, by squares of 16 m.
+var outside := {}
 var food := 80.0
 var water := 80.0
 var warm := 100.0
@@ -178,6 +182,15 @@ func _people(saved: Dictionary) -> void:
 	search.back(saved.get("stores", {}))
 	for id: String in search.stores:
 		land.opened[id] = true
+	search.unlocked = saved.get("unlocked", {})
+	search.seen_locks = saved.get("seen_locks", {})
+	for t: Array in ground.outdoor:
+		var info: Dictionary = Boxes.OUTSIDE[t[0]]
+		var o := Vector3(t[1], t[2], t[3])
+		var k := Vector2i(floori(o.x / 16.0), floori(o.z / 16.0))
+		if not outside.has(k):
+			outside[k] = []
+		outside[k].append({"id": "o_%d_%d" % [roundi(o.x), roundi(o.z)], "what": t[0], "table": info.table, "at": o, "front": o, "top": o + Vector3(0, info.top, 0), "turn": deg_to_rad(t[4]), "half": Vector2(t[5], t[6]), "parts": [], "open": false})
 	camping = Camp.new()
 	camping.g = self
 	add_child(camping)
@@ -186,7 +199,7 @@ func _people(saved: Dictionary) -> void:
 		var c: Dictionary = saved.camp
 		camp = {"at": c.at, "yaw": c.yaw, "chest": Bag.back(c.chest), "built": c.get("built", []), "guards": c.get("guards", [])}
 	for q: Dictionary in saved.get("piles", []):
-		piles.append({"at": q.at, "bag": Bag.back(q.bag), "t": q.t, "mine": q.get("mine", false), "stash": q.get("stash", false)})
+		piles.append({"at": q.at, "bag": Bag.back(q.bag), "t": q.t, "mine": q.get("mine", false), "stash": q.get("stash", false), "buried": q.get("buried", false)})
 		if q.get("stash", false):
 			stash = piles[-1]
 	var wake: String = saved.get("wake", "")
@@ -229,6 +242,7 @@ func _people(saved: Dictionary) -> void:
 	else:
 		pack = Bag.back(saved.pack)
 		worn = saved.get("worn", {})
+		fine = saved.get("fine", {})
 		food = saved.food
 		water = saved.water
 		warm = saved.warm
@@ -796,7 +810,7 @@ func _newcomer(i: int, away: Vector3) -> Dictionary:
 			break
 	var b := Bag.make(12)
 	for n in _rng.randi_range(2, 5):
-		var q := Items.roll(["home", "food", "town", "medical"][_rng.randi() % 4], _rng)
+		var q := Loot.one(["bedroom", "kitchen", "shop", "medical", "hall"][_rng.randi() % 5], 1, _rng) if _rng.randf() < 0.75 else []
 		if q.size():
 			b.add(q[0], q[1])
 	b.add("rounds", _rng.randi_range(6, 16))
@@ -1242,7 +1256,7 @@ func _shelves() -> void:
 			if r.randf() > 0.55:
 				continue
 			var q := Loot.one(l[2], search.tier(home.at), r)
-			if q.is_empty() or q[0] in ["coat", "tent", "wood", "rifle", "army_map"]:
+			if q.is_empty() or q[0] in ["coat", "coat_thick", "boots", "tent", "wood", "rifle", "army_map", "crowbar", "gun_parts"]:
 				continue
 			_drop(q[0], q[1], home.at + turn * Vector3(l[0], l[3], l[1]), id, r.randf() * TAU, {"pistol": 4}.get(q[0], 12))
 
@@ -1268,11 +1282,13 @@ func lay(what: String, n: int, at: Vector3, mag := 0) -> void:
 
 func _show_pile(q: Dictionary) -> void:
 	var m := MeshInstance3D.new()
-	m.mesh = LandStage.mesh_of("bag")
+	var under: bool = q.get("buried", false)
+	# A buried box is a patch of turned earth with stones round it; dug out, it is a chest.
+	m.mesh = LandStage.mesh_of("mound" if under else ("chest" if q.get("stash", false) else "bag"))
 	add_child(m)
 	m.global_position = q.at
 	m.rotation.y = q.at.x
-	m.scale = Vector3.ONE * 1.15
+	m.scale = Vector3.ONE * (1.0 if under or q.get("stash", false) else 1.15)
 	m.reset_physics_interpolation()
 	q["node"] = m
 
@@ -1302,23 +1318,67 @@ func gain(what: String, n: int, mag := -1) -> int:
 		pack.room = 20
 		hud.toast(Tr.t("got_bag"))
 		return n - 1
-	if what == "coat" and not worn.has("coat"):
-		worn["coat"] = true
-		hud.toast(Tr.t("got_coat"))
+	if what in Items.WEAR and put_on(what):
 		return n - 1
 	var left := pack.add(what, n)
 	_even(true)
 	return left
 
 
-## What he has not looked into yet, in the room he is in: where a small sign hangs over it.
-func boxes_near() -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	if land.home.size() and riding == null:
-		for b: Dictionary in land.home.boxes:
-			if b != search.now and search.fresh(b.id) and b.at.distance_to(hero.global_position) < 7.5:
-				out.append(b.top)
+## What he has not looked into yet, in the room he is in or close by outside: [where a small sign hangs over it, whether it is locked].
+func boxes_near() -> Array:
+	var out := []
+	if riding:
+		return out
+	var h := hero.global_position
+	var inside := land.home.size() > 0
+	for b: Dictionary in (land.home.boxes if inside else outside_near(h)):
+		if b != search.now and search.fresh(b.id) and (b.at.distance_to(h) < 7.5 if inside else Search.gap(b, h) < 4.5):
+			out.append([b.top, search.locked(b)])
 	return out
+
+
+## How a house stands, for the map: how many places in it, how many he has been through, what he left, how many are locked.
+func house_state(q: Array) -> Dictionary:
+	var out := {"all": 0, "done": 0, "left": [], "locks": 0, "t": 0.0}
+	var n := 0
+	for s: Array in ground.buildings[q[0]].stuff:
+		var id := "%d_%d_b%d" % [q[1], q[3], n]
+		n += 1
+		if s.size() < 6:
+			continue
+		out.all += 1
+		if search.fresh(id):
+			if search.seen_locks.has(id) and not search.unlocked.has(id):
+				out.locks += 1
+			continue
+		out.done += 1
+		out.t = maxf(out.t, search.stores[id].t)
+		for w: Array in search.stores[id].bag.slots:
+			out.left.append(w)
+	return out
+
+
+## Out of the ground with it.
+func _dig(q: Dictionary) -> void:
+	hero.busy = 3.6
+	hero.low = true
+	hero.figure.play_full("kneel_work", 0.7)
+	for i in 3:
+		Sfx.at("dig", q.at, -1.0)
+		noise(q.at, 8.0, hero, false)
+		await _wait(1.1)
+		if not hero.alive or over:
+			return
+	hero.figure.stop_actions()
+	q["buried"] = false
+	if is_instance_valid(q.node):
+		q.node.queue_free()
+	_show_pile(q)
+	Sfx.at("open_wood", q.at, 0.0)
+	fx.puff("dust", q.at + Vector3(0, 0.2, 0))
+	stats["dug"] = int(stats.get("dug", 0)) + 1
+	glass.open_bag()
 
 
 func _pick_up(d: Dictionary) -> void:
@@ -1339,6 +1399,80 @@ func _pick_up(d: Dictionary) -> void:
 			emptied[d.id] = clock
 		d.node.queue_free()
 		drops.erase(d)
+
+
+## Coat, boots, knife: on him, not in the pack. A better coat goes over the old one, which he then carries.
+func put_on(what: String) -> bool:
+	if worn.has(what) or what == "coat" and worn.has("coat_thick"):
+		return false
+	if what == "coat_thick" and worn.has("coat"):
+		if pack.slots.size() >= pack.room:
+			return false
+		worn.erase("coat")
+		pack.add("coat", 1)
+	worn[what] = true
+	Sfx.at("cloth", hero.global_position, -2.0)
+	hud.toast(Tr.t("got_" + what))
+	hint("h_long_knife" if what == "knife" else "h_" + what)
+	return true
+
+
+func shelter() -> float:
+	return 0.80 if worn.has("coat_thick") else 1.0
+
+
+func stride() -> float:
+	return 1.07 if worn.has("boots") else 1.0
+
+
+func step_noise(p: Person, loud: float) -> float:
+	return super(p, loud) * (0.70 if p == hero and worn.has("boots") else 1.0)
+
+
+func has_blade() -> bool:
+	return worn.has("knife")
+
+
+func tuned(gun: String) -> int:
+	return int(fine.get(gun, 0))
+
+
+## A charge on a locked box: open for certain, and nobody asleep for a hundred metres.
+func blow_box(b: Dictionary) -> void:
+	if hero.busy > 0.0 or front._busy:
+		return
+	front._busy = true
+	hero.low = true
+	hero.busy = 1.7
+	hero.figure.play_full("kneel_work", 1.0)
+	await _wait(1.6)
+	if not hero.alive or over or pack.take("charge", 1) == 0:
+		front._busy = false
+		return
+	hero.figure.stop_actions()
+	_even(true)
+	Sfx.ui("lock")
+	hud.toast(Tr.t("fuse") % int(Front.FUSE))
+	var note := {"at": b.front, "left": Front.FUSE, "reach": 5.2, "foe": true}
+	nades.append(note)
+	await _wait(Front.FUSE)
+	nades.erase(note)
+	front._busy = false
+	if over:
+		return
+	blast(b.at + Vector3(0, 0.6, 0), 5.2, hero)
+	noise(b.at, Boxes.WAYS.charge[1], hero, true)
+	search._open_up(b)
+
+
+## What stands under the open sky round here.
+func outside_near(h: Vector3) -> Array:
+	var out := []
+	var k := Vector2i(floori(h.x / 16.0), floori(h.z / 16.0))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			out.append_array(outside.get(k + Vector2i(x, z), []))
+	return out
 
 
 ## What a thing does when it is used: true if it did something.
@@ -1374,11 +1508,19 @@ func use(what: String) -> bool:
 			return true
 		"tent":
 			return _place_camp()
-		"coat":
-			if worn.has("coat"):
+		"coat", "coat_thick", "boots", "knife":
+			if worn.has(what) or what == "coat" and worn.has("coat_thick"):
+				hud.toast(Tr.t("has_one"))
 				return false
 			pack.take(what, 1)
-			worn["coat"] = true
+			return put_on(what)
+		"letter":
+			if stash.size() and not stash.bag.empty():
+				hud.toast(Tr.t("letter_wait"))
+				return false
+			pack.take(what, 1)
+			Sfx.ui("paper")
+			hide_stash("letter_told")
 			return true
 		"big_bag":
 			if pack.room >= 20:
@@ -1445,7 +1587,7 @@ func near_box() -> Array:
 	if riding:
 		return [Tr.t(riding.name_key()), riding.trunk]
 	for q in piles:
-		if q.at.distance_to(h) < 2.4:
+		if q.at.distance_to(h) < 2.4 and not q.get("buried", false):
 			return [Tr.t("box_mine" if q.mine else "box_pile"), q.bag]
 	if camp.size() and _chest_at().distance_to(h) < 2.6:
 		return [Tr.t("box_chest"), camp.chest]
@@ -1808,11 +1950,11 @@ func _live(dt: float) -> void:
 	var h := hero.global_position
 	var by_fire := camp.size() and _hearth().distance_to(h) < 6.0
 	if not by_fire:
-		goal = lerpf(100.0, 62.0 if worn.has("coat") else 6.0, land.gloom)
+		goal = lerpf(100.0, 84.0 if worn.has("coat_thick") else (62.0 if worn.has("coat") else 6.0), land.gloom)
 		if land.home.size() or (riding and riding.kind in ["jeep", "truck"]):
 			goal = maxf(goal, 72.0)
 		elif weather.raining() > 0.5:
-			goal = minf(goal, 58.0 if worn.has("coat") else 30.0)
+			goal = minf(goal, 70.0 if worn.has("coat_thick") else (58.0 if worn.has("coat") else 30.0))
 		if ground.wet_at(h):
 			goal = minf(goal, 45.0 if land.gloom < 0.5 else 0.0)
 	warm = move_toward(warm, goal, dt * (3.0 if goal > warm else 0.55))
@@ -1975,12 +2117,18 @@ func _story_action(h: Vector3) -> Dictionary:
 	if out.size():
 		return out
 	for q in piles:
+		if q.get("buried", false):
+			if q.at.distance_to(h) < 2.0:
+				return {"key": "do_dig", "icon": "dig", "do": _dig.bind(q)}
+			continue
 		if q.at.distance_to(h) < 2.0 and not q.bag.empty():
 			return {"key": "do_search", "do": func() -> void: glass.open_bag()}
 	var box := search.near(h)
-	if box.size() and not search.opened():
-		if search.fresh(box.id) or not search.stores[box.id].bag.empty():
-			return {"key": "do_search", "icon": Boxes.ALL[box.what].icon, "text": Tr.t("s_" + box.what), "do": search.open.bind(box)}
+	var into := {}
+	if box.size() and not search.opened() and (search.fresh(box.id) or not search.stores[box.id].bag.empty()):
+		into = {"key": "do_search", "icon": "lock" if search.locked(box) else Boxes.about(box).icon, "text": Tr.t("s_" + box.what), "do": search.open.bind(box)}
+		if not box.has("half"):
+			return into
 	if camp.size():
 		if _chest_at().distance_to(h) < 1.7:
 			return {"key": "do_open", "do": func() -> void: glass.open_bag()}
@@ -2002,6 +2150,10 @@ func _story_action(h: Vector3) -> Dictionary:
 				return {"key": "do_flag", "do": _raise_flag.bind(z)}
 			if states[z].own == "free" and int(clock / 24.0) > int(states[z].gift):
 				return {"key": "do_supply", "do": _gift.bind(z)}
+	var thirsty := _water_near() and (water < 60.0 or pack.count("flask_empty") > 0)
+	if into.size() and not thirsty:
+		# Under the open sky everything else comes first.
+		return into
 	if _wood.size():
 		return {"key": "do_wood", "do": _break_up.bind(_wood)}
 	if _water_near() and (water < 88.0 or pack.count("flask_empty") > 0):
@@ -2242,9 +2394,10 @@ func _carried(p: Soldier) -> Bag:
 	b.add("rounds_smg" if p.gun == "smg" else "rounds", int((_rng.randi_range(12, 30) if p.gun == "smg" else _rng.randi_range(4, 11)) * Gear.of("pouch", [1.0, 1.5, 2.0])))
 	if p.kind == "officer":
 		b.add("army_map", 1)
+		b.add("keys", 1)
 	if p.kind == "grenadier" and p.bombs > 0:
 		b.add("grenade", mini(p.bombs, 2))
-	for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["medkit", 0.05]]:
+	for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["cigarettes", 0.30], ["medkit", 0.05]]:
 		if _rng.randf() < q[1]:
 			b.add(q[0], 1)
 	return b
@@ -2266,7 +2419,7 @@ func map_of_convoy() -> void:
 
 
 ## A chest somebody buried and never came back for: off the road, where a man can walk to it.
-func hide_stash() -> void:
+func hide_stash(word := "stash_told") -> void:
 	var h := Vector2(hero.global_position.x, hero.global_position.z)
 	var at := Vector3.INF
 	for n in 60:
@@ -2290,10 +2443,13 @@ func hide_stash() -> void:
 	if at == Vector3.INF:
 		at = open_spot(Vector3(ground.zones.ruin1.at[0] + 9.0, 0, ground.zones.ruin1.at[1]))
 	var b := Bag.make(12, [["rounds", _rng.randi_range(20, 40)], ["medkit", 1], ["can", 2], ["fuel", 1], ["grenade", _rng.randi_range(1, 3)]])
-	b.add(["smg", "big_bag", "coat", "rounds_smg", "rifle"][_rng.randi() % 5], 1)
-	stash = leave_pile(at, b)
-	stash["stash"] = true
-	hud.toast(Tr.t("stash_told"))
+	b.add("gold", _rng.randi_range(1, 3))
+	b.add(["smg", "big_bag", "coat_thick", "gun_parts", "boots"][_rng.randi() % 5], 1)
+	var q := {"at": at, "bag": b, "t": 0.0, "mine": false, "stash": true, "buried": true}
+	piles.append(q)
+	_show_pile(q)
+	stash = q
+	hud.toast(Tr.t(word))
 
 
 ## How many hold the nearest place he does not know about.
@@ -2356,11 +2512,12 @@ func _fell(at: Vector3) -> void:
 		b.add(g, 1)
 	if hero.gun != "" and not hero.guns.has(hero.gun):
 		b.add(hero.gun, 1)
-	if worn.has("coat"):
-		b.add("coat", 1)
+	for w: String in worn:
+		b.add(w, 1)
 	if pack.room > 12:
 		b.add("big_bag", 1)
 	worn = {}
+	fine = {}
 	pack = Bag.make(12)
 	var thief: Stranger = null
 	for p in people:
@@ -2422,12 +2579,12 @@ func _store(dead: bool, won := false) -> void:
 		wheels.append(k)
 	var heaps := []
 	for q in piles:
-		heaps.append({"at": q.at, "bag": q.bag.keep(), "t": q.t, "mine": q.mine, "stash": q.get("stash", false)})
+		heaps.append({"at": q.at, "bag": q.bag.keep(), "t": q.t, "mine": q.mine, "stash": q.get("stash", false), "buried": q.get("buried", false)})
 	var guns := {}
 	for g: String in hero.guns:
 		guns[g] = hero.in_mag if g == hero.gun else int(hero.guns[g].mag)
 	var d := {"mode": "land", "clock": clock, "states": states, "crowd": who, "rides": wheels, "piles": heaps, "emptied": emptied, "stats": stats,
-		"pack": pack.keep(), "worn": worn, "food": food, "water": water, "warm": warm, "bleeding": bleeding, "hp": hero.hp, "guns": guns, "gun": hero.gun, "riding": riding.id if riding else -1, "dead": dead}
+		"pack": pack.keep(), "worn": worn, "fine": fine, "food": food, "water": water, "warm": warm, "bleeding": bleeding, "hp": hero.hp, "guns": guns, "gun": hero.gun, "riding": riding.id if riding else -1, "dead": dead}
 	if not dead:
 		d["at"] = hero.global_position if riding == null else riding.global_position
 	if camp.size():
@@ -2438,6 +2595,8 @@ func _store(dead: bool, won := false) -> void:
 	d["spies"] = spies
 	d["front"] = front.keep()
 	d["stores"] = search.keep()
+	d["unlocked"] = search.unlocked
+	d["seen_locks"] = search.seen_locks
 	d["sky"] = weather.seed_
 	d["chart"] = chart.keep()
 	if won:

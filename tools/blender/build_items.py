@@ -29,7 +29,7 @@ def lin(c):
     return (*[max(x, 0.0) ** 2.2 for x in c], 1)
 
 
-def surface(name, a, b, rough=0.8, metal=0.0, size=30.0, detail=6.0, bump=0.3, worn=None, weave=0.0, grain=None, spots=None, stripes=None, picture=None):
+def surface(name, a, b, rough=0.8, metal=0.0, size=30.0, detail=6.0, bump=0.3, worn=None, weave=0.0, grain=None, spots=None, stripes=None, picture=None, edge=None):
     """a, b: the two colours it moves between. worn: colour of its edges. weave: threads to a metre. grain: long streaks along this axis.
     spots: (colour, size, how much). stripes: (colour, width, axis). picture: a file laid on by UV."""
     m = bpy.data.materials.new(name)
@@ -91,6 +91,15 @@ def surface(name, a, b, rough=0.8, metal=0.0, size=30.0, detail=6.0, bump=0.3, w
         g = n.new("ShaderNodeNewGeometry")
         s = n.new("ShaderNodeValToRGB"); s.color_ramp.elements[0].position, s.color_ramp.elements[1].position = 0.51, 0.60
         l.new(g.outputs["Pointiness"], s.inputs["Fac"]); mix(s.outputs["Color"], worn, 0.8)
+    if edge:
+        # Bare metal where it is touched: found by rounding the corners, so it works on few triangles too.
+        bv = n.new("ShaderNodeBevel"); bv.inputs["Radius"].default_value = edge[1]; bv.samples = 12
+        g = n.new("ShaderNodeNewGeometry"); d = n.new("ShaderNodeVectorMath"); d.operation = "DOT_PRODUCT"
+        l.new(bv.outputs["Normal"], d.inputs[0]); l.new(g.outputs["Normal"], d.inputs[1])
+        e = n.new("ShaderNodeMath"); e.operation = "SUBTRACT"; e.inputs[0].default_value = 1.0; l.new(d.outputs["Value"], e.inputs[1])
+        k = n.new("ShaderNodeMath"); k.operation = "MULTIPLY"; l.new(e.outputs[0], k.inputs[0]); l.new(nz.outputs["Fac"], k.inputs[1])
+        s = n.new("ShaderNodeValToRGB"); s.color_ramp.elements[0].position, s.color_ramp.elements[1].position = 0.015, 0.075
+        l.new(k.outputs[0], s.inputs["Fac"]); mix(s.outputs["Color"], edge[0], 0.75)
     if weave:
         hs = []
         for ax in ("X", "Y", "Z"):
@@ -502,6 +511,181 @@ def big_bag():
         rope([(s * 0.09, 0.09, 0.40), (s * 0.12, 0.165, 0.36), (s * 0.14, 0.175, 0.22), (s * 0.15, 0.10, 0.06)], 0.012, l, 6)
 
 
+def keys():
+    """Three on a ring, with a number plate."""
+    s, b, r = STEEL(), BRASS(), RUST()
+    rope([(0.026 * math.cos(math.tau * i / 14), 0.026 * math.sin(math.tau * i / 14), 0.006 + 0.002 * math.sin(i)) for i in range(14)], 0.0021, s, 8, True)
+    for a, k, m in ((-0.62, 1.0, s), (0.0, 1.12, b), (0.60, 0.92, r)):
+        M = Matrix.Translation((0.024 * math.sin(a), -0.024 * math.cos(a), 0.006)) @ Matrix.Rotation(a, 4, "Z")
+        o = [lathe([(0.0095 * k + 0.0028 * math.cos(q), 0.0028 * math.sin(q)) for q in np.linspace(0, math.tau, 9)], m, 16, (0, -0.010 * k, 0)),
+             lathe([(0, 0), (0.0034, 0), (0.0036, 0.003), (0.0028, 0.005), (0.0028, 0.050 * k), (0, 0.051 * k)], m, 10, (0, -0.019 * k, 0), (math.pi / 2, 0, 0)),
+             box((0.011, 0.0055, 0.0028), m, (0.0065, -0.062 * k, 0), bevel=0.0006, seg=1), box((0.0085, 0.0045, 0.0028), m, (0.0053, -0.052 * k, 0), bevel=0.0006, seg=1)]
+        bpy.context.view_layer.update()
+        for q in o:
+            q.matrix_world = M @ q.matrix_world
+    box((0.024, 0.034, 0.0022), b, (0.004, 0.044, 0.004), (0, 0, 0.35), 0.0016); rope([(0.0, 0.024, 0.006), (0.001, 0.030, 0.007), (0.002, 0.032, 0.004)], 0.0012, s, 4)
+
+
+def crowbar():
+    s = surface("bar", (0.10, 0.12, 0.15), (0.20, 0.23, 0.27), 0.5, 0.6, 35, bump=0.18, worn=(0.66, 0.66, 0.64), spots=((0.40, 0.23, 0.13), 22, 0.40))
+    rope([(-0.30, 0, 0.012), (-0.15, 0, 0.010), (0.0, 0, 0.010), (0.17, 0, 0.010), (0.225, 0, 0.016), (0.262, 0, 0.045), (0.258, 0, 0.085), (0.225, 0, 0.100)], 0.0098, s, 8)
+    for y in (-0.0062, 0.0062):
+        box((0.050, 0.0085, 0.009), s, (0.208, y, 0.100), (0, 0.32, 0.16 * (1 if y > 0 else -1)), 0.002)
+    box((0.066, 0.026, 0.009), s, (-0.325, 0, 0.011), (0, 0.10, 0), 0.003)
+
+
+def gun_parts():
+    """A barrel, a bolt, a sight and two springs in an oiled cloth."""
+    s, w = STEEL(), WOOD(0)
+    blue = surface("blued", (0.10, 0.11, 0.14), (0.18, 0.20, 0.25), 0.3, 0.85, 40, bump=0.05, worn=(0.60, 0.60, 0.60))
+    cloth = surface("cloth", (0.50, 0.42, 0.28), (0.66, 0.57, 0.40), 0.95, 0, 14, bump=0.4, weave=95, spots=((0.22, 0.18, 0.12), 9, 0.40))
+    soft((0.34, 0.22, 0.012), cloth, (0, 0, 0.006), (0, 0, 0.12), 0.28, 3, 0.25, 9); soft((0.13, 0.20, 0.016), cloth, (-0.13, 0.01, 0.016), (0, 0.10, 0.12), 0.24, 8, 0.4, 7)
+    lathe([(0, 0), (0.0072, 0), (0.0078, 0.02), (0.0085, 0.10), (0.0115, 0.17), (0.0135, 0.20), (0.0135, 0.235), (0.010, 0.237), (0, 0.237)], blue, 14, (-0.105, 0.052, 0.024), (0, math.pi / 2, 0.02))
+    lathe([(0, 0), (0.0095, 0), (0.0095, 0.070), (0.0075, 0.072), (0.0075, 0.088), (0, 0.088)], s, 14, (-0.045, 0.004, 0.022), (0, math.pi / 2, -0.12))
+    lathe([(0, 0), (0.0042, 0), (0.0042, 0.024), (0.0082, 0.027), (0.0090, 0.034), (0.006, 0.040), (0, 0.042)], s, 12, (0.022, -0.006, 0.024), (1.25, 0, -0.12))
+    for x, y, a, n in ((-0.02, -0.055, 0.3, 40), (0.075, -0.035, -0.5, 30)):
+        rope([(x + math.cos(a) * i * 0.0022 - math.sin(a) * 0.0062 * math.cos(i * 0.9), y + math.sin(a) * i * 0.0022 + math.cos(a) * 0.0062 * math.cos(i * 0.9), 0.021 + 0.0062 * math.sin(i * 0.9)) for i in range(n)], 0.0013, s, 4)
+    box((0.036, 0.013, 0.007), blue, (0.105, 0.012, 0.018), (0, 0, 0.5), 0.0015); box((0.004, 0.013, 0.016), blue, (0.115, 0.018, 0.025), (0, 0, 0.5), 0.001)
+
+
+def coat_thick():
+    """A long quilted winter coat of the army with a collar of sheepskin, folded."""
+    k = surface("quilt", (0.30, 0.31, 0.19), (0.40, 0.41, 0.27), 0.95, 0, 22, bump=0.45, weave=100, worn=(0.54, 0.52, 0.36))
+    fur = surface("fur", (0.66, 0.56, 0.41), (0.86, 0.78, 0.62), 1.0, 0, 75, bump=1.6, detail=9)
+    soft((0.42, 0.34, 0.085), k, (0, 0, 0.042), (0, 0, 0), 0.05, 1, 0.34, 9); soft((0.40, 0.325, 0.080), k, (0.004, 0.004, 0.112), (0, 0, 0.02), 0.06, 2, 0.36, 9)
+    # Its seams.
+    for i in range(6):
+        y = -0.13 + i * 0.05
+        rope([(x, y + 0.004 * math.sin(x * 30 + i), 0.151 - 0.10 * abs(x / 0.20) ** 5) for x in np.linspace(-0.185, 0.185, 9)], 0.0022, k, 4)
+    soft((0.30, 0.13, 0.060), fur, (0.0, 0.105, 0.165), (0.15, 0, 0), 0.16, 7, 0.62, 9)
+    for s in (-1, 1):
+        soft((0.075, 0.20, 0.040), fur, (s * 0.072, 0.010, 0.162), (0, 0, s * 0.42), 0.16, 9 + s, 0.6, 8)
+    for i in range(3):
+        lathe([(0, 0), (0.012, 0), (0.013, 0.003), (0.010, 0.006), (0, 0.005)], BRASS(), 14, (0.0, -0.045 - i * 0.042, 0.152 - i * 0.004))
+
+
+def boots():
+    l = surface("boot", (0.13, 0.08, 0.05), (0.25, 0.16, 0.09), 0.45, 0, 34, bump=0.25, worn=(0.48, 0.34, 0.22), spots=((0.40, 0.33, 0.24), 12, 0.34))
+    sole, lace, b = surface("sole", (0.05, 0.045, 0.04), (0.11, 0.10, 0.09), 0.9, 0, 40, bump=0.4), surface("lace", (0.40, 0.33, 0.23), (0.54, 0.46, 0.33), 0.95, 0, 200, bump=0.6), BRASS()
+    for x, turn, tip in ((-0.065, 0.10, 0.0), (0.075, -0.32, 0.0)):
+        M = Matrix.Translation((x, 0, 0)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Rotation(tip, 4, "Y")
+        o = [soft((0.092, 0.295, 0.024), sole, (0, 0, 0.012), (0, 0, 0), 0.02, 2, 0.55, 7), soft((0.074, 0.075, 0.030), sole, (0, 0.100, 0.014), (0, 0, 0), 0.02, 3, 0.35, 5),
+             soft((0.094, 0.180, 0.082), l, (0, -0.058, 0.058), (0.10, 0, 0), 0.05, 4, 0.75, 8), soft((0.084, 0.150, 0.120), l, (0, 0.066, 0.078), (0, 0, 0), 0.03, 5, 0.70, 8),
+             lathe([(0.040, 0.0), (0.041, 0.06), (0.045, 0.13), (0.049, 0.185), (0.051, 0.190), (0.044, 0.188), (0.040, 0.13), (0.0, 0.08)], l, 22, (0, 0.070, 0.090)),
+             soft((0.036, 0.020, 0.150), l, (0, 0.014, 0.190), (-0.10, 0, 0), 0.05, 6, 0.5, 5)]
+        for i in range(6):
+            y, z = 0.022 - 0.0 * i, 0.128 + i * 0.024
+            o.append(rope([(-0.024, y + 0.002, z), (0, y - 0.014, z + 0.007), (0.024, y + 0.002, z + 0.014)], 0.0024, lace, 5)); o.append(rope([(0.024, y + 0.002, z), (0, y - 0.013, z + 0.007), (-0.024, y + 0.002, z + 0.014)], 0.0024, lace, 5))
+        o.append(rope([(0, 0.012, 0.268), (0.03, -0.012, 0.262), (0.045, -0.02, 0.215), (0.040, -0.006, 0.19)], 0.0024, lace, 5)); o.append(rope([(0, 0.012, 0.268), (-0.026, -0.014, 0.265), (-0.042, -0.022, 0.23)], 0.0024, lace, 5))
+        bpy.context.view_layer.update()
+        for q in o:
+            q.matrix_world = M @ q.matrix_world
+
+
+def blade():
+    """A long knife with a horn grip, half out of its sheath."""
+    st = surface("edge", (0.52, 0.54, 0.56), (0.74, 0.76, 0.78), 0.22, 0.9, 30, bump=0.04, worn=(0.92, 0.92, 0.92), spots=((0.40, 0.36, 0.32), 40, 0.30))
+    horn = surface("horn", (0.16, 0.10, 0.06), (0.40, 0.27, 0.16), 0.35, 0, 30, bump=0.15, grain=1, worn=(0.62, 0.48, 0.32)); l, b = LEATHER(), BRASS()
+    bm = bmesh.new(); rows = []
+    for i in range(15):
+        t = i / 14; y = -0.01 - 0.205 * t
+        w = 0.0165 * (1 - max(t - 0.62, 0) / 0.38 * 0.96) ** 0.8; up = 0.0165 - max(t - 0.75, 0) * 0.02
+        rows.append([bm.verts.new((x, y, z)) for x, z in ((-w, 0.0), (up, 0.0024), (up, -0.0024))])
+    for p, q in zip(rows, rows[1:]):
+        for k in range(3):
+            bm.faces.new((p[k], p[(k + 1) % 3], q[(k + 1) % 3], q[k]))
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("bl"); bm.to_mesh(me); bm.free(); o = obj("bl", me, st); o.location = (0, 0, 0.012)
+    box((0.056, 0.010, 0.013), b, (0, -0.004, 0.012), bevel=0.003); soft((0.030, 0.112, 0.022), horn, (0, 0.056, 0.012), (0, 0, 0), 0.03, 2, 0.45, 6); box((0.032, 0.010, 0.022), b, (0, 0.114, 0.012), bevel=0.004)
+    for y in (0.030, 0.080):
+        lathe([(0, 0), (0.0036, 0), (0.0030, 0.0016), (0, 0.0018)], b, 10, (0, y, 0.0225))
+    # The sheath beside it.
+    soft((0.046, 0.235, 0.014), l, (0.070, -0.075, 0.008), (0, 0, 0.16), 0.03, 5, 0.40, 8); box((0.050, 0.018, 0.017), b, (0.0525, 0.034, 0.009), (0, 0, 0.16), 0.003); lathe([(0, 0), (0.0065, 0.002), (0.0065, 0.008), (0, 0.012)], b, 12, (0.0885, -0.190, 0.008), (math.pi / 2, 0, 0.16))
+    rope([(0.042, 0.040, 0.012), (0.038, 0.080, 0.016), (0.062, 0.084, 0.010), (0.062, 0.042, 0.010)], 0.0042, l, 5)
+
+
+def cigarettes():
+    """Two packs of a make that never was, one of them open."""
+    def pack_(d, x):
+        d.polygon([(x, 74), (x + 40, 150), (x - 40, 150)], fill=(178, 52, 34)); d.polygon([(x + 26, 96), (x + 62, 150), (x + 2, 150)], fill=(206, 84, 52)); d.ellipse([x - 52, 72, x - 26, 98], fill=(220, 170, 70))
+        d.rectangle([x - 62, 156, x + 66, 166], fill=(120, 40, 28))
+    lab = surface("pack", (0.80, 0.78, 0.72), (0.94, 0.92, 0.86), 0.7, 0, 20, bump=0.05, picture=label("cig", (214, 196, 150), pack_))
+    paper = surface("paper", (0.86, 0.84, 0.78), (0.96, 0.95, 0.90), 0.9, 0, 60, bump=0.1); leaf = surface("leaf", (0.42, 0.26, 0.12), (0.64, 0.42, 0.20), 1.0, 0, 260, bump=0.6); foil = surface("foil", (0.60, 0.60, 0.60), (0.84, 0.84, 0.82), 0.25, 0.9, 90, bump=0.5)
+    def pack(at, rot, is_open):
+        w, d, h = 0.056, 0.024, 0.084
+        bm = bmesh.new(); lay = bm.loops.layers.uv.new("UVMap")
+        bmesh.ops.create_cube(bm, size=1)
+        for v in bm.verts:
+            v.co = Vector((v.co.x * w, v.co.y * d, (v.co.z + 0.5) * h))
+        for f in bm.faces:
+            f.normal_update()
+            for lp in f.loops:
+                c = lp.vert.co
+                lp[lay].uv = ((0.06 + (c.x / w + 0.5) * 0.38 if f.normal.y < 0 else 0.44 - (c.x / w + 0.5) * 0.38) if abs(f.normal.y) > 0.5 else 0.03, 0.12 + c.z / h * 0.76)
+        me = bpy.data.meshes.new("p"); bm.to_mesh(me); bm.free()
+        o = [obj("p", me, lab)]
+        if is_open:
+            o.append(box((w * 0.94, d * 0.90, 0.006), foil, (0, 0, h), bevel=0.002))
+            for i, up in ((0, 0.018), (1, 0.030), (2, 0.012)):
+                x = -0.018 + i * 0.0095
+                o.append(lathe([(0, 0), (0.0040, 0), (0.0040, 0.05), (0, 0.05)], paper, 10, (x, -0.003, h + up - 0.05))); o.append(lathe([(0, 0), (0.0036, 0), (0.0034, 0.0008), (0, 0.0010)], leaf, 10, (x, -0.003, h + up)))
+        else:
+            o.append(box((0.016, d * 1.02, 0.030), foil, (0, 0, h - 0.014), bevel=0.001))
+        bpy.context.view_layer.update()
+        M = Matrix.Translation(at) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[0], 4, "X")
+        for q in o:
+            q.matrix_world = M @ q.matrix_world
+    pack((-0.032, 0.052, 0.012), (math.pi / 2 * 0.999, 0, 0.35), False); pack((0.030, 0.020, 0.036), (math.pi / 2 * 0.86, 0, -0.42), True)
+    for x, y, a in ((-0.030, -0.052, 0.3), (0.0, -0.062, -0.2)):
+        o = lathe([(0, 0), (0.0040, 0), (0.0040, 0.070), (0, 0.070)], paper, 10); q = lathe([(0, 0.070), (0.0036, 0.070), (0.0034, 0.071), (0, 0.0712)], leaf, 10)
+        for k in (o, q):
+            k.matrix_world = Matrix.Translation((x, y, 0.0042)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "Y")
+
+
+def gold():
+    """Old coins, running out of a leather purse."""
+    g = surface("gold", (0.72, 0.46, 0.11), (0.95, 0.72, 0.26), 0.28, 0.95, 70, bump=0.10, worn=(1.0, 0.88, 0.50)); l = LEATHER()
+    soft((0.100, 0.085, 0.066), l, (-0.040, 0.030, 0.030), (0, 0.15, 0.5), 0.14, 3, 0.85, 8); rope([(0.0, 0.004, 0.032), (0.012, -0.004, 0.044), (0.020, 0.018, 0.050), (0.010, 0.040, 0.036), (0.0, 0.030, 0.014)], 0.004, l, 6, True)
+    rope([(0.012, 0.030, 0.046), (0.035, 0.055, 0.020), (0.070, 0.060, 0.004), (0.090, 0.040, 0.004)], 0.0020, ROPE(), 5)
+    def coin(at, rot):
+        o = [lathe([(0, 0), (0.0125, 0), (0.0132, 0.0005), (0.0132, 0.0019), (0.0125, 0.0024), (0.0112, 0.0024), (0.0108, 0.0018), (0, 0.0018)], g, 24, at, rot)]
+        for i in range(5):
+            a = math.tau * i / 5
+            q = lathe([(0, 0), (0.0022, 0), (0.0012, 0.0006), (0, 0.0007)], g, 6, (0.0050 * math.cos(a), 0.0050 * math.sin(a), 0.0018)); bpy.context.view_layer.update(); q.matrix_world = o[0].matrix_world @ q.matrix_world
+    for i, (x, y, z, a, b) in enumerate(((0.030, -0.006, 0.0, 0, 0), (0.0312, -0.0045, 0.0025, 0, 0), (0.0295, -0.0055, 0.0050, 0, 0), (0.0305, -0.005, 0.0075, 0.02, 0.02), (0.058, 0.010, 0.0, 0, 0), (0.052, -0.024, 0.0, 0, 0), (0.060, -0.012, 0.003, 0.16, 0.10), (0.018, -0.036, 0.0, 0, 0), (0.026, -0.030, 0.0026, -0.12, 0.05), (0.082, -0.010, 0.0, 0, 0), (0.044, 0.016, 0.004, 0.5, -0.2), (0.012, 0.006, 0.020, 0.7, 0.4), (0.016, 0.018, 0.030, 0.4, 0.7))):
+        coin((x, y, z), (a, b, i))
+
+
+def letter():
+    """A page written close, folded twice, and its envelope."""
+    im = Image.new("RGB", (512, 256), (226, 210, 172)); d = ImageDraw.Draw(im); r = np.random.default_rng(4)
+    for y in range(26, 236, 15):
+        x = 486.0; end = 40 + r.random() * 90
+        while x > end:
+            w = 12 + r.random() * 34; pts = [(x - k * w / 8, y + r.normal() * 3.2) for k in range(9)]
+            d.line(pts, fill=(52, 44, 62), width=2)
+            if r.random() < 0.5: d.ellipse([x - w / 2, y + 5, x - w / 2 + 3, y + 8], fill=(52, 44, 62))
+            x -= w + 8
+    d.line([(60, 236), (130, 214), (190, 238), (236, 222)], fill=(150, 40, 30), width=4); d.line([(226, 212), (246, 232)], fill=(150, 40, 30), width=4); d.line([(246, 212), (226, 232)], fill=(150, 40, 30), width=4)
+    im.save(f"{TMP}/letter.png")
+    page = surface("page", (0.88, 0.86, 0.80), (0.98, 0.97, 0.92), 0.9, 0, 12, bump=0.1, picture=f"{TMP}/letter.png")
+    env = surface("env", (0.52, 0.40, 0.25), (0.66, 0.53, 0.35), 0.95, 0, 18, bump=0.2, worn=(0.80, 0.70, 0.52), spots=((0.40, 0.29, 0.17), 10, 0.36)); wax = surface("wax", (0.46, 0.07, 0.05), (0.62, 0.12, 0.08), 0.3, 0, 40, bump=0.1)
+    box((0.165, 0.112, 0.003), env, (-0.02, 0.028, 0.002), (0, 0, 0.22), 0.001)
+    lathe([(0, 0), (0.0135, 0), (0.0125, 0.003), (0.008, 0.0035), (0, 0.0025)], wax, 14, (-0.068, 0.050, 0.0035))
+    bm = bmesh.new(); lay = bm.loops.layers.uv.new("UVMap"); rows = []
+    N = 18
+    for i in range(N + 1):
+        v = i / N; z = 0.012 + 0.016 * abs(((v * 3) % 1) - 0.5) * 2 * (0.7 + 0.3 * math.sin(v * 5))
+        rows.append([bm.verts.new((-0.075 + 0.15 * u / 6, -0.105 + 0.195 * v, z + 0.004 * math.sin(u * 1.1 + v * 3))) for u in range(7)])
+    for i in range(N):
+        for u in range(6):
+            f = bm.faces.new((rows[i][u], rows[i][u + 1], rows[i + 1][u + 1], rows[i + 1][u])); f.smooth = True
+            for lp, (a, b) in zip(f.loops, ((u, i), (u + 1, i), (u + 1, i + 1), (u, i + 1))):
+                lp[lay].uv = (a / 6, b / N)
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=-0.0012)
+    me = bpy.data.meshes.new("pg"); bm.to_mesh(me); bm.free(); o = obj("pg", me, page); o.location = (0.020, -0.018, 0.0); o.rotation_euler = (0, 0, -0.16)
+
+
 def scan(pid, turn=0.0):
     from fetch_props import fetch
     keep = set(bpy.data.objects)
@@ -513,6 +697,7 @@ def scan(pid, turn=0.0):
 
 # ---------------------------------------------------------------- what stands in the houses and has no photograph
 
+WALNUT = lambda: surface("walnut", (0.22, 0.12, 0.06), (0.42, 0.25, 0.13), 0.4, 0.0, 45, bump=0.2, grain=1, worn=(0.58, 0.40, 0.24))
 PAINT = lambda: surface("paint", (0.24, 0.28, 0.20), (0.32, 0.36, 0.26), 0.6, 0.1, 9, bump=0.10, worn=(0.50, 0.46, 0.38), spots=((0.33, 0.20, 0.12), 11, 0.37))
 
 
@@ -558,13 +743,47 @@ def sack():
         rope([(0.315, y, 0.13), (0.332, y + 0.008, 0.105), (0.318, y + 0.016, 0.08)], 0.0035, r, 4)
 
 
-FURNITURE = {"locker__o": (locker, 512, 900), "locker__a": (lambda: locker_door(1), 256, 260), "locker__b": (lambda: locker_door(-1), 256, 260), "sack_bag": (sack, 256, 620)}
+SAFE = lambda: surface("safe", (0.17, 0.20, 0.19), (0.25, 0.29, 0.27), 0.5, 0.2, 9, bump=0.10, worn=(0.56, 0.55, 0.50), spots=((0.30, 0.19, 0.12), 13, 0.36))
+
+
+def strongbox():
+    """The army's safe, without its door."""
+    m, dark, st = SAFE(), surface("inside", (0.10, 0.11, 0.10), (0.16, 0.17, 0.16), 0.8, 0, 9, bump=0.1), STEEL()
+    W, D, H = 0.62, 0.52, 0.74
+    for size, at in (((0.045, D, H), (-W / 2 + 0.0225, 0, H / 2 + 0.05)), ((0.045, D, H), (W / 2 - 0.0225, 0, H / 2 + 0.05)), ((W, D, 0.045), (0, 0, H + 0.028)), ((W, D, 0.045), (0, 0, 0.072)), ((W, 0.03, H), (0, D / 2 - 0.015, H / 2 + 0.05))):
+        box(size, m, at, bevel=0.007, seg=2)
+    box((W - 0.09, D - 0.09, 0.014), dark, (0, 0.01, 0.42), bevel=0.002, seg=1); box((W - 0.09, 0.010, H - 0.08), dark, (0, D / 2 - 0.035, H / 2 + 0.05), bevel=0.001, seg=1)
+    box((0.22, 0.16, 0.09), OLIVE(), (-0.12, 0.05, 0.475), (0, 0, 0.1), 0.008); box((0.17, 0.12, 0.020), surface("papers", (0.70, 0.64, 0.50), (0.86, 0.80, 0.66), 0.95, 0, 30, bump=0.3), (0.13, 0.02, 0.44), (0, 0, -0.2), 0.002)
+    box((0.30, 0.20, 0.12), WOOD(0), (0.05, 0.04, 0.16), (0, 0, -0.06), 0.005)
+    for x in (-W / 2 + 0.06, W / 2 - 0.06):
+        for y in (-D / 2 + 0.06, D / 2 - 0.06):
+            lathe([(0, 0), (0.030, 0), (0.026, 0.05), (0, 0.05)], st, 12, (x, y, 0))
+
+
+def strongbox_door():
+    """Its hinge is at the origin, on the right as one looks at it."""
+    m, st, b = SAFE(), STEEL(), BRASS()
+    w, h = 0.55, 0.67
+    box((w, 0.050, h), m, (-w / 2, 0, h / 2), bevel=0.008); box((w - 0.10, 0.012, h - 0.10), m, (-w / 2, -0.030, h / 2), bevel=0.005)
+    lathe([(0, 0), (0.052, 0), (0.050, 0.008), (0.036, 0.012), (0.034, 0.026), (0, 0.027)], b, 24, (-w * 0.62, -0.034, h * 0.64), (math.pi / 2, 0, 0))
+    for i in range(3):
+        a = math.tau * i / 3 + 0.4; c = Vector((-w * 0.62, -0.068, h * 0.38))
+        lathe([(0, 0), (0.0085, 0), (0.0075, 0.075), (0.013, 0.080), (0.013, 0.094), (0, 0.098)], st, 10, tuple(c), (0, a, 0))
+    lathe([(0, 0), (0.017, 0), (0.017, 0.040), (0, 0.042)], st, 14, (-w * 0.62, -0.036, h * 0.38), (math.pi / 2, 0, 0))
+    for z in (0.10, h - 0.10):
+        lathe([(0, -0.04), (0.016, -0.04), (0.016, 0.04), (0, 0.04)], st, 12, (0.004, -0.018, z))
+    box((0.13, 0.004, 0.045), b, (-w * 0.30, -0.037, h * 0.83), bevel=0.001, seg=1)
+
+
+FURNITURE = {"strongbox__o": (strongbox, 512, 700), "strongbox__a": (strongbox_door, 256, 520), "locker__o": (locker, 512, 900), "locker__a": (lambda: locker_door(1), 256, 260), "locker__b": (lambda: locker_door(-1), 256, 260), "sack_bag": (sack, 256, 620)}
 
 THINGS = {
     # name: (how to make it, texture side, most triangles, turn on the picture, height of the eye)
     "bread": (bread, 256, 1500, 0.4, 0.55), "can": (can, 512, 1500, 0.0, 0.42), "dates": (dates, 256, 2600, 0.0, 0.75), "flask": (lambda: canteen(OLIVE(), True), 256, 1400, 0.35, 0.30),
     "flask_empty": (lambda: canteen(None, False), 256, 1400, 0.2, 0.55), "rags": (rags, 256, 1600, 0.5, 0.55), "rounds": (rounds, 256, 2200, 0.35, 0.65), "rounds_smg": (rounds_smg, 256, 2600, 0.35, 0.60),
     "wood": (wood, 256, 900, 0.85, 0.45), "scrap": (scrap, 512, 2400, 0.2, 0.70), "charge": (charge, 256, 1600, 0.65, 0.55), "tent": (tent, 256, 1600, 0.9, 0.42), "coat": (coat, 512, 1900, 0.35, 0.62), "big_bag": (big_bag, 512, 2600, 0.45, 0.22),
+    "keys": (keys, 256, 1500, 0.3, 0.75), "crowbar": (crowbar, 256, 700, 0.5, 0.45), "gun_parts": (gun_parts, 256, 1900, 0.2, 0.70), "coat_thick": (coat_thick, 512, 2100, 0.35, 0.60), "boots": (boots, 512, 2600, -0.75, 0.30),
+    "knife": (blade, 256, 1200, 0.9, 0.80), "cigarettes": (cigarettes, 256, 1100, 0.25, 0.62), "gold": (gold, 256, 2200, 0.2, 0.60), "letter": (letter, 256, 700, 0.15, 0.95),
 }
 SCANS = {"medkit": ("medical_box", 0.45, 0.50), "fuel": ("metal_jerrycan_green", 0.55, 0.28), "grenade": ("stick_grenade", 0.0, 0.5)}
 
@@ -740,11 +959,181 @@ def make(name, only_picture=False):
         export(paint(o, side, budget), "it_" + name)
 
 
+def plate(points, wide, m, bevel=0.003, seg=2, x=0.0):
+    """An outline seen from the side, (forward, up), as thick as `wide`."""
+    bm = bmesh.new()
+    a = [bm.verts.new((x - wide / 2, y, z)) for y, z in points]; b = [bm.verts.new((x + wide / 2, y, z)) for y, z in points]
+    bm.faces.new(a); bm.faces.new(b)
+    for i in range(len(a)):
+        j = (i + 1) % len(a); bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("pl"); bm.to_mesh(me); bm.free(); o = obj("pl", me, m)
+    bpy.context.view_layer.objects.active = o
+    v = o.modifiers.new("b", "BEVEL"); v.width = bevel; v.segments = seg; v.limit_method = "ANGLE"; v.angle_limit = 0.9
+    bpy.ops.object.modifier_apply(modifier="b")
+    for p in o.data.polygons:
+        p.use_smooth = seg > 1
+    return o
+
+
+def along(profile, m, n=16, x=0.0, z=0.0):
+    """Turned round a line that runs forward: (radius, how far forward)."""
+    return lathe([(r, -y) for r, y in profile], m, n, (x, 0, z), (math.pi / 2, 0, 0))
+
+
+def _gun_stuff():
+    st = surface("gunmetal", (0.13, 0.14, 0.16), (0.21, 0.22, 0.24), 0.32, 0.75, 38, bump=0.08, edge=((0.62, 0.62, 0.60), 0.0030), spots=((0.26, 0.19, 0.14), 30, 0.31))
+    dk = surface("gundark", (0.06, 0.065, 0.07), (0.12, 0.12, 0.13), 0.45, 0.6, 38, bump=0.08, edge=((0.48, 0.48, 0.47), 0.0025))
+    wo = surface("stock", (0.20, 0.11, 0.055), (0.42, 0.25, 0.13), 0.38, 0.0, 42, bump=0.2, grain=1, edge=((0.62, 0.44, 0.27), 0.0040))
+    return st, dk, wo
+
+
+def pistol():
+    """An old service revolver."""
+    st, dk, wo = _gun_stuff()
+    along([(0, 0.096), (0.0112, 0.096), (0.0098, 0.112), (0.0088, 0.222), (0.0098, 0.226), (0.0098, 0.236), (0.0062, 0.237), (0.0055, 0.225), (0, 0.225)], st, 16, 0, 0.045)
+    along([(0, 0.096), (0.0052, 0.096), (0.0052, 0.170), (0.0036, 0.174), (0, 0.175)], dk, 10, 0, 0.0305)
+    plate([(0.120, 0.0525), (0.234, 0.0525), (0.234, 0.0560), (0.120, 0.0575)], 0.0052, st, 0.0008, 1); plate([(0.212, 0.055), (0.230, 0.055), (0.229, 0.0675), (0.226, 0.0675)], 0.0028, dk, 0.0005, 1)
+    # The frame, and the drum with its six flutes.
+    plate([(0.100, 0.058), (0.030, 0.0605), (-0.008, 0.0600), (-0.020, 0.052), (-0.026, 0.036), (-0.020, 0.012), (-0.004, 0.0045), (0.052, 0.0045), (0.092, 0.0110), (0.100, 0.020)], 0.0190, st, 0.0030)
+    bm = bmesh.new(); N = 48; rows = []
+    for y, deep in ((0.0350, 0.0), (0.0362, 0.0), (0.0480, 0.0), (0.0530, 1.0), (0.0790, 1.0), (0.0802, 1.0)):
+        ring = []
+        for i in range(N):
+            t = math.tau * i / N; q = max(math.cos(6 * t) - 0.30, 0) / 0.70
+            r = (0.0206 if y not in (0.0350, 0.0802) else 0.0196) - 0.0046 * deep * q ** 0.7
+            ring.append(bm.verts.new((r * math.cos(t), y, 0.0335 + r * math.sin(t))))
+        rows.append(ring)
+    for p, q in zip(rows, rows[1:]):
+        for i in range(N):
+            bm.faces.new((p[i], p[(i + 1) % N], q[(i + 1) % N], q[i])).smooth = True
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("drum"); bm.to_mesh(me); bm.free(); obj("drum", me, dk)
+    plate([(-0.012, 0.050), (-0.020, 0.064), (-0.031, 0.073), (-0.036, 0.071), (-0.029, 0.060), (-0.027, 0.046)], 0.0070, st, 0.0012, 1)
+    rope([(0, 0.056, 0.006), (0, 0.052, -0.013), (0, 0.030, -0.021), (0, 0.006, -0.018), (0, -0.004, 0.006)], 0.0026, st, 6); rope([(0, 0.026, 0.008), (0, 0.030, -0.004), (0, 0.022, -0.015)], 0.0024, dk, 6)
+    plate([(-0.012, 0.030), (-0.024, 0.042), (-0.034, 0.030), (-0.040, 0.004), (-0.054, -0.040), (-0.066, -0.076), (-0.060, -0.086), (-0.036, -0.086), (-0.026, -0.076), (-0.020, -0.046), (-0.008, -0.010), (-0.002, 0.006)], 0.0280, wo, 0.0085, 3)
+    lathe([(0, 0), (0.0042, 0), (0.0036, 0.0012), (0, 0.0014)], st, 10, (0.0138, -0.032, -0.028), (0, math.pi / 2, 0)); lathe([(0, 0), (0.0042, 0), (0.0036, 0.0012), (0, 0.0014)], st, 10, (-0.0138, -0.032, -0.028), (0, -math.pi / 2, 0))
+    rope([(0.004, -0.050, -0.092), (0.0, -0.053, -0.100), (-0.004, -0.050, -0.092)], 0.0016, st, 5)
+
+
+def smg():
+    """A plain gun of tubes and pressed plates, its magazine before the trigger, its stock of wire."""
+    st, dk, wo = _gun_stuff()
+    along([(0, -0.078), (0.0165, -0.078), (0.0195, -0.070), (0.0195, 0.188), (0.0, 0.188)], st, 18, 0, 0.040); along([(0, -0.092), (0.012, -0.092), (0.014, -0.078), (0, -0.078)], dk, 14, 0, 0.040)
+    along([(0, 0.186), (0.0205, 0.186), (0.0205, 0.202), (0.0170, 0.204), (0.0170, 0.330), (0.0185, 0.332), (0.0185, 0.344), (0.0125, 0.346), (0, 0.346)], st, 18, 0, 0.040); along([(0, 0.34), (0.0088, 0.34), (0.0088, 0.396), (0.0105, 0.398), (0.0105, 0.410), (0.0052, 0.411), (0, 0.404)], dk, 14, 0, 0.040)
+    hole = surface("hole", (0.01, 0.01, 0.01), (0.02, 0.02, 0.02), 1.0)
+    for k in range(6):
+        a = math.tau * (k + 0.5) / 6
+        for y in (0.222, 0.252, 0.282, 0.312):
+            lathe([(0, 0), (0.0056, 0), (0.0052, 0.0006), (0, 0.0007)], hole, 10, (0.0168 * math.sin(a), y, 0.040 + 0.0168 * math.cos(a)), (0, a, 0))
+    plate([(0.186, 0.030), (0.186, 0.002), (0.176, -0.028), (0.118, -0.028), (0.114, 0.002), (0.030, 0.004), (-0.055, 0.006), (-0.060, 0.030)], 0.0270, st, 0.0035)
+    plate([(0.172, -0.020), (0.176, -0.150), (0.174, -0.176), (0.128, -0.172), (0.126, -0.150), (0.124, -0.020)], 0.0215, dk, 0.0030)
+    for y in (0.138, 0.150, 0.162):
+        plate([(y - 0.0022, -0.036), (y - 0.0010, -0.158), (y + 0.0034, -0.158), (y + 0.0022, -0.036)], 0.0235, dk, 0.0008, 1)
+    plate([(0.178, -0.174), (0.178, -0.182), (0.124, -0.178), (0.124, -0.170)], 0.0245, st, 0.0015, 1)
+    plate([(0.002, 0.008), (-0.006, -0.020), (-0.026, -0.078), (-0.034, -0.090), (-0.058, -0.086), (-0.062, -0.074), (-0.046, -0.028), (-0.040, 0.008)], 0.0250, wo, 0.0070, 3)
+    rope([(0, -0.004, -0.014), (0, 0.004, -0.028), (0, 0.030, -0.029), (0, 0.050, -0.022), (0, 0.056, 0.004)], 0.0026, st, 6); rope([(0, 0.024, 0.006), (0, 0.030, -0.006), (0, 0.022, -0.018)], 0.0024, dk, 6)
+    box((0.026, 0.010, 0.009), st, (0.026, 0.095, 0.048), bevel=0.002); lathe([(0, 0), (0.0062, 0), (0.0062, 0.012), (0, 0.014)], dk, 10, (0.034, 0.095, 0.048), (0, math.pi / 2, 0))
+    plate([(0.324, 0.056), (0.340, 0.056), (0.338, 0.074), (0.332, 0.074)], 0.0030, dk, 0.0005, 1); plate([(-0.052, 0.056), (-0.030, 0.056), (-0.034, 0.072), (-0.046, 0.072)], 0.0140, dk, 0.0012, 1); box((0.004, 0.02, 0.006), hole, (0, -0.040, 0.0715), bevel=0.0004, seg=1)
+    for x in (-0.0155, 0.0155):
+        rope([(x, -0.050, 0.050), (x, -0.15, 0.046), (x, -0.262, 0.038), (x, -0.276, 0.024), (x, -0.281, -0.030), (x * 0.9, -0.284, -0.062), (0, -0.285, -0.067)], 0.0043, st, 8)
+    rope([(-0.0155, -0.279, -0.010), (0, -0.2795, -0.010), (0.0155, -0.279, -0.010)], 0.0034, st, 6); rope([(0.022, 0.176, 0.034), (0.030, 0.186, 0.030), (0.028, 0.198, 0.034), (0.021, 0.194, 0.038)], 0.0016, st, 5)
+
+
+def lmg():
+    """A light machine gun with a curved magazine on top and its legs folded forward."""
+    st, dk, wo = _gun_stuff()
+    along([(0, 0.28), (0.0195, 0.28), (0.0195, 0.315), (0.0150, 0.320), (0.0125, 0.55), (0.0105, 0.745), (0, 0.745)], dk, 18, 0, 0.045)
+    along([(0, 0.742), (0.0120, 0.742), (0.0130, 0.752), (0.0215, 0.838), (0.0215, 0.846), (0.0160, 0.846), (0.0070, 0.790), (0, 0.790)], st, 18, 0, 0.045)
+    for y in (0.34, 0.375, 0.41, 0.445):
+        along([(0, y), (0.0190, y), (0.0190, y + 0.008), (0, y + 0.008)], dk, 18, 0, 0.045)
+    along([(0, 0.27), (0.0085, 0.27), (0.0085, 0.600), (0.0105, 0.604), (0.0105, 0.640), (0, 0.642)], st, 12, 0, 0.012); box((0.020, 0.024, 0.046), st, (0, 0.622, 0.030), bevel=0.004)
+    plate([(0.300, 0.062), (0.110, 0.070), (-0.060, 0.066), (-0.110, 0.052), (-0.110, 0.004), (-0.020, -0.004), (0.180, -0.004), (0.300, 0.006)], 0.0420, st, 0.0050); box((0.0445, 0.10, 0.020), dk, (0, 0.08, 0.030), bevel=0.003)
+    # The magazine bends forward.
+    c = lambda t, r: (0.392 - r * math.cos(t), 0.066 + r * math.sin(t))
+    ts = [i * 0.62 / 9 for i in range(10)]
+    plate([c(t, 0.232) for t in ts] + [c(t, 0.164) for t in reversed(ts)], 0.0270, dk, 0.0035)
+    for r in (0.180, 0.198, 0.216):
+        plate([c(t, r + 0.003) for t in ts[1:-1]] + [c(t, r - 0.003) for t in reversed(ts[1:-1])], 0.0290, dk, 0.0008, 1)
+    plate([(0.232, 0.060), (0.232, 0.076), (0.152, 0.076), (0.152, 0.060)], 0.0330, st, 0.0025)
+    # Wood: the stock, the grip, the handle one carries it by.
+    plate([(-0.106, 0.050), (-0.180, 0.036), (-0.330, 0.044), (-0.344, 0.038), (-0.344, -0.062), (-0.330, -0.068), (-0.250, -0.040), (-0.180, -0.012), (-0.106, 0.002)], 0.0400, wo, 0.0100, 3); plate([(-0.342, 0.044), (-0.352, 0.044), (-0.352, -0.068), (-0.342, -0.068)], 0.0420, st, 0.0030)
+    plate([(-0.012, 0.0), (-0.024, -0.030), (-0.046, -0.086), (-0.056, -0.098), (-0.080, -0.092), (-0.082, -0.080), (-0.066, -0.030), (-0.062, 0.0)], 0.0300, wo, 0.0085, 3)
+    rope([(0, -0.024, -0.026), (0, -0.012, -0.036), (0, 0.022, -0.036), (0, 0.040, -0.026), (0, 0.044, -0.002)], 0.0030, st, 6); rope([(0, 0.010, -0.002), (0, 0.016, -0.014), (0, 0.008, -0.026)], 0.0027, dk, 6)
+    rope([(0, 0.300, 0.060), (0.018, 0.300, 0.085), (0.040, 0.300, 0.100), (0.040, 0.330, 0.106)], 0.0042, st, 6); lathe([(0, 0), (0.0100, 0), (0.0125, 0.03), (0.0125, 0.07), (0.0100, 0.10), (0, 0.10)], wo, 14, (0.040, 0.332, 0.106), (-math.pi / 2, 0, 0))
+    for x in (-1, 1):
+        rope([(x * 0.012, 0.632, 0.004), (x * 0.026, 0.56, -0.006), (x * 0.036, 0.44, -0.012), (x * 0.040, 0.345, -0.014)], 0.0056, st, 8); box((0.026, 0.030, 0.006), dk, (x * 0.041, 0.332, -0.015), (0.2, 0, 0), 0.002)
+    plate([(0.700, 0.052), (0.722, 0.052), (0.719, 0.088), (0.712, 0.088)], 0.0036, dk, 0.0006, 1); plate([(-0.070, 0.064), (-0.040, 0.066), (-0.046, 0.092), (-0.060, 0.092)], 0.0150, dk, 0.0015, 1)
+    box((0.030, 0.013, 0.012), st, (0.030, 0.02, 0.044), bevel=0.003); lathe([(0, 0), (0.0080, 0), (0.0080, 0.016), (0, 0.019)], dk, 12, (0.042, 0.02, 0.044), (0, math.pi / 2, 0))
+
+
+def gun(name, only_picture=False):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    side, budget, f = GUNS[name]
+    f()
+    o = join(name)
+    # From the side, muzzle to the left, as guns are drawn.
+    print("PICTURE", name, picture(name, [o], -math.pi / 2, 0.12), flush=True)
+    if not only_picture:
+        export(paint(o, side, budget), name)
+
+
+GUNS = {"smg": (512, 2900, smg), "pistol": (512, 2000, pistol), "lmg": (512, 3000, lmg)}
+
+
+def wreck(name):
+    """A car that burnt out years ago: no glass, no cloth, no tyres, sunk into the ground and full of rust. Made from the one that drives."""
+    src, sink, lean, budget = {"wreck_a": ("jeep", 0.24, 0.07, 1500), "wreck_b": ("truck", 0.42, -0.05, 2200)}[name]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=f"{ROOT}/art/places/{src}.glb")
+    o = join(name)
+    mats = [m.name.split(".")[0] if m else "" for m in o.data.materials]
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if mats[f.material_index] in ("glass", "canvas", "lamp_glass", "tyre", "cloth", "sack")], context="FACES")
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > 0.45], cuts=3, use_grid_fill=True)
+    for v in bm.verts:
+        c = v.co.copy()
+        v.co += Vector((noise.noise(c * 1.3), noise.noise(c * 1.3 + Vector((5, 1, 2))), noise.noise(c * 1.3 + Vector((9, 4, 7))) - 0.12 * max(c.z - 0.6, 0))) * 0.12
+    bm.to_mesh(o.data); bm.free()
+    # What is left of the wheels: bare rims, one of them gone.
+    for m in bpy.data.materials:
+        m.name = "old_" + m.name
+    rust, dark = bpy.data.materials.new("rusted"), bpy.data.materials.new("dark")
+    for i, m in enumerate(mats):
+        o.data.materials[i] = dark if m == "dark" else rust
+    b = o.data.vertices; xs = max(abs(v.co.x) for v in b); lo = min(v.co.y for v in b); hi = max(v.co.y for v in b)
+    for x, y in ((-1, 0.20), (1, 0.20), (1, 0.80)):
+        q = lathe([(0, -0.05), (0.20, -0.06), (0.24, -0.09), (0.25, 0), (0.24, 0.09), (0.20, 0.06), (0, 0.05)], rust, 14, (x * xs * 0.86, lo + (hi - lo) * y, sink + 0.20), (0, math.pi / 2, 0))
+    soft((xs * 1.9, (hi - lo) * 0.36, 0.05), dark, (0.05, lo + (hi - lo) * 0.45, sink - 0.005), (0, 0, 0.2), 0.3, 4, 0.8, 7)
+    o = join(name)
+    # Black where it burnt hottest, orange where the rain runs.
+    while o.data.color_attributes:
+        o.data.color_attributes.remove(o.data.color_attributes[0])
+    layer = o.data.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+    o.data.color_attributes.active_color = layer; o.data.color_attributes.render_color_index = 0
+    for l in o.data.loops:
+        c = o.data.vertices[l.vertex_index].co; n = noise.noise(c * 1.1) * 0.5 + noise.noise(c * 3.7) * 0.3
+        k = min(max(0.60 + n * 1.5 + (c.z - 0.9) * 0.14, 0.13), 1.0)
+        ash = min(max((0.45 - k) * 3.0, 0.0), 1.0)
+        layer.data[l.index].color = (k, k * (0.92 + ash * 0.25), k * (0.84 + ash * 0.60), 1)
+    o.data.transform(Matrix.Translation((0, 0, -sink)) @ Matrix.Rotation(lean, 4, "Y") @ Matrix.Rotation(lean * 0.6, 4, "X"))
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.export_scene.gltf(filepath=f"{ROOT}/art/places/{name}.glb", use_selection=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
+    print("ITEM", name, sum(len(p.vertices) - 2 for p in o.data.polygons), "tris", [round(v, 2) for v in o.dimensions], flush=True)
+
+
+WRECKS = ("wreck_a", "wreck_b")
+
+
 if __name__ == "__main__":
     quick = "pictures" in sys.argv
-    for n in [a for a in sys.argv[1:] if a != "pictures"] or list(THINGS) + list(SCANS) + list(FURNITURE):
+    for n in [a for a in sys.argv[1:] if a != "pictures"] or list(THINGS) + list(SCANS) + list(FURNITURE) + list(GUNS) + list(WRECKS):
         if n in FURNITURE:
             furnish(n)
+        elif n in GUNS:
+            gun(n, quick)
+        elif n in WRECKS:
+            wreck(n)
         elif n in THINGS:
             make(n, quick)
         else:

@@ -84,6 +84,17 @@ func _ready() -> void:
 					list.append([w.get_slice("*", 0), maxi(int(w.get_slice("*", 1)), 1) if w.contains("*") else 1])
 				g.search.stores[b.id].bag = Bag.make(6, list)
 			g.search.open(b)
+	elif todo == "mound":
+		# A buried box beside him, and one dug out.
+		for q: Array in [[1.6, true], [-1.6, false]]:
+			var d := {"at": g.data.on_ground(g.hero.global_position + Vector3(q[0], 0, -0.6)), "bag": Bag.make(6, [["gold", 2]]), "t": 0.0, "mine": false, "stash": true, "buried": q[1]}
+			g.piles.append(d)
+			g._show_pile(d)
+	elif todo == "things":
+		var i := 0
+		for w: String in ["keys", "crowbar", "gun_parts", "coat_thick", "boots", "knife", "cigarettes", "gold", "letter", "smg", "pistol", "lmg"]:
+			g._drop(w, 1, g.data.on_ground(g.hero.global_position + Vector3((i % 6) * 0.75 - 1.9, 0, -1.5 + (i / 6) * 0.9)) + Vector3(0, 0.03, 0), "", 0.4)
+			i += 1
 	elif todo == "guns":
 		g.hero.give("smg", 40)
 		g.hero.give("lmg", 60)

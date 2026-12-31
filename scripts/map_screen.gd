@@ -355,8 +355,8 @@ func _signs(box: Control) -> void:
 	_title(box, Tr.t("m_signs"))
 	var list := _roll(box)
 	var open := game is Land
-	for q: Array in [["foe", "guard", MapView.BLOOD], ["task", "job", MapView.SAND.darkened(0.12)], ["goods", "drink", MapView.WATER], ["ours", "tent", MapView.LEAF], ["past", "flag", MapView.GREY], ["heat", "bad", MapView.BLOOD]]:
-		if q[0] in ["past", "heat"] and not open:
+	for q: Array in [["foe", "guard", MapView.BLOOD], ["task", "job", MapView.SAND.darkened(0.12)], ["goods", "drink", MapView.WATER], ["searched", "house", MapView.GREY], ["ours", "tent", MapView.LEAF], ["past", "flag", MapView.GREY], ["heat", "bad", MapView.BLOOD]]:
+		if q[0] in ["past", "heat", "searched"] and not open:
 			continue
 		list.add_child(Parts.Tick.new(Tr.t("m_l_" + q[0]), view.sees(q[0]), _layer.bind(q[0]), {"under": Tr.t("m_u_" + q[0] if open or q[0] == "ours" else "m_v_" + q[0]), "signs": [[q[1], q[2]]]}))
 	if open:
@@ -502,6 +502,21 @@ func _tell(s: Dictionary, box: Control) -> Array:
 		"supply":
 			_fact(box, "gear", Tr.t("m_supply_sub"), Look.GOAL)
 			return [Tr.t("m_supply"), "", Look.ASH]
+		"house":
+			var st: Dictionary = s.state
+			var name_ := Tr.t("m_h_" + (s.house[0] if Tr.TEXT.has("m_h_" + s.house[0]) else "home"))
+			var word := Tr.t("m_h_new")
+			if st.done:
+				word = Tr.t("m_h_done") if st.done >= st.all else Tr.t("m_h_part") % [st.done, st.all]
+			if st.left.size():
+				var what: Array = st.left.map(func(w: Array) -> String: return Items.label(w[0], w[1]))
+				_fact(box, "bag", Tr.t("m_h_left") % ("، " if Tr.rtl() else ", ").join(what), Look.GOAL)
+			if st.locks:
+				_fact(box, "lock", Tr.t("m_h_locks") % st.locks, Look.GOAL)
+			if st.done >= st.all and st.left.is_empty():
+				_fact(box, "clock", Tr.t("m_h_again") % maxi(ceili((Loot.REFILL - (game as Land).clock + st.t) / 24.0), 1))
+			_danger_here(s.at, box)
+			return [name_, word, Look.ASH]
 		"well":
 			_fact(box, "drink", Tr.t("m_well_sub"))
 			_danger_here(s.at, box)
@@ -633,6 +648,15 @@ func _tell_place(z: String, box: Control) -> Array:
 	for t: String in Front.TARGETS:
 		if Front.TARGETS[t].zone == z and own == "army" and chart.inked(g.front.at(t)) and g.front.works(t):
 			_fact(box, "star", Tr.t("t_" + Front.TARGETS[t].thing))
+	if chart.inked(chart.middle(z)):
+		var here := [0, 0]
+		for h: Array in g.ground.houses:
+			if Vector2(h[1] - g.ground.zones[z].at[0], h[3] - g.ground.zones[z].at[1]).length() < float(g.ground.zones[z].r) + 6.0:
+				var st := g.house_state(h)
+				here[1] += 1
+				here[0] += 1 if st.done >= st.all else 0
+		if here[1]:
+			_fact(box, "house", Tr.t("m_h_count") % here)
 	var finds := _finds(z)
 	if finds.size():
 		_gap(box, 6)

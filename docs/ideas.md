@@ -1,17 +1,13 @@
 # Ideas to keep
 
-Suggested by Claude on 31 Dec 2026, after 0.16. Samir asked to keep all of them. None of these is built yet; the order is a proposal. 0.17 became the new UI, 0.18 the new map and 0.19 the new loot, so the numbers below moved.
+Suggested by Claude on 31 Dec 2026, after 0.16. Samir asked to keep all of them. None of these is built yet; the order is a proposal. 0.17 became the new UI, 0.18 the new map and 0.19 and 0.20 the new loot, so the numbers below moved.
 
 ## First: a guide for the first hour
 The open land has many systems and a new player gets lost. One thing at a time, when it is needed.
 
-## 0.20: the second half of the loot
-Told to Samir on 31 Dec 2026 with the nine suggestions; 0.19 did the first half (furniture that opens, time and noise, a list for each place, less food, new models).
-1. Locked boxes: a key from the officer, a crowbar, or a charge that everybody hears.
-2. Loot outside: ruins, boats, wells, haystacks, wrecks, a buried box.
-3. New finds: gun parts, a better coat, boots, a knife, cigarettes and gold for the smugglers, letters that lead to a hidden box.
-4. The map remembers which houses he has searched.
-5. The guns still have their older models.
+## Next: his men
+He asked on 31 Dec 2026 whether men can be recruited, and wants to think about it after 0.20. Told to him:
+1. Recruits from a free village. 2. Prisoners to rescue who then join. 3. A bigger group, up to 5, if the phone can. 4. Roles: medic, scout, gunner. 5. "Attack together" and "Cover me".
 
 ## 0.21: more ways to win a fight
 1. Stolen uniform: taken from a prisoner, works at a distance. Officers and dogs see through it, everybody does once he runs or shoots. Needs a new outfit for Mourad.

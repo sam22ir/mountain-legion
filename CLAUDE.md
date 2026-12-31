@@ -116,7 +116,12 @@
   Keep the balance: `loot_test` prints it (food a quarter at most, a house near danger worth more). New furniture needs a line in `Boxes.ALL`, an `s_<name>` in `tr.gd` and a table in `build_town.py` (`put(..., holds=)`; `PLAN_ONLY=1` writes only the plan).
   Models of things and their pictures: `tools/blender/build_items.py [names | pictures names]` (needs `pip install bpy`); furniture cut into body and doors (`__o`, `__a`, `__b`): `PARTED` in `fetch_props.py`; then import and `bake_land.gd`.
   A script run with `godot -s` must not use a class that uses an autoload (`Tr`, `Sfx`, `Quality`): it hangs without a word. That is why the furniture table is in `Boxes`, apart from `Search`.
-  The next steps he has been told of (locks, loot outside, new finds, the map remembers) are in `docs/ideas.md`.
+- 0.20 (31 Dec 2026, "Do the 0.20 first then we will think about the mens"): the second half of the loot. Locks: `Search.locked()` (the strongbox always, `Boxes.MAYBE` about every third where the army is, by the dice of its id), `Boxes.WAYS` = key, crowbar, charge
+  (`Land.blow_box`), shown by the same window (`LootView._way`). Outside: `LandData.outdoor`, written by `make_land.py` (`OUTSIDE`, only what can be reached), `Boxes.OUTSIDE`, `Land.outside_near()`; such an entry has `half` and `turn` instead of a front, and every other action comes before it.
+  Finds: `Items.WEAR` go on by themselves (`put_on`, `Land.worn`); `Game.shelter/stride/has_blade/tuned` are what they do; `Camp.TUNE` + `Land.fine` = guns made better at the bench (lost when he falls); 4 cigarettes win a WARY stranger (`Stranger.SMOKES`, no voice yet: `r_smoke`);
+  a letter calls `hide_stash()`: a pile with `buried` that must be dug up (`_dig`). The map: `Land.house_state()`, sign "house", layer "searched"; it knows only locks he stood before (`seen_locks`).
+  The three guns that are not the scan are made in `build_items.py` (`pistol`, `smg`, `lmg`), then `make_ui.py` for their outlines. Wrecks are the driving cars burnt (`build_items.py wreck_a wreck_b`), set down after the plants so that no tree moves.
+  An imported model brings its own "dark" with it: rename old materials before making one the bake must know by name.
 
 ## Check
 
@@ -129,7 +134,7 @@ godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
 godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # each rule of the map (-- only=ink,men,scout,cards)
-godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open)
+godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open,locks,outside,finds,map)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
@@ -137,7 +142,7 @@ xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-
 
 `tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time (`two` for the mountain; `tests/look.tscn` looks at any spot of the bare land); for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
 
-`tests/land_look.tscn -- at=60,340 hour=23 do=bag|search:locker [in=barracks things=smg+rags*2]|guns|phrase|map|ride:jeep|meet:1|convoy|smuggler|trade out=/tmp/x` photographs a moment of the open land.
+`tests/land_look.tscn -- at=60,340 hour=23 do=bag|mound|things|search:locker [in=barracks things=smg+rags*2]|guns|phrase|map|ride:jeep|meet:1|convoy|smuggler|trade out=/tmp/x` photographs a moment of the open land.
 
 `tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
 

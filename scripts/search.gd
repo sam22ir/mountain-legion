@@ -1,6 +1,7 @@
 class_name Search
 extends Node
-## Cupboards, drawers, lockers, suitcases, crates: what stands in the houses can be opened. It takes a moment, it makes a noise,
+## Cupboards, drawers, lockers, suitcases, crates: what stands in the houses can be opened; wells, boats, ruins and wrecks can be looked through.
+## Some of the army's things are locked: a key, a crowbar or a charge. It takes a moment, it makes a noise,
 ## and what is in it comes to light one thing after the other. Whatever was opened stays open and is remembered with what is left in it.
 
 ## Seconds for one thing, standing and crouched; how much quieter he is then.
@@ -15,6 +16,13 @@ var stores := {}
 ## The one he is at: the entry in the house, or nothing.
 var now := {}
 var view: LootView
+## Locks that are open or broken: id -> the hour.
+var unlocked := {}
+## Locks he has stood before: the map knows only of these.
+var seen_locks := {}
+## How he is getting in just now: "", "keys" or "crowbar".
+var trying := ""
+var _pry := 0.0
 var _t := 0.0
 var _count := 0
 
@@ -33,21 +41,67 @@ func back(saved: Dictionary) -> void:
 		stores[id] = {"bag": Bag.back(s.bag), "t": s.t, "seen": s.seen, "again": s.again, "mine": s.mine}
 
 
-## The furniture he can reach: only in the room he is in, from its front.
+## How far he stands from its front; from any side of what lies outside.
+static func gap(b: Dictionary, h: Vector3) -> float:
+	if not b.has("half"):
+		return Vector2(b.front.x - h.x, b.front.z - h.z).length()
+	var o := Vector2(h.x - b.at.x, h.z - b.at.z).rotated(b.turn)
+	return Vector2(maxf(absf(o.x) - b.half.x, 0.0), maxf(absf(o.y) - b.half.y, 0.0)).length()
+
+
+## What he can reach: the furniture of the room he is in, or what stands under the open sky.
 func near(h: Vector3, more := 0.0) -> Dictionary:
-	if g.land.home.is_empty():
-		return {}
 	var best := REACH + more
 	var out := {}
-	for b: Dictionary in g.land.home.boxes:
-		var d := Vector2(b.front.x - h.x, b.front.z - h.z).length()
+	for b: Dictionary in (g.land.home.boxes if g.land.home.size() else g.outside_near(h)):
+		var d := gap(b, h)
 		if d < REACH + more and not fresh(b.id):
 			# Emptied already: only when there is nothing else. Looked through: after what he has not opened yet.
 			d += 0.8 if stores[b.id].bag.empty() else 0.45
-		if d < best and absf(b.at.y - h.y) < 1.8:
+		if d < best and absf(b.at.y - h.y) < (2.6 if b.has("half") else 1.8):
 			best = d
 			out = b
 	return out
+
+
+# ---------------------------------------------------------------- locks
+
+func locked(b: Dictionary) -> bool:
+	if b.has("half"):
+		return false
+	if unlocked.has(b.id):
+		# The army has closed it again, with something new in it.
+		return b.what == "strongbox" and g.clock - float(unlocked[b.id]) > Loot.REFILL and fresh(b.id)
+	if stores.has(b.id):
+		return false
+	return b.what == "strongbox" or b.what in Boxes.MAYBE and tier(b.at) >= 2 and posmod(hash(b.id + "lock"), 100) < 34
+
+
+## [how, how many he has of it], in the order of the noise it makes.
+func ways() -> Array:
+	return Boxes.WAYS.keys().map(func(w: String) -> Array: return [w, g.pack.count(w)])
+
+
+func try_way(w: String) -> void:
+	if now.is_empty() or trying != "" or g.pack.count(w) == 0:
+		Sfx.ui("dry")
+		return
+	if w == "charge":
+		var b := now
+		shut()
+		g.blow_box(b)
+		return
+	trying = w
+	_t = Boxes.WAYS[w][0]
+	_pry = 0.0
+	if w == "keys":
+		Sfx.at("lock", now.at + Vector3(0, 0.7, 0), -7.0)
+		g.hero.figure.play_upper("interact", 0.8)
+
+
+func _open_up(b: Dictionary) -> void:
+	unlocked[b.id] = g.clock
+	g.stats["locks"] = int(g.stats.get("locks", 0)) + 1
 
 
 func fresh(id: String) -> bool:
@@ -85,6 +139,16 @@ func put_in(bag: Bag) -> void:
 
 func open(b: Dictionary) -> void:
 	shut()
+	if locked(b):
+		# First he has to get in.
+		seen_locks[b.id] = true
+		now = b
+		g.hero._yaw = Person.yaw_of(b.at - g.hero.global_position)
+		g.hero.figure.play_upper("interact", 0.9)
+		Sfx.at("lock", b.at + Vector3(0, 0.7, 0), -9.0)
+		g.hint("h_lock")
+		_window()
+		return
 	var first := fresh(b.id)
 	var s := store(b)
 	now = b
@@ -93,14 +157,19 @@ func open(b: Dictionary) -> void:
 	g.hero._yaw = Person.yaw_of(b.at - g.hero.global_position)
 	g.hero.figure.play_upper("interact", 0.9)
 	if first or not b.get("open", false):
-		var kind: Dictionary = Boxes.ALL[b.what]
+		var kind: Dictionary = Boxes.about(b)
 		Sfx.at(kind.sound, b.at + Vector3(0, 0.7, 0), -9.0 if low else -1.0)
 		if first:
 			g.noise(b.at, kind.heard * (HUSH if low else 1.0), g.hero, false)
 			g.stats["searched"] = int(g.stats.get("searched", 0)) + 1
 			g.hint("h_search")
-	g.land.open_box(b, true)
+	if not b.has("half"):
+		g.land.open_box(b, true)
 	_t = 0.55
+	_window()
+
+
+func _window() -> void:
 	view = LootView.new()
 	view.search = self
 	g.glass.add_child(view)
@@ -108,6 +177,7 @@ func open(b: Dictionary) -> void:
 
 func shut() -> void:
 	now = {}
+	trying = ""
 	if view and is_instance_valid(view):
 		view.queue_free()
 	view = null
@@ -122,10 +192,17 @@ func each() -> float:
 
 
 func looking() -> bool:
-	return now.size() > 0 and int(stores[now.id].seen) < stores[now.id].bag.slots.size()
+	return now.size() > 0 and stores.has(now.id) and not at_lock() and int(stores[now.id].seen) < stores[now.id].bag.slots.size()
+
+
+## He stands before a lock and not before what is in there.
+func at_lock() -> bool:
+	return now.size() > 0 and locked(now)
 
 
 func part() -> float:
+	if trying != "":
+		return clampf(1.0 - _t / float(Boxes.WAYS[trying][0]), 0.0, 1.0)
 	return clampf(1.0 - _t / each(), 0.0, 1.0)
 
 
@@ -133,8 +210,11 @@ func _physics_process(delta: float) -> void:
 	if now.is_empty():
 		return
 	var h := g.hero
-	if not h.alive or h.trigger or g.riding or Vector2(now.front.x - h.global_position.x, now.front.z - h.global_position.z).length() > REACH + 0.55:
+	if not h.alive or h.trigger or g.riding or gap(now, h.global_position) > REACH + 0.55:
 		shut()
+		return
+	if trying != "":
+		_work(delta)
 		return
 	if not looking():
 		return
@@ -150,9 +230,33 @@ func _physics_process(delta: float) -> void:
 		view.pop(int(s.seen) - 1)
 
 
+## Turning the key, or leaning on the iron: that is heard by everybody near, each time it slips.
+func _work(delta: float) -> void:
+	_t -= delta
+	_pry -= delta
+	var at: Vector3 = now.at + Vector3(0, 0.7, 0)
+	if trying == "crowbar" and _pry <= 0.0:
+		_pry = 1.15
+		Sfx.at("pry", at, 0.0)
+		g.hero.figure.play_upper("interact", 1.5)
+		g.shake(0.06)
+		Quality.buzz(25, 0.4)
+		g.noise(now.at, Boxes.WAYS.crowbar[1], g.hero, false)
+	if _t > 0.0:
+		return
+	var b := now
+	if trying == "keys":
+		g.pack.take("keys", 1)
+		Sfx.at("lock", at, -3.0)
+	else:
+		Sfx.at("open_metal", at, 2.0)
+	_open_up(b)
+	open(b)
+
+
 ## One of the things goes into his pack. i: which one.
 func take(i: int) -> bool:
-	if now.is_empty():
+	if now.is_empty() or at_lock():
 		return false
 	var s: Dictionary = stores[now.id]
 	var bag: Bag = s.bag
@@ -175,6 +279,8 @@ func take(i: int) -> bool:
 
 func take_all() -> void:
 	var i := 0
+	if at_lock():
+		return
 	while now.size() and i < int(stores[now.id].seen):
 		if not take(i):
 			i += 1

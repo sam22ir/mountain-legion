@@ -232,7 +232,7 @@ def turned(x, z, deg):
 FOOT = {"well": (1.1, 1.1), "wall_a": (2.1, 0.4), "wall_b": (2.1, 0.4), "bags_a": (1.5, 0.45), "tower": (1.6, 1.6), "tent_a": (1.9, 2.6), "tent_b": (2.4, 3.3), "mast": (0.5, 0.5), "flag": (0.6, 0.6),
         "haystack": (1.3, 1.3), "woodpile": (0.95, 0.65), "washing": (2.3, 0.2), "cart": (1.2, 1.7), "pen": (2.1, 0.2), "fountain": (2.1, 2.1), "stall_a": (1.4, 0.9), "stall_b": (1.4, 0.9),
         "fuel": (1.3, 0.65), "water_tower": (1.7, 1.7), "lighthouse": (3.0, 3.0), "barrier": (0, 0), "plane": (0, 0), "boat_a": (0.8, 2.4), "boat_b": (0.8, 2.4), "truck": (1.3, 3.5), "bridge": (0, 0), "pier": (0, 0),
-        "house_ruin_a": (3.9, 3.2), "house_ruin_b": (3.1, 2.9), "house_ruin_c": (4.4, 2.9), "street_lamp": (0.2, 0.2), "bench": (0.55, 0.25), "crate_wood": (0.45, 0.45), "crate_ammo": (0.7, 0.4), "barrel": (0.35, 0.35), "boulder_a": (0.9, 0.8), "boulder_c": (0.9, 0.8), "cactus_a": (1.0, 0.8), "cactus_b": (0.8, 0.6), "grave": (0.6, 1.2), "runway": (0, 0), "runway_line": (0, 0), "cliff_a": (0, 0)}
+        "house_ruin_a": (3.9, 3.2), "house_ruin_b": (3.1, 2.9), "house_ruin_c": (4.4, 2.9), "street_lamp": (0.2, 0.2), "bench": (0.55, 0.25), "crate_wood": (0.45, 0.45), "crate_ammo": (0.7, 0.4), "barrel": (0.35, 0.35), "boulder_a": (0.9, 0.8), "boulder_c": (0.9, 0.8), "cactus_a": (1.0, 0.8), "cactus_b": (0.8, 0.6), "grave": (0.6, 1.2), "runway": (0, 0), "runway_line": (0, 0), "cliff_a": (0, 0), "wreck_a": (0.95, 1.8), "wreck_b": (1.25, 3.3)}
 LOW = {"wall_a": 1.0, "wall_b": 0.9, "bags_a": 1.0, "well": 0.85, "crate_wood": 0.7, "crate_ammo": 0.5, "stall_a": 0.9, "stall_b": 0.9}
 
 
@@ -536,6 +536,25 @@ for name, pts, wide in ROADS:
     detail[..., 2] = np.maximum(detail[..., 2], k)
 Image.fromarray((detail.clip(0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(ROOT, "world", "detail_land.png"))
 
+# ---- Burnt out cars beside the roads. After the plants, so that no tree moves because of them. ----
+W = np.random.default_rng(77)
+wrecks = []
+for name in [n for n in LINES if n not in ("runway", "quay", "back")]:
+    q = LINES[name]
+    for i in W.permutation(np.arange(12, max(len(q) - 12, 13)))[:60]:
+        if i >= len(q) - 2 or len(q) < 60:
+            break
+        d = q[i + 1] - q[i - 1]; d = d / (np.hypot(*d) + 1e-6)
+        side = -1 if W.random() < 0.5 else 1
+        x, z = q[i] + np.array([-d[1], d[0]]) * side * W.uniform(4.6, 6.2)
+        a, b = int(round(z - O)), int(round(x - O))
+        if (blocked[a - 4:a + 5, b - 4:b + 5] == 1).any() or builtup[a, b] < 14 or house_d[a, b] < 12 or off[a, b] < 9 or shore[a, b] < 9 or up[a, b] < 0.93 or (road_d[a - 2:a + 3, b - 2:b + 3] < 0.4).any() or any(math.hypot(x - u, z - v) < 170 for u, v in wrecks):
+            continue
+        wrecks.append((x, z))
+        thing("wreck_b" if len(wrecks) % 3 == 0 else "wreck_a", x, z, -math.degrees(math.atan2(d[1], d[0])) + 90 + W.uniform(-28, 28))
+        break
+print("wrecks", len(wrecks))
+
 # ---- For the rules ----
 h.tofile(os.path.join(OUT, "heights.bin"))
 blocked.tofile(os.path.join(OUT, "blocked.bin"))
@@ -590,16 +609,38 @@ for i, (x, z) in enumerate(RUINS):
     ZONES["ruin%d" % i] = {"kind": "ruin", "at": [x, z], "r": 14, "spots": [spot(x + 4, z + 6)]}
 VEHICLES = [["jeep", *spot(70, 372)], ["jeep", *spot(244, -278)], ["jeep", *spot(216, -290)], ["jeep", *spot(2, 112)], ["truck", *spot(110, 388)], ["truck", *spot(306, -290)], ["truck", *spot(196, -284)], ["motorbike", *spot(46, 345)], ["motorbike", *spot(-28, -40)], ["motorbike", *spot(338, 56)], ["motorbike", *spot(150, 280)],
             ["mule", *spot(-322, 372)], ["mule", *spot(-292, -8)], ["mule", *spot(-262, -326)], ["mule", *spot(-52, 208)], ["mule", *spot(118, 158)], ["mule", *spot(-222, 258)], ["mule", *spot(248, 28)]]
+# What can be looked through under the open sky: [what, x, y, z, turn, half its width, half its depth]. Only where a man can get to it.
+from scipy.ndimage import label
+OUTSIDE = {"well": "well", "boat_a": "boat", "boat_b": "boat", "haystack": "haystack", "house_ruin_a": "ruin", "house_ruin_b": "ruin", "house_ruin_c": "ruin", "cart": "cart", "stall_a": "stall", "stall_b": "stall",
+           "tent_a": "tent", "tent_b": "tent", "wreck_a": "wreck", "wreck_b": "wreck", "barrel": "barrel", "crate_ammo": "crate_ammo"}
+lab, cnt = label(blocked != 1)
+home = lab[300 - O + 0, -392 - O] or lab[ZONES["harbour"]["spots"][0][1] - O, ZONES["harbour"]["spots"][0][0] - O]
+OUTDOOR = []
+for t in THINGS:
+    if t[0] not in OUTSIDE:
+        continue
+    a, b = FOOT[t[0]]; a, b = a * t[5], b * t[5]
+    ok = False
+    for u in np.arange(-a - 1.0, a + 1.01, 0.5):
+        for v in np.arange(-b - 1.0, b + 1.01, 0.5):
+            if abs(u) < a and abs(v) < b:
+                continue
+            p, q = turned(u, v, t[4])
+            ok = ok or lab[int(round(t[3] + q - O)), int(round(t[1] + p - O))] == home
+    if ok:
+        # A boat beside a pier: he leans over to it.
+        lean = 0.6 if t[0].startswith("boat") else 0.0
+        OUTDOOR.append([OUTSIDE[t[0]], t[1], t[2], t[3], t[4], round(a + lean, 2), round(b + lean, 2)])
+    else:
+        print("NOT REACHED OUTSIDE", t[:4])
 json.dump({
+    "outdoor": OUTDOOR,
     "origin": [O, O], "size": [N, N], "things": THINGS, "wire": WIRE, "index": index, "trunks": trunks, "cover": COVER, "hides": HIDES, "zones": ZONES, "vehicles": VEHICLES,
     "houses": [[n, x, round(y, 3), z, d, zone] for (n, x, z, d, zone), y in zip(HOUSES, FLOOR)], "buildings": B, "roads": {k: np.round(v[::4], 1).tolist() for k, v in LINES.items() if k not in ("quay", "back", "runway")},
     "bridges": [[bx, bz, float(lvl[bz - O] + 1.75)] for bx, bz in BRIDGES], "piers": PIERS, "camp": spot(-392, 300), "crows": [[x + 5, z + 4] for x, z in RUINS] + [[x + 6, z + 5] for x, z in FARMS[::2]], "goats": [[[x - 11, z + 9], 3] for x, z in FARMS[1::2]],
 }, open(os.path.join(OUT, "land.json"), "w"), default=float)
 
 # How the free ground hangs together: every place must be reachable on foot from the first camp.
-from scipy.ndimage import label
-lab, cnt = label(blocked != 1)
-home = lab[300 - O + 0, -392 - O] or lab[ZONES["harbour"]["spots"][0][1] - O, ZONES["harbour"]["spots"][0][0] - O]
 for n, q in ZONES.items():
     for x, z in q["spots"]:
         if lab[z - O, x - O] != home:

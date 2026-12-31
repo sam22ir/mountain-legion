@@ -314,6 +314,9 @@ func _spread() -> void:
 	var rest: Array[Dictionary] = []
 	for i in range(signs.size() - 1, -1, -1):
 		var s := signs[i]
+		if s.kind == "house":
+			# There are many, and they stay where the houses stand.
+			continue
 		var small: bool = s.kind == "place" and not (game as Land)._flags.has(s.id)
 		if s.kind in FIRM and not small:
 			if s.kind != "somewhere":
@@ -336,6 +339,11 @@ func _spread() -> void:
 
 func _land_signs() -> void:
 	var g := game as Land
+	if sees("searched"):
+		for q: Array in g.ground.houses:
+			var at := Vector3(q[1], q[2], q[3])
+			if chart.inked(at):
+				_add("house", at, {"house": q, "state": g.house_state(q), "more": -12.0})
 	if sees("goods"):
 		for t: Array in g._wells:
 			var at := Vector3(t[1], t[2], t[3])
@@ -538,6 +546,8 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 			_tag(at + Vector2(0, 23), Tr.t("m_day_n") % chart.day_of(q.t), Color(c, 1.0).darkened(0.2), 1, 16)
 		"friend":
 			_draw_friend(s, at)
+		"house":
+			house_sign(self, at, s.state, clampf(metre() * 2.7, 4.0, 9.0))
 		"well":
 			_mark(at, "drink", WATER, 9.5)
 		"place":
@@ -564,6 +574,18 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 		"convoy":
 			_mark(at, "truck", BLOOD)
 			_tag(at + Vector2(0, 28), Tr.t("legend_convoy"), BLOOD.darkened(0.25), 6)
+
+
+## An empty square: nobody has looked. Half full: he has begun. Full: done. A dot of sand: he left something there.
+static func house_sign(on: CanvasItem, at: Vector2, state: Dictionary, r: float) -> void:
+	on.draw_rect(Rect2(at - Vector2(r, r) - Vector2(1.6, 1.6), Vector2(r, r) * 2.0 + Vector2(3.2, 3.2)), Color(PAPER, 0.92))
+	var part := float(state.done) / maxf(state.all, 1.0)
+	if part > 0.0:
+		on.draw_rect(Rect2(at.x - r, at.y + r - r * 2.0 * part, r * 2.0, r * 2.0 * part), Color(GREY, 0.95))
+	on.draw_rect(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), Color(INK, 0.85), false, 1.5)
+	if state.left.size():
+		on.draw_circle(at + Vector2(r, -r), 4.6, PAPER, true, -1.0, true)
+		on.draw_circle(at + Vector2(r, -r), 3.2, SAND, true, -1.0, true)
 
 
 const PAST_ICON := {"fell": "hard", "freed": "flag", "held": "guard", "lost": "bad", "blown": "charge", "convoy": "truck"}
