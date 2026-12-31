@@ -57,6 +57,8 @@ var nades: Array[Dictionary] = []
 var whistled := false
 ## The comrade who came along, and Yanis once he is free, take orders.
 var companion: Comrade = null
+## What is on his map.
+var chart: Chart
 var side: Side
 ## The freed farmer has told where the caches are.
 var known := false
@@ -133,6 +135,8 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	brother_done = saved.get("brother", false)
 	_people(saved)
 	_besides(saved)
+	chart = Chart.new()
+	chart.setup(self, saved.get("chart", {}))
 	_supply()
 	_cam_at = hero.global_position
 	stage.wake(self)
@@ -873,8 +877,7 @@ func followers() -> Array[Comrade]:
 
 
 func holding() -> bool:
-	var f := followers()
-	return f.size() > 0 and f[0].hold_at != Vector3.INF
+	return followers().any(func(c: Comrade) -> bool: return c.hold_at != Vector3.INF)
 
 
 func order(what: String) -> void:
@@ -885,13 +888,87 @@ func order(what: String) -> void:
 	if what == "go":
 		var stay := not holding()
 		for c in f:
-			c.prey = null
+			call_off(c)
 			c.hold_at = data.on_ground(c.global_position) if stay else Vector3.INF
 			c.look_at_yaw = hero._yaw
 		hud.toast(Tr.t("ord_stay" if stay else "ord_follow"))
 	elif what == "hit" and companion and hero._good(hero.mark):
 		companion.prey = hero.mark
 		hud.toast(Tr.t("ord_hit"))
+
+
+# ---------------------------------------------------------------- sent somewhere from the map
+
+## In the chapters nobody goes farther than this from the hero.
+const LEASH := 50.0
+
+
+## Whether he can be sent there, and if not, the word for it.
+func may_send(c: Comrade, at: Vector3, what: String) -> String:
+	if c.bleed >= 0.0:
+		return "m_no_hurt"
+	if what == "attack" and (c.gun == "" or not c.fighting):
+		return "m_no_gun"
+	if Vector2(at.x - hero.global_position.x, at.z - hero.global_position.z).length() > LEASH:
+		return "m_no_leash"
+	return ""
+
+
+## what: "wait" (there he stays), "watch" (there he stays low and tells whom he sees), "attack" (he shoots at whoever he finds).
+func send(c: Comrade, at: Vector3, what: String) -> void:
+	call_off(c)
+	var k := data.nearest_free(data.cell(at))
+	c.hold_at = data.on_ground(Vector3(data.origin.x + k.x, 0, data.origin.y + k.y))
+	c.look_at_yaw = Person.yaw_of(at - hero.global_position)
+	c.errand = what
+	c.told = false
+	if what == "attack":
+		c.set_meta("was_quiet", c.quiet)
+		c.quiet = false
+	Sfx.ui("tap")
+
+
+## Whatever he was told is over.
+func call_off(c: Comrade) -> void:
+	c.prey = null
+	c.errand = ""
+	if c.has_meta("was_quiet"):
+		c.quiet = c.get_meta("was_quiet")
+		c.remove_meta("was_quiet")
+
+
+func call_back(c: Comrade) -> void:
+	call_off(c)
+	c.hold_at = Vector3.INF
+
+
+## Name for the map and the messages.
+func called(c: Comrade) -> String:
+	return Tr.t(c.who) if Tr.TEXT.has(c.who) else c.who.capitalize()
+
+
+## Those who stand watch say what they see.
+var _posts_t := 0.0
+func _posts(delta: float) -> void:
+	_posts_t -= delta
+	if _posts_t > 0.0:
+		return
+	_posts_t = 2.0
+	for c in followers():
+		if c.errand != "" and c.hold_at != Vector3.INF and c.hold_at.distance_to(c.global_position) < 2.0:
+			var n := _look_out(c) if c.errand == "watch" else 0
+			if not c.told:
+				c.told = true
+				hud.toast((Tr.t("m_sees") % [called(c), n] if n else Tr.t("m_sees_none") % called(c)) if c.errand == "watch" else Tr.t("m_in_place") % called(c))
+
+
+func _look_out(c: Comrade) -> int:
+	var n := 0
+	for p in people:
+		if p is Soldier and p.alive and not (p is Dog) and p.global_position.distance_to(c.global_position) < 42.0 and seen(c.global_position + Vector3(0, 1.7, 0), p):
+			chart.note(Chart.key_of(p), p.global_position, p.kind)
+			n += 1
+	return n
 
 
 func act() -> void:
@@ -1028,6 +1105,8 @@ func _watch(delta: float) -> void:
 	for p in people:
 		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
 			p.shown = minf(p.shown + delta, 1.0) if plain(p.chest()) else maxf(p.shown - delta * 3.0, 0.0)
+	chart.tick(delta)
+	_posts(delta)
 
 
 # ---------------------------------------------------------------- the search
@@ -1161,6 +1240,7 @@ func on_yield(s: Soldier) -> void:
 	hud.toast(Tr.t("yields"))
 	hint("h_ask")
 	stats["spared"] = int(stats.get("spared", 0)) + 1
+	chart.strike(s)
 	if s.id != "":
 		fallen.append(s.id)
 	bodies.append({"at": s.global_position, "gun": "", "ammo": "smg" if s.gun == "smg" else "rifle", "rounds": {"rifle": 6, "smg": 20}.get(s.gun, 0), "who": s, "bomb": s.bombs > 0 and s.kind == "grenadier", "tied": true})
@@ -1456,6 +1536,7 @@ func _on_died(p: Person) -> void:
 		_lost("dead")
 		return
 	stats.kills += 1
+	chart.strike(p)
 	if p is Soldier and p.id != "":
 		fallen.append(p.id)
 	if p is Soldier and p.kind == "officer":
@@ -1676,7 +1757,7 @@ func _save() -> void:
 	var s := stats.duplicate(true)
 	s["shots"] = hero.shots + int(stats.get("shots", 0))
 	var d := {"step": step, "guns": hero.guns, "gun": hero.gun, "grenades": hero.grenades, "bandages": hero.bandages, "hp": hero.hp, "stats": s, "taken": taken,
-		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "side": side.states() if side else {}, "chapter": chapter, "at": Vector3(hero.global_position.x, 0, hero.global_position.z)}
+		"radio": radio_done, "brother": brother_done, "fallen": fallen, "waves": _waves, "along": companion != null, "side": side.states() if side else {}, "chapter": chapter, "at": Vector3(hero.global_position.x, 0, hero.global_position.z), "chart": chart.keep()}
 	_save_more(d)
 	if Keep.write(SAVE, d):
 		hud.toast(Tr.t("checkpoint"))

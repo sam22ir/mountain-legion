@@ -62,9 +62,9 @@ func _ready() -> void:
 		cover.queue_free()
 	Keep.drop(Game.SAVE)
 	Keep.drop(Land.FILE)
-	if want(["hud", "fight", "talk", "letter", "pause", "map", "won", "lost", "buttons", "film"]):
+	if want(["hud", "fight", "talk", "letter", "pause", "map", "map_side", "won", "lost", "buttons", "film"]):
 		await _story()
-	if want(["land", "banner", "place", "wheel", "bag", "chest", "trade", "camp", "warmap", "ride", "season"]):
+	if want(["land", "banner", "place", "wheel", "bag", "chest", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season"]):
 		await _open_land()
 	Keep.drop(Game.SAVE)
 	Keep.drop(Land.FILE)
@@ -108,7 +108,16 @@ func _story() -> void:
 	await _screen("letter", func() -> void: g.hud.letter("letter_1"), 0.8)
 	g.hud._letter = ""
 	await _screen("pause", main._pause)
+	if want(["map", "map_side"]):
+		g.chart.set_pin(h.global_position + Vector3(22, 0, -18))
 	await _screen("map", main._map)
+	if want(["map_side"]):
+		if main._screen != "pause" or not main.menu.get_child(0) is MapScreen:
+			main._map()
+			await _wait(0.4)
+		var m: MapScreen = main.menu.get_child(0)
+		m._tapped(m.view.signs.filter(func(s: Dictionary) -> bool: return s.kind == "side")[0])
+		await _screen("map_side", func() -> void: pass, 1.0)
 	if want(["buttons"]):
 		main._pause()
 		main._arrange(main._pause)
@@ -132,6 +141,45 @@ func _story() -> void:
 	g.why = "dead"
 	await _screen("lost", main._end.bind(false, g.stats))
 	await _screen("won", main._end.bind(true, g.stats))
+
+
+## A map somebody has used for some days.
+func _used(g: Land) -> void:
+	var c := g.chart
+	for z: String in ["harbour", "west", "cross", "post0", "post2", "post3", "farm0", "farm2", "farm4", "farm6", "ruin0", "ruin6", "ruin1"]:
+		c.find(z, true)
+	for r: String in ["main", "west", "middle"]:
+		var line: PackedVector2Array = g.ground.roads[r]
+		for i in range(0, line.size() * 2 / 3, 3):
+			c.draw_in(Vector3(line[i].x, 0, line[i].y), 40.0)
+	c.report("cross")
+	c.report("post0")
+	c.report("post3")
+	for k: String in c.notes:
+		c.notes[k].t = g.clock - (1.0 if k.begins_with("cross") else (9.0 if k.begins_with("post0") else 26.0))
+	c.happened("fell", g.data.on_ground(Vector3(-150, 0, 40)))
+	c.happened("convoy", g.data.on_ground(Vector3(-120, 0, -10)))
+	c.patrols = {"until": g.clock + 20.0, "names": ["middle"]}
+	for i in 60:
+		c.warm(Vector3(-44 + randf_range(-40, 40), 0, -44 + randf_range(-40, 40)), 0.3, i % 2)
+	for i in 8:
+		var q: Vector2 = g.ground.roads["main"][60 + i * 4]
+		c.warm(Vector3(q.x, 0, q.y), 0.4, 0)
+	c.set_route(PackedVector2Array([Vector2(-62, 58), Vector2(-74, 40), Vector2(-92, 22), Vector2(-104, 0), Vector2(-100, -22), Vector2(-84, -40)]))
+	Quality.map_off = []
+	var q := g._newcomer(2, Vector3.ZERO)
+	q.bond = "ally"
+	q.called = "Rabah"
+	q.at = g.hero.global_position + Vector3(3, 0, 2)
+	g.crowd[2] = q
+	q["man"] = g._stranger(q)
+	var a := g._newcomer(5, Vector3.ZERO)
+	a.bond = "ally"
+	a.called = "Tahar"
+	a.at = g.data.on_ground(Vector3(-20, 0, 85))
+	a["errand"] = {"what": "watch", "to": g.data.on_ground(Vector3(60, 0, 150))}
+	a["man"] = null
+	g.crowd[5] = a
 
 
 func _open_land() -> void:
@@ -193,15 +241,39 @@ func _open_land() -> void:
 		v.told = {"stash": true}
 		await _screen("trade", func() -> void: pass)
 		v.do("close")
-	if want(["warmap"]):
+	await _screen("map_new", main._map, 0.8)
+	if main.menu:
+		main._resume()
+	if want(["warmap", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way"]):
 		g.states.harbour.own = "free"
 		g.states.west.own = "free"
 		g.front.broken = {"mast": g.clock - 20.0}
 		g.front.learnt.night = 11.0
 		g.front.jobs["west"] = {"what": "hunt", "day": 0, "state": "on", "got": 2}
 		g.camp = {"at": Vector3(-396, 4, 296), "yaw": 0.0, "chest": Bag.make(28)}
-		await _screen("warmap", main._map)
+		_used(g)
+		main._map()
+		await _wait(0.8)
+		await _screen("warmap", func() -> void: pass)
+		var m: MapScreen = main.menu.get_child(0)
+		var of := func(kind: String, id := "") -> Dictionary:
+			for s in m.view.signs:
+				if s.kind == kind and (id == "" or s.get("id", "") == id):
+					return s
+			return {}
+		await _screen("map_place", func() -> void: m._tapped(of.call("place", "cross")), 1.2)
+		await _screen("map_men", func() -> void: m._tapped(of.call("men")), 1.2)
+		await _screen("map_spot", func() -> void: m._tapped({"kind": "spot", "at": g.data.on_ground(Vector3(-70, 0, 20))}), 1.2)
+		await _screen("map_tasks", func() -> void: m._turn("tasks"), 1.0)
+		await _screen("map_signs", func() -> void: m._turn("signs"), 1.0)
+		m._shut_strip()
+		await _screen("map_whole", func() -> void: m._closer(0.2), 1.6)
+		m._take_pencil()
+		m.view._line = PackedVector2Array([Vector2(-60, 60), Vector2(-90, 40), Vector2(-120, 10), Vector2(-150, 0)])
+		await _screen("map_draw", m._to_him, 1.6)
+		m.view._line = PackedVector2Array()
 		main._resume()
+		await _screen("way", func() -> void: pass, 1.2)
 	if want(["ride"]):
 		g._parked.append({"kind": "jeep", "at": g.data.on_ground(g.hero.global_position + Vector3(2.2, 0, 0)) + Vector3(0, 0.2, 0), "yaw": 0.6, "fuel": 9.0, "id": g._parked.size()})
 		g._wheels(true)

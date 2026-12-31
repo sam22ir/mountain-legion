@@ -509,6 +509,7 @@ func _process(delta: float) -> void:
 		_controls(delta)
 	_boxes()
 	_refresh()
+	_lay_paper(Quality.mini and _letter == "" and game.hero.alive and _talk_k <= 0.01 and size.y >= 300.0)
 	queue_redraw()
 
 
@@ -965,9 +966,14 @@ func _ward() -> void:
 
 
 func _goal_arrow() -> void:
-	if game.goal_at == Vector3.INF:
-		return
-	var g := game.goal_at + Vector3(0, 1.6, 0)
+	if game.goal_at != Vector3.INF:
+		_way_to(game.goal_at, SAND)
+	if game.chart.pin != Vector3.INF and (game.goal_at == Vector3.INF or game.goal_at.distance_to(game.chart.pin) > 4.0):
+		_way_to(game.chart.pin, PAPER)
+
+
+func _way_to(to: Vector3, c_: Color) -> void:
+	var g := to + Vector3(0, 1.6, 0)
 	var d := Vector2(g.x - game.hero.global_position.x, g.z - game.hero.global_position.z).length()
 	if d < 3.0:
 		return
@@ -980,7 +986,7 @@ func _goal_arrow() -> void:
 	if inside:
 		at.y += sin(_time * 3.0) * 4.0
 		_on.draw_colored_polygon([at + Vector2(-10, -16), at + Vector2(10, -16), at], Color(INK, 0.6))
-		_on.draw_colored_polygon([at + Vector2(-7, -14), at + Vector2(7, -14), at + Vector2(0, -3)], SAND)
+		_on.draw_colored_polygon([at + Vector2(-7, -14), at + Vector2(7, -14), at + Vector2(0, -3)], c_)
 		_text(at + Vector2(0, -24), "%d m" % int(d), 17, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		var dir := Vector2(g.x - game.hero.global_position.x, (g.z - game.hero.global_position.z) * 0.85).normalized()
@@ -988,7 +994,7 @@ func _goal_arrow() -> void:
 		var e := c + dir * minf(view.size.x * 0.5 / maxf(absf(dir.x), 0.01), view.size.y * 0.5 / maxf(absf(dir.y), 0.01))
 		var n := dir.orthogonal()
 		_on.draw_circle(e, 19.0, Color(GLASS, 0.42), true, -1.0, true)
-		_on.draw_colored_polygon([e + dir * 11.0, e - dir * 6.5 + n * 8.0, e - dir * 2.5, e - dir * 6.5 - n * 8.0], SAND)
+		_on.draw_colored_polygon([e + dir * 11.0, e - dir * 6.5 + n * 8.0, e - dir * 2.5, e - dir * 6.5 - n * 8.0], c_)
 		_text(e - dir * 40.0 + Vector2(0, 6), "%d m" % int(d), 17, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	if mid.x < 0:
 		return
@@ -1021,6 +1027,7 @@ func _gem(at: Vector2, r: float, c: Color) -> void:
 # ---------------------------------------------------------------- the small map
 
 var _paper: Texture2D
+var _mini_node: Control
 
 
 ## How many metres it shows from the middle to the rim.
@@ -1055,36 +1062,66 @@ func _mini_hunt(at: Vector2, r: float, k: float) -> void:
 	_on.draw_polyline(line, Color(c, 0.95 * fade), 2.4, true)
 
 
-## A round piece of the sheet in the ring of a compass, with the hero in the middle. North is up, as on the screen. Soldiers
-## are on it when the player could know of them: they stand in the picture, or they are after him.
-func _mini() -> void:
-	if _paper == null:
-		_paper = load(MapView.picture(game))
+## The paper itself lies on a node of its own beneath the rest: in the open land a shader inks in what he has seen.
+func _draw_mini_paper() -> void:
+	if game == null or not is_instance_valid(game) or game.hero == null:
+		return
 	var own: Array = Layout.all(_safe).mini
-	var at: Vector2 = own[0]
 	var r: float = own[1]
-	var see: float = own[2]
 	var far := _mini_far()
-	var k := r / far
 	var h := game.hero.get_global_transform_interpolated().origin
 	var d := game.data
 	var ring := PackedVector2Array()
 	var uv := PackedVector2Array()
 	for i in 48:
 		var v := Vector2.from_angle(TAU * i / 48.0)
-		ring.append(at + v * r)
-		uv.append(Vector2((h.x + v.x * far - d.origin.x) / d.size.x, (h.z + v.y * far - d.origin.y) / d.size.y))
-	_on.draw_circle(at, r + 9.0, Color(Look.CARBON, 0.80 * see), true, -1.0, true)
+		ring.append(own[0] + v * r)
+		# Past the edge of the paper there is only its rim.
+		uv.append(Vector2((h.x + v.x * far - d.origin.x) / d.size.x, (h.z + v.y * far - d.origin.y) / d.size.y).clamp(Vector2.ZERO, Vector2.ONE))
+	_mini_node.draw_polygon(ring, [Color(1, 1, 1, 0.96 * own[2])], uv, _paper)
+
+
+func _lay_paper(shown: bool) -> void:
+	if _mini_node == null:
+		_paper = load(MapView.picture(game))
+		_mini_node = Control.new()
+		_mini_node.show_behind_parent = true
+		_mini_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if game is Land:
+			_mini_node.material = game.chart.paper()
+		_mini_node.draw.connect(_draw_mini_paper)
+		add_child(_mini_node)
+	_mini_node.visible = shown
+	if shown:
+		game.chart.ink_picture()
+		_mini_node.queue_redraw()
+
+
+## The way he drew, as far as it lies on this piece.
+func _mini_pencil(at: Vector2, r: float, k: float) -> void:
+	var way := game.chart.route
+	for i in range(maxi(game.chart.walked, 0) + 1, way.size()):
+		var a := _mini_spot(Vector3(way[i - 1].x, 0, way[i - 1].y), at, k)
+		var b := _mini_spot(Vector3(way[i].x, 0, way[i].y), at, k)
+		if a.distance_to(at) < r - 3.0 and b.distance_to(at) < r - 3.0:
+			_on.draw_line(a, b, MapView.PENCIL, 3.2, true)
+
+
+## A round piece of the sheet in the ring of a compass, with the hero in the middle. North is up, as on the screen. Soldiers
+## are on it when the player could know of them: they stand in the picture, or they are after him.
+func _mini() -> void:
+	var own: Array = Layout.all(_safe).mini
+	var at: Vector2 = own[0]
+	var r: float = own[1]
+	var see: float = own[2]
+	var k := r / _mini_far()
+	_on.draw_arc(at, r + 4.0, 0, TAU, 72, Color(Look.CARBON, 0.80 * see), 10.0, true)
 	for i in 24:
 		var v := Vector2.from_angle(TAU * i / 24.0)
 		var big := i % 6 == 0
 		_on.draw_line(at + v * (r + (2.0 if big else 4.0)), at + v * (r + 7.0), Color(Look.BONE, (0.95 if big else 0.42) * see), 2.0 if big else 1.2, true)
-	var inside := Rect2(Vector2.ZERO, Vector2.ONE)
-	for i in uv.size():
-		# Past the edge of the paper there is only its rim.
-		uv[i] = uv[i].clamp(inside.position, inside.end)
-	_on.draw_polygon(ring, [Color(0.93, 0.93, 0.93, 0.96 * see)], uv, _paper)
 	_mini_hunt(at, r, k)
+	_mini_pencil(at, r, k)
 	_mini_more(at, r, k)
 	for p in game.people:
 		if p == game.hero or not p.alive or not p.figure.visible:
@@ -1118,6 +1155,10 @@ func _mini() -> void:
 			g = at + (g - at).normalized() * (r - 7.0)
 		_gem(g, 7.5, Look.CARBON)
 		_gem(g, 5.2, Look.GOAL)
+	if game.chart.pin != Vector3.INF:
+		var q := at + (_mini_spot(game.chart.pin, at, k) - at).limit_length(r - 8.0)
+		_on.draw_circle(q, 7.0, Look.BONE, true, -1.0, true)
+		_on.draw_circle(q, 5.0, MapView.PENCIL, true, -1.0, true)
 	var v := Vector2(-sin(game.hero._yaw), -cos(game.hero._yaw))
 	var n := v.orthogonal()
 	_on.draw_colored_polygon([at + v * 12.0, at - v * 8.5 + n * 8.5, at - v * 4.0, at - v * 8.5 - n * 8.5], Look.BONE)

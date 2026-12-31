@@ -91,8 +91,10 @@ static func renew(saved: Dictionary) -> Dictionary:
 	var n := 0
 	for q: Dictionary in k.crowd:
 		q["id"] = n
+		q.erase("errand")
 		n += 1
 	k["riding"] = -1
+	k["chart"] = Chart.renew(k.get("chart", {}))
 	k["hp"] = 100.0
 	k["bleeding"] = false
 	k["food"] = maxf(k.food, 70.0)
@@ -217,6 +219,7 @@ func fall(k: String) -> void:
 	g.glass.banner(Tr.t("t_%s_down" % TARGETS[k].thing), Tr.t("t_%s_sub" % TARGETS[k].thing))
 	g._worth("blow_%s_%d" % [k, season], 2)
 	fame += 1
+	g.chart.happened("blown", p, k)
 	g.stats["blown"] = int(g.stats.get("blown", 0)) + 1
 	g._save()
 

@@ -13,6 +13,9 @@ var gentle := false
 ## Holds his fire until the shooting has begun or he is told whom to take.
 var quiet := false
 var prey: Person = null
+## What he was sent to do from the map: "", "wait", "watch" or "attack"; told: he has said that he is there.
+var errand := ""
+var told := false
 ## Someone who can be lost: when he goes down, he must be helped up before his time runs out.
 var frail := false
 ## Seconds left while he lies there; below zero he is on his feet.

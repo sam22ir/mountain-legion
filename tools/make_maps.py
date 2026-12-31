@@ -1,4 +1,5 @@
-"""Draws the three maps as survey sheets: ui/map.jpg, ui/map_mountain.jpg, ui/map_land.jpg.
+"""Draws the three maps as survey sheets: ui/map.jpg, ui/map_mountain.jpg, and the open land twice: ui/map_land.jpg is what
+everybody knows (hills, water, roads), ui/map_land_ink.jpg has everything on it and shows through where he has been (chart.gdshader).
     godot --headless -s tools/godot/dump_maps.gd && python3 tools/make_maps.py [valley|mountain|land]
 The trees of the two chapters are kept in tools/land/trees.json (they were read once from a photograph from above)."""
 import json, math, os, re, sys
@@ -36,7 +37,7 @@ def smooth(p, n=12):
     return list(zip(np.interp(at, far, out[:, 0]), np.interp(at, far, out[:, 1])))
 
 
-def draw(w):
+def draw(w, pale=False):
     d = json.load(open(f"/tmp/maps/{w}.json"))
     land = w == "land"
     W, D = d["size"]
@@ -56,7 +57,7 @@ def draw(w):
 
     # Woods.
     if land:
-        trees = d["trees"]
+        trees = [] if pale else d["trees"]
     else:
         if w not in kept:
             old = np.asarray(Image.open(f"{ROOT}/ui/{'map' if w == 'valley' else 'map_mountain'}.jpg").convert("RGB").resize((W * 4, D * 4))).astype(float) / 255
@@ -83,7 +84,7 @@ def draw(w):
     s = gaussian_filter(h, 2.5 if land else 1.6)
     gz, gx = np.gradient(s)
     shade = np.clip((gx + gz) * (0.9 if land else 0.75), -1, 1)
-    tint(np.clip(-(-shade), 0, 1), (92, 88, 92), 0.42)
+    tint(np.clip(-(-shade), 0, 1), (92, 88, 92), 0.24 if pale else 0.42)
     tint(np.clip(-shade, 0, 1), (255, 252, 240), 0.55)
 
     dr = ImageDraw.Draw(im)
@@ -104,7 +105,10 @@ def draw(w):
         if land and level < 0.6:
             continue
         strong = round(level / step) % 5 == 0
-        c = tuple(round(PAPER[q] * (0.32 if strong else 0.55) + BROWN[q] * (0.68 if strong else 0.45)) for q in range(3))
+        if pale and round(level / step) % 5 in (1, 3):
+            continue
+        a = (0.68 if strong else 0.45) * (0.55 if pale else 1.0)
+        c = tuple(round(PAPER[q] * (1 - a) + BROWN[q] * a) for q in range(3))
         for q in find_contours(gaussian_filter(h, 2.0 if land else 1.2), level):
             if len(q) > (50 if land else 16):
                 ln([(p[1] + ox, p[0] + oz) for p in q[::(2 if land else 1)]], c, (3.4 if strong else 2.0) * u * (0.9 if land else 1.0))
@@ -160,19 +164,20 @@ def draw(w):
     if land:
         for n, pts in d["roads"].items():
             small = n in ("light", "coast")
-            ln(pts, INK, (4.6 if small else 7.4) * k * .85)
+            ln(pts, (128, 122, 112) if pale else INK, (4.6 if small else 7.4) * k * (.7 if pale else .85))
         for n, pts in d["roads"].items():
             small = n in ("light", "coast")
-            ln(pts, (250, 246, 232) if small else ROAD, (3.0 if small else 5.4) * k * .85)
+            ln(pts, (244, 239, 224) if small or pale else ROAD, (3.0 if small else 5.4) * k * (.7 if pale else .85))
         for x, z, *_ in json.loads(d["bridges"]):
             a, b = P(x, z)
             for s_ in (-1, 1):
                 dr.line([(a - 8.5 * k, b + s_ * 3.6 * k), (a + 8.5 * k, b + s_ * 3.6 * k)], fill=INK, width=6)
+    if land and not pale:
         a, b = P(130, -340); c, e = P(390, -320)
         dr.rectangle([a, b, c, e], fill=(214, 208, 192), outline=INK, width=6)
         for x in range(146, 380, 16):
             q = P(x, -330); dr.line([q, (q[0] + 8 * k, q[1])], fill=INK, width=5)
-    else:
+    if not land:
         way = lines("tools/godot/bake_world.gd", ["ROAD", "TRACK", "TRAIL", "TRAIL_CAVE"]) if w == "valley" else lines("tools/godot/bake_mountain.gd", ["MULE", "UPROAD", "FALLS", "LEDGE", "BEYOND"])
         for n, q in way.items():
             q = smooth(q)
@@ -192,10 +197,10 @@ def draw(w):
         dr.polygon(pts, fill=fill)
         dr.line(pts + [pts[0], pts[1]], fill=edge, width=wide, joint="curve")
 
-    if land:
+    if land and not pale:
         for n, x, _y, z, deg, zone in d["houses"]:
             box(x, z, B[n]["w"] / 2, B[n]["d"] / 2, deg, INK if zone not in ("town",) else (84, 48, 40), wide=5)
-    for th in d["things"]:
+    for th in [] if pale else d["things"]:
         n = re.sub(r"[\d_@]+$", "", th[0]) if not land else th[0]
         x, z = th[1], th[2]
         if n in ("wall_a", "wall_b"):
@@ -246,7 +251,7 @@ def draw(w):
     a = np.asarray(im.resize(out, Image.LANCZOS)).astype(np.float32)
     nn = np.asarray(Image.fromarray((n * 6 + n2 * 5).astype(np.float32)).resize(out, Image.BICUBIC))
     a = np.clip(a + nn[..., None], 0, 255)
-    Image.fromarray(a.astype(np.uint8)).save(f"{ROOT}/ui/{ {'valley': 'map', 'mountain': 'map_mountain', 'land': 'map_land'}[w] }.jpg", quality=90)
+    Image.fromarray(a.astype(np.uint8)).save(f"{ROOT}/ui/{ {'valley': 'map', 'mountain': 'map_mountain', 'land': 'map_land' if pale else 'map_land_ink'}[w] }.jpg", quality=90)
     print("MAP", w, out, "trees", len(trees))
 
 
@@ -255,4 +260,6 @@ expr = re.search(r"static func _gorge\(x: float\) -> float:\n\treturn (.*)\n", s
 GORGE = lambda x: eval(expr, {"sin": math.sin, "cos": math.cos, "absf": abs, "x": x, "smoothstep": lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(min(max((v - a) / (b - a), 0), 1))})
 for w in sys.argv[1:] or ["valley", "mountain", "land"]:
     draw(w)
+    if w == "land":
+        draw(w, True)
 json.dump(kept, open(TREES, "w"))

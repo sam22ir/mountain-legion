@@ -23,6 +23,8 @@ a poor and quiet corner for new players; loners live from smuggling.
    - DONE in 0.15: a camp that grows (bigger chest, workbench, stable, guards who eat, a net); bodies can be hidden, the search has a circle one can slip out of, soldiers give up and talk.
    - DONE in 0.16: a goal (the airbase grows weaker with every free village, the army hits back, a last battle, a new season, small jobs for villagers); villages that take guns, a mast, fuel and planes to blow up,
      an army that learns from how he fights, a name that makes careful strangers join, rain and mist.
+   - DONE in 0.18: a map that begins almost empty and fills in where he goes, with sightings that fade, his own marker and pencil route, orders to friends from the map, officers' maps, danger by day and night,
+     and, if he wants it, a land that goes on while he reads.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

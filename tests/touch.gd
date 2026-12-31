@@ -251,9 +251,48 @@ func _ready() -> void:
 	_touch(2, on + Vector2(120, 160), false)
 	await _wait(0.1)
 	_ok("a finger pushes the sheet", sheet.mid != mid)
-	await _tap(sheet._key.get_global_rect().get_center())
+	var map: MapScreen = main.menu.get_child(0)
+	for i in 5:
+		await _tap(map._keys.less.get_global_rect().get_center())
+	await _wait(0.5)
 	_ok("and the key shows all of it", sheet.zoom < 1.05)
 	await _snap("map")
+	await _tap(map._keys.me.get_global_rect().get_center())
+	await _wait(0.8)
+	_ok("another goes back to him", sheet.zoom > 1.2 and sheet.hole.has_point(sheet._spot(h.global_position)))
+	# A tap on the bare paper, and a mark there.
+	var bare := sheet.get_global_rect().position + sheet._spot(h.global_position + Vector3(14, 0, 9))
+	await _tap(bare)
+	_ok("a tap asks what is there", map.side == "card")
+	var set_it: bool = await _press(Tr.t("m_pin"))
+	_ok("a mark is set with one touch", set_it and g.chart.pin != Vector3.INF)
+	await _press(Tr.t("m_unpin"))
+	_ok("and taken away with another", g.chart.pin == Vector3.INF)
+	if map.side != "":
+		map._shut_strip()
+	# The pencil: one finger draws, and the sheet lies still.
+	await _tap(map._keys.pencil.get_global_rect().get_center())
+	_ok("he takes the pencil", sheet.pencil)
+	mid = sheet.mid
+	var pen := sheet.get_global_rect().position + sheet._spot(h.global_position)
+	_touch(2, pen, true)
+	for i in 12:
+		_drag(2, pen + Vector2(14 * i, 8 * i))
+		await get_tree().process_frame
+	_touch(2, pen + Vector2(160, 90), false)
+	await _wait(0.2)
+	_ok("a finger draws a way (%d points)" % g.chart.route.size(), g.chart.route.size() > 4 and sheet.mid == mid and not sheet.pencil and g.chart.pin != Vector3.INF)
+	await _snap("map_way")
+	await _tap(map._keys.rubber.get_global_rect().get_center())
+	_ok("and it is rubbed out", g.chart.route.is_empty() and g.chart.pin == Vector3.INF)
+	for n: String in ["tasks", "signs"]:
+		await _tap(map._keys[n].get_global_rect().get_center())
+		_ok("the strip opens: " + n, map.side == n)
+	_ok("nothing of it is left behind", map.get_children().filter(func(c: Node) -> bool: return c is Parts.Paper).size() <= 3)
+	var tick: Parts.Tick = map.find_children("*", "Button", true, false).filter(func(c: Node) -> bool: return c is Parts.Tick)[0]
+	await _tap(tick.get_global_rect().get_center())
+	_ok("signs are hidden with a touch", not sheet.sees("foe"))
+	await _tap(tick.get_global_rect().get_center())
 	Gear.set_block_signals(true)
 	var keep := [Gear.points, Gear.have.duplicate()]
 	Gear.points = 6

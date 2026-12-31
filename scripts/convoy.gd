@@ -487,6 +487,7 @@ func _won(his: bool) -> void:
 		g.glass.banner(Tr.t("convoy_won"), Tr.t("convoy_won_sub"))
 		Sfx.ui("freed")
 		g._worth("convoy_%d" % int(g.clock), 2)
+		g.chart.happened("convoy", here())
 		g.front.note("road")
 		g.front.fame += 1
 		g.stats["convoys"] = int(g.stats.get("convoys", 0)) + 1

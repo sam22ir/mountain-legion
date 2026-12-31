@@ -104,6 +104,12 @@
   Arabic turns everything round: containers do it by themselves (never flip an anchor by hand), the pack's sheets through `_r()`, `_p()`, `_word()`. The glass itself (sticks, buttons, small map) stays.
   Look at every screen after a change, in all three languages and at 1280x720 too: `tests/ui.tscn` (below). Fonts, contours, gun outlines, letter paper: `tools/make_ui.py`; the menu's pictures: `tools/godot/draw_plates.tscn`, then `tools/make_plates.py`.
 - Ideas he asked to keep: `docs/ideas.md`.
+- The map (0.18, 31 Dec 2026; he chose all ten ideas and asked for a new UI of it): `chart.gd` (`Game.chart`) is what the hero knows: ink (where he has been, 128 x 128), `places`, `notes` (whom he saw and when; key `zone|spot` for men of a garrison),
+  `past`, danger by day and night, `patrols`, his `pin` and `route`. Nothing on the map or the small map may show more than the chart knows: ask `chart.knows(z)` / `chart.inked(at)`. `map_view.gd` draws the sheet and its signs and reads fingers;
+  `map_screen.gd` is the head, the tools and the strip with the cards (`_tell`: a new kind of sign needs its card there; `map_test` opens the card of every sign in three languages).
+  The open land has two sheets: `ui/map_land.jpg` (hills, water, roads) and `ui/map_land_ink.jpg` (everything); `chart.gdshader` lets the second through where he has been and hatches danger. Blue (`MapView.PENCIL`) is only for what he wrote himself.
+  Orders: `Game.send(c, at, "wait"|"watch"|"attack")`, `may_send`, `call_back`. In the open land a friend with far to go leaves the picture and is a number in `crowd` with an `errand` (`Land._errand_far`), like a stranger; `away()` lists them.
+  The army watches three roads for two days (`Land.watched()`); an officer's map (`army_map`, read as soon as it is in the pack) shows them. `Quality.map_live`: the land goes on while he reads; a hit shuts the map.
 
 ## Check
 
@@ -115,6 +121,7 @@ godot --headless --fixed-fps 60 res://tests/night.tscn                     # eac
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
+godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # each rule of the map (-- only=ink,men,scout,cards)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn

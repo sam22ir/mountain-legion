@@ -24,6 +24,9 @@ const NIGHT_HOUR := 38.0
 const BAND := 3
 ## Seconds the attackers must stand at the flag, with the hero away from it, to take the place.
 const TAKE := 40.0
+## The army watches so many roads at a time, each choice for so many hours.
+const WATCHED := 3
+const WATCH_FOR := 48.0
 const PLACE_NAMES := ["harbour", "west", "cross", "east", "high", "town", "base"]
 
 var glass: LandHud
@@ -93,6 +96,9 @@ var pocket: Array = []
 ## What a smuggler told him of: a buried chest, as one of the piles; and how many hold a place, until when.
 var stash := {}
 var spies := {}
+## The place he is told to free next.
+var aim_zone := ""
+var _silent := false
 
 
 static func read() -> Dictionary:
@@ -292,6 +298,8 @@ func _begin(_n: int, _fresh := false) -> void:
 		await _wait(6.0)
 	hint("h_land")
 	await _wait(9.0)
+	hint("h_chart")
+	await _wait(9.0)
 	if camp.is_empty():
 		hint("h_tent")
 	await _wait(9.0)
@@ -320,6 +328,7 @@ func _goal_now() -> void:
 			if d < best:
 				best = d
 				who = z
+	aim_zone = who
 	hud.set_goal(Tr.t("g_free") % Tr.t("z_" + who) if who != "" else Tr.t("g_all_free"))
 	if who != "" and best < 70.0 and _left_in(who) == 0:
 		goal_at = _flags[who]
@@ -478,6 +487,21 @@ func _refill() -> void:
 
 
 ## Three men on the road who did not expect anyone. Neither did you.
+## The roads on which the army sends its men again and again. They change every two days; an officer's map shows them.
+func watched() -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = weather.seed_ * 131 + int(clock / WATCH_FOR)
+	var all: Array = ground.roads.keys()
+	var out := []
+	while out.size() < WATCHED:
+		out.append(all.pop_at(r.randi() % all.size()))
+	return out
+
+
+func watch_until() -> float:
+	return (floorf(clock / WATCH_FOR) + 1.0) * WATCH_FOR
+
+
 func _road_patrol() -> void:
 	if hero.global_position.distance_to(Vector3(ground.marks.camp.x, hero.global_position.y, ground.marks.camp.y)) < 90.0 and clock < 14.0:
 		return
@@ -500,6 +524,10 @@ func _road_patrol() -> void:
 		var z := ground.zone_at(Vector3(line[from].x, 0, line[from].y), 6.0)
 		if z != "" and states[z].own == "free":
 			continue
+		if r in watched():
+			_patrol_t *= 0.65
+		elif _rng.randf() < 0.5:
+			return
 		var pts: Array[Vector3] = []
 		for i in range(0, 34, 4):
 			var j := from - way * i
@@ -536,6 +564,8 @@ func _raise_flag(z: String) -> void:
 		return
 	states[z] = {"own": "free", "dead": {}, "gift": -9}
 	spies.erase(z)
+	chart.happened("freed", _flags[z], z)
+	chart.told_by(z)
 	if war.get("zone", "") == z:
 		war = {}
 	_banner(z)
@@ -572,6 +602,7 @@ func _wars(delta: float) -> void:
 				front.win()
 		elif left == 0 and _queue.is_empty():
 			glass.banner(Tr.t("held") % Tr.t("z_" + war.zone), "")
+			chart.happened("held", at, war.zone)
 			_worth("held_%s_%d" % [war.zone, int(clock / 24.0)], 1)
 			war = {}
 			_save()
@@ -633,6 +664,7 @@ func _attacker(z: String, by: String, from: Vector3, to: Vector3, i: int, man :=
 
 func _fall_of(z: String, by: String) -> void:
 	states[z] = {"own": by, "dead": {}, "gift": -9}
+	chart.happened("lost", _flags[z], z)
 	for m: Variant in war.get("men", []):
 		if is_instance_valid(m) and m is Stranger and m.alive and people.has(m):
 			# Those who took it are those who hold it.
@@ -796,11 +828,10 @@ func _walkers(dt: float) -> void:
 	for q in crowd:
 		var s: Variant = q.get("man")
 		if s != null and is_instance_valid(s) and people.has(s):
-			if s.bond != "ally" and s.global_position.distance_to(h) > 96.0:
-				var k: Dictionary = s.keep()
-				_put_away(s)
-				q.merge(k, true)
-				q["man"] = null
+			if s.bond == "ally":
+				_errand(q, s)
+			elif s.global_position.distance_to(h) > 96.0:
+				_off_the_glass(q, s)
 			continue
 		if q.get("gone", -1.0) >= 0.0:
 			if clock > q.gone:
@@ -809,6 +840,9 @@ func _walkers(dt: float) -> void:
 				q.merge(n)
 			continue
 		q["man"] = null
+		if q.bond == "ally" and q.has("errand"):
+			_errand_far(q, dt)
+			continue
 		if q.trail.is_empty():
 			var t := _road_from(Vector2(q.at.x, q.at.z))
 			q.trail = t
@@ -841,6 +875,139 @@ func _walkers(dt: float) -> void:
 			_queue.append(func() -> void:
 				if not (q.get("man") is Object):
 					q["man"] = _stranger(q))
+
+
+## He goes on without being seen: from here on only the map knows where he is.
+func _off_the_glass(q: Dictionary, s: Stranger) -> void:
+	var k: Dictionary = s.keep()
+	_put_away(s)
+	q.merge(k, true)
+	q["man"] = null
+	if companion == s:
+		companion = team()[0] if team().size() else null
+
+
+## A friend with something to do, while he is near. Whoever has far to go leaves the picture and walks on as a number.
+func _errand(q: Dictionary, s: Stranger) -> void:
+	if s.errand == "":
+		q.erase("errand")
+	var d := s.global_position.distance_to(hero.global_position)
+	if s.bleed >= 0.0 or s.foe != null or s.seated:
+		return
+	if d > 96.0:
+		if not q.has("errand"):
+			q["errand"] = {"what": "back"} if s.hold_at == Vector3.INF else {"what": "wait", "to": s.hold_at, "there": true}
+		_off_the_glass(q, s)
+	elif q.has("errand") and q.errand.has("to") and d > 34.0 and Vector2(q.errand.to.x - hero.global_position.x, q.errand.to.z - hero.global_position.z).length() > 62.0 and not in_view(s.chest(), 1.15):
+		_off_the_glass(q, s)
+
+
+const SCOUT_PACE := 2.9
+func _errand_far(q: Dictionary, dt: float) -> void:
+	var e: Dictionary = q.errand
+	var h := hero.global_position
+	var back: bool = e.what == "back"
+	var to: Vector3 = h if back else e.to
+	var way := Vector2(to.x - q.at.x, to.z - q.at.z)
+	var near := Vector2(q.at.x - h.x, q.at.z - h.z).length()
+	if near < (46.0 if back else 52.0) and (back or way.length() < 60.0):
+		q["stay"] = Vector3.INF if back else to
+		var what: String = "" if back else e.what
+		var told: bool = e.get("there", false)
+		if back:
+			q.erase("errand")
+		q["man"] = false
+		_queue.append(func() -> void:
+			if not (q.get("man") is Object):
+				_silent = true
+				q["man"] = _stranger(q)
+				_silent = false
+				q.man.errand = what
+				q.man.told = told)
+		return
+	if e.get("there", false):
+		if e.what == "watch" and int(clock) != int(e.get("hour", -1)):
+			e["hour"] = int(clock)
+			chart.watch_from(e.to)
+		return
+	var step_ := minf(SCOUT_PACE * dt, way.length())
+	var p := Vector2(q.at.x, q.at.z) + way.normalized() * step_
+	q.at = data.on_ground(Vector3(p.x, 0, p.y))
+	if back or way.length() > 3.0:
+		return
+	e["there"] = true
+	e["hour"] = int(clock)
+	Sfx.ui("paper")
+	if e.what == "watch":
+		var n := chart.watch_from(e.to)
+		hud.toast(Tr.t("m_sees") % [q.called, n] if n else Tr.t("m_sees_none") % q.called)
+	else:
+		hud.toast(Tr.t("m_in_place") % q.called)
+
+
+## Friends who are too far off to be drawn: their entries in the crowd.
+func away() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for q in crowd:
+		if q.get("bond", "") == "ally" and q.has("errand") and not (q.get("man") is Object and is_instance_valid(q.man)):
+			out.append(q)
+	return out
+
+
+func _entry(c: Comrade) -> Dictionary:
+	for q in crowd:
+		if q.get("man") is Object and q.man == c:
+			return q
+	return {}
+
+
+## In the open land a friend goes as far as he is told; only for an attack the hero has to be near.
+func may_send(c: Comrade, at: Vector3, what: String) -> String:
+	var no := super(c, at, what)
+	if no != "m_no_leash":
+		return no
+	return "m_no_far" if what == "attack" and at.distance_to(hero.global_position) > 72.0 else ""
+
+
+func send(c: Comrade, at: Vector3, what: String) -> void:
+	at = data.on_ground(at)
+	var to := (at - hero.global_position) * Vector3(1, 0, 1)
+	# Ways are known only round the hero: the first leg ends there.
+	super(c, at if to.length() < 62.0 else hero.global_position + to.normalized() * 54.0, what)
+	var q := _entry(c)
+	if q.size():
+		q["errand"] = {"what": what, "to": c.hold_at if to.length() < 62.0 else at}
+		if to.length() >= 62.0:
+			# He says it when he is really there.
+			c.told = true
+
+
+func call_back(c: Comrade) -> void:
+	super(c)
+	var q := _entry(c)
+	q.erase("errand")
+
+
+## He holds the map in front of him: he stands still, and nobody else does.
+func reads(on: bool) -> void:
+	glass.reading = on
+	if on:
+		glass._let_go()
+	if hero.alive and riding == null:
+		hero.figure.stay("look" if on else "")
+
+
+func call_back_far(q: Dictionary) -> void:
+	q["errand"] = {"what": "back"}
+	Sfx.ui("tap")
+
+
+func called(c: Comrade) -> String:
+	return (c as Stranger).called if c is Stranger else super(c)
+
+
+func _look_out(c: Comrade) -> int:
+	return chart.watch_from(c.global_position)
 
 
 func _road_from(p: Vector2) -> PackedVector2Array:
@@ -893,7 +1060,15 @@ func followers() -> Array[Comrade]:
 
 func order(what: String) -> void:
 	if what == "go":
+		var out := away()
+		if out.size() and not holding():
+			for q in out:
+				call_back_far(q)
+			hud.toast(Tr.t("ord_follow"))
+			return
 		super(what)
+		for q in out:
+			call_back_far(q)
 		return
 	if hero._good(hero.mark):
 		for c in team():
@@ -907,9 +1082,10 @@ func on_joined(s: Stranger) -> void:
 	for q in crowd:
 		if q.get("man") is Object and q.man == s:
 			q.bond = "ally"
-	if not _starting:
+	if not _starting and not _silent:
 		hud.toast(Tr.t("joined") % s.called)
 		hint("h_orders")
+		get_tree().create_timer(9.0, false).timeout.connect(func() -> void: hint("h_scout"))
 
 
 func on_betrayed(s: Stranger) -> void:
@@ -1016,6 +1192,10 @@ func _even(first := false) -> void:
 	hero.bandages = pack.count("rags")
 	_seen_nades = hero.grenades
 	_seen_rags = hero.bandages
+	if chart and pack.count("army_map") > 0:
+		# Copied onto his own at once: it takes no place in the pack.
+		pack.take("army_map", 9)
+		chart.capture()
 
 
 ## Things on the shelves of the houses near the hero.
@@ -1684,6 +1864,7 @@ func on_hurt(damage: float, _by: Person) -> void:
 	if not bleeding and hero.alive and randf() < clampf(damage / 170.0, 0.12, 0.5):
 		bleeding = true
 		hud.toast(Tr.t("bleeding"))
+	chart.warm(hero.global_position, 0.10)
 	if riding and hero.hp <= 0.0:
 		_get_off_dead()
 
@@ -1935,6 +2116,7 @@ func _on_died(p: Person) -> void:
 	stats.kills += 1
 	bodies.append({"at": p.global_position, "gun": "", "ammo": "rifle", "rounds": 0, "who": p, "bomb": false})
 	people.erase(p)
+	chart.strike(p)
 	if p is Stranger:
 		var s: Stranger = p
 		if s.gun != "":
@@ -1985,6 +2167,7 @@ func on_yield(s: Soldier) -> void:
 	hud.toast(Tr.t("yields"))
 	hint("h_ask")
 	stats["spared"] = int(stats.get("spared", 0)) + 1
+	chart.strike(s)
 	_out_of_it(s)
 	leave_pile(data.on_ground(s.global_position + s.forward() * 0.9), _carried(s))
 	bodies.append({"at": s.global_position, "gun": "", "ammo": "rifle", "rounds": 0, "who": s, "bomb": false, "tied": true})
@@ -1994,6 +2177,9 @@ func on_yield(s: Soldier) -> void:
 ## The others here, and one thing more.
 func tell() -> void:
 	told_t = 90.0
+	var z := chart.unknown(hero.global_position, ["village", "post", "town", "base"])
+	if z != "":
+		chart.report(z)
 	var news := market.news()
 	if "men" in news:
 		spy()
@@ -2014,6 +2200,8 @@ func _carried(p: Soldier) -> Bag:
 	var b := Bag.make(8)
 	b.add("smg" if p.gun == "smg" else "rifle", 1)
 	b.add("rounds_smg" if p.gun == "smg" else "rounds", int((_rng.randi_range(12, 30) if p.gun == "smg" else _rng.randi_range(4, 11)) * Gear.of("pouch", [1.0, 1.5, 2.0])))
+	if p.kind == "officer":
+		b.add("army_map", 1)
 	if p.kind == "grenadier" and p.bombs > 0:
 		b.add("grenade", mini(p.bombs, 2))
 	for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["medkit", 0.05]]:
@@ -2029,6 +2217,12 @@ func hear_of_convoy() -> void:
 		return
 	convoy.known = true
 	convoy.announce()
+
+
+## The same from an officer's map, without a word.
+func map_of_convoy() -> void:
+	if convoy.active() or convoy.plan(Convoy.EARLY):
+		convoy.known = true
 
 
 ## A chest somebody buried and never came back for: off the road, where a man can walk to it.
@@ -2074,7 +2268,7 @@ func spy() -> void:
 	if who == "":
 		return
 	spies[who] = clock + 48.0
-	hud.toast(Tr.t("spy_told") % [Tr.t("z_" + who), _left_in(who)])
+	hud.toast(Tr.t("spy_told") % [Tr.t("z_" + who), chart.report(who)])
 
 
 func spied(z: String) -> bool:
@@ -2143,6 +2337,8 @@ func _fell(at: Vector3) -> void:
 	stats["thief"] = thief.called if thief else ""
 	stats["killer"] = killer
 	stats["falls"] = int(stats.get("falls", 0)) + 1
+	chart.happened("fell", at)
+	chart.warm(at, 0.4)
 	_store(true)
 	_lost("fell")
 
@@ -2172,6 +2368,7 @@ func _store(dead: bool, won := false) -> void:
 			# Without him they go their own way.
 			k.bond = "calm"
 			k.trust = 2
+			k.erase("errand")
 		who.append(k)
 	var wheels := []
 	for q in _parked:
@@ -2201,6 +2398,7 @@ func _store(dead: bool, won := false) -> void:
 	d["spies"] = spies
 	d["front"] = front.keep()
 	d["sky"] = weather.seed_
+	d["chart"] = chart.keep()
 	if won:
 		d["won"] = true
 	if war.size():

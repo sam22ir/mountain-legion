@@ -97,7 +97,7 @@ func hear_words(key: String) -> void:
 			elif temper == Temper.KILLER:
 				mask = randf_range(4.0, 9.0)
 				_calm("r_lie")
-			elif land.team().size() >= 3:
+			elif land.team().size() + land.away().size() >= 3:
 				say("r_many")
 			elif temper == Temper.KIND or trust >= 1 or land.front.fame >= Front.FAME_JOIN:
 				# The careful ones come too once they have heard of him.
@@ -126,13 +126,13 @@ func hear_words(key: String) -> void:
 				say("r_no")
 		"p_follow":
 			if bond == "ally":
-				hold_at = Vector3.INF
-				prey = null
+				game.call_back(self)
 				say("r_yes")
 			else:
 				say("r_no")
 		"p_stay":
 			if bond == "ally":
+				game.call_off(self)
 				hold_at = game.data.on_ground(global_position)
 				look_at_yaw = h._yaw
 				say("r_yes")
@@ -142,7 +142,7 @@ func hear_words(key: String) -> void:
 			_share()
 		"p_help":
 			if bond == "ally":
-				hold_at = Vector3.INF
+				game.call_back(self)
 				say("r_yes")
 			elif temper == Temper.KIND:
 				var f: Person = _nearest_army()

@@ -619,42 +619,39 @@ func _task(box: Control) -> void:
 	row.add_child(l)
 
 
-## The sheet itself fills the glass beside the strip. It can be pushed about with a finger, and looked at as a whole.
+## His map. The game waits, unless he has asked for the open land to go on meanwhile.
 func _map() -> void:
 	if game == null or game.over or game.talking:
 		return
+	var from_pause := _screen == "pause" and _up == Callable() and menu != null and not menu.get_child(0) is MapScreen
 	get_tree().paused = true
-	var box := _rail("pause", _pause if menu else Callable(), 400.0, 1.0)
+	_open("pause", _map_shut)
 	Sfx.ui("paper")
-	var rail: Control = menu.get_child(menu.get_child_count() - 1)
-	var view := MapView.new()
-	view.game = game
-	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.offset_left = rail.offset_right + 7.0
-	menu.add_child(view)
-	menu.move_child(view, rail.get_index())
-	box.add_child(Look.label(Tr.t("map" if game.chapter == 1 else "map_%d" % game.chapter), Look.HEAD, Look.BONE, "head"))
-	_gap(box, 6)
-	_task(box)
-	_gap(box, 14)
-	var roll := ScrollContainer.new()
-	roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	box.add_child(roll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 9)
-	roll.add_child(list)
-	for k: String in (game.side.all if game.side else {}):
-		var st: int = game.side.all[k].state
-		_note(list, Tr.t("s_" + k), "check" if st == Side.DONE else ("close" if st == Side.LOST else "bad"), Look.FRIEND if st == Side.DONE else (Look.ASH if st == Side.LOST else Look.SIGNAL), st >= Side.DONE)
+	var m := MapScreen.new()
+	m.main = self
+	m.game = game
+	m.set_meta("from_pause", from_pause)
+	menu.add_child(m)
+	_map_live(m)
+
+
+## Lets the land go on behind the map, or stops it.
+func _map_live(m: MapScreen) -> void:
+	m.live = Quality.map_live and game is Land and (game as Land).riding == null
+	get_tree().paused = not m.live
 	if game is Land:
-		for q: Array in (game as Land).front.lines().slice(0, 12):
-			_note(list, q[0], {1: "check", -1: "bad"}.get(q[1], ""), {1: Look.FRIEND, -1: Look.SIGNAL}.get(q[1], Look.ASH))
-	_gap(box, 12)
-	box.add_child(Parts.Row.new(Tr.t("resume"), _resume, {"loud": true}))
-	box.add_child(Parts.Row.new(Tr.t("gear"), _gear.bind(_map), {"end": str(Gear.points) if Gear.points else "", "line": false}))
+		(game as Land).reads(m.live)
+
+
+func _map_shut() -> void:
+	var m: MapScreen = menu.get_child(0) if menu and menu.get_child_count() and menu.get_child(0) is MapScreen else null
+	if game is Land:
+		(game as Land).reads(false)
+	Sfx.ui("paper")
+	if m and m.get_meta("from_pause", false) and not m.live:
+		_pause()
+	else:
+		_resume()
 
 
 func _note(box: Control, text: String, icon: String, c: Color, old := false) -> void:

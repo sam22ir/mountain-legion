@@ -7,6 +7,8 @@ var land: Land:
 		return game as Land
 var view: BagView
 var _wheel := false
+## The map is in his hands while the land goes on.
+var reading := false
 var _wheel_t := 0.0
 var _chips: Array[Dictionary] = []
 var _title := ""
@@ -173,7 +175,7 @@ func _say(key: String) -> void:
 
 
 func _controls(delta: float) -> void:
-	if bag_open():
+	if bag_open() or reading:
 		game.hero.stick = Vector2.ZERO
 		game.hero.aim_stick = Vector2.ZERO
 		game.hero.trigger = false
@@ -286,6 +288,8 @@ func _bubble(at: Vector2, text: String, a: float, c: Color) -> void:
 
 func _mini_more(at: Vector2, r: float, k: float) -> void:
 	for z: String in land._flags:
+		if not land.chart.knows(z):
+			continue
 		var c: Color = {"free": MapView.LEAF, "other": MapView.OTHER}.get(land.states[z].own, BLOOD)
 		var p := _mini_spot(land._flags[z], at, k)
 		if p.distance_to(at) < r - 5.0:
@@ -296,7 +300,7 @@ func _mini_more(at: Vector2, r: float, k: float) -> void:
 		_on.draw_colored_polygon([p + Vector2(-6, 4), p + Vector2(0, -7), p + Vector2(6, 4)], INK)
 		_on.draw_colored_polygon([p + Vector2(-3.5, 2.6), p + Vector2(0, -4), p + Vector2(3.5, 2.6)], SAND)
 	for t: String in Front.TARGETS:
-		if land.front.works(t):
+		if land.front.works(t) and land.chart.inked(land.front.at(t)):
 			var p := _mini_spot(land.front.at(t), at, k)
 			if p.distance_to(at) < r - 6.0:
 				_gem(p, 5.5, INK)

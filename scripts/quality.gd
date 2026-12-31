@@ -21,6 +21,10 @@ var mode := "auto"
 var show_fps := false
 ## The small round map in the corner.
 var mini := true
+## The open land goes on while he reads his map.
+var map_live := false
+## What he does not want to see on it.
+var map_off: Array = ["heat"]
 ## The phone trembles with the gun.
 var shiver := true
 var aim := "lock"
@@ -58,6 +62,8 @@ func _ready() -> void:
 		show_fps = c.get_value("game", "fps", false)
 		mini = c.get_value("game", "mini", true)
 		shiver = c.get_value("game", "shiver", true)
+		map_live = c.get_value("game", "map_live", false)
+		map_off = c.get_value("game", "map_off", ["heat"])
 		aim = c.get_value("game", "aim", "lock")
 		hard = clampi(c.get_value("game", "hard", 1), 0, 2)
 		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
@@ -129,6 +135,18 @@ func set_mini(on: bool) -> void:
 	_save()
 
 
+func set_map_live(on: bool) -> void:
+	map_live = on
+	_save()
+
+
+func set_map_layer(what: String, on: bool) -> void:
+	map_off.erase(what)
+	if not on:
+		map_off.append(what)
+	_save()
+
+
 func set_shiver(on: bool) -> void:
 	shiver = on
 	_save()
@@ -175,6 +193,8 @@ func _save() -> void:
 	c.set_value("game", "fps", show_fps)
 	c.set_value("game", "mini", mini)
 	c.set_value("game", "shiver", shiver)
+	c.set_value("game", "map_live", map_live)
+	c.set_value("game", "map_off", map_off)
 	c.save("user://settings.cfg")
 
 

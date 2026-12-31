@@ -60,6 +60,10 @@ class Key extends Button:
 	var words := ""
 	var pic := ""
 	var loud := false
+	## Over bright paper: a dark rim, so that it does not melt into it.
+	var rim := false
+	## As wide as there is room.
+	var fill := false
 
 	func _init(t: String, f: Callable, more := {}) -> void:
 		words = t
@@ -71,7 +75,7 @@ class Key extends Button:
 			add_theme_stylebox_override(s, StyleBoxEmpty.new())
 		if custom_minimum_size == Vector2.ZERO:
 			custom_minimum_size = Vector2(maxf(Look.wide(words, Look.TEXT, "strong") + (72.0 if pic != "" else 44.0), 52.0) if words != "" else 52.0, 52)
-		size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL if fill else Control.SIZE_SHRINK_BEGIN
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pressed.connect(func() -> void:
 			Sfx.ui("tap")
@@ -79,6 +83,8 @@ class Key extends Button:
 
 	func _draw() -> void:
 		Look.key(self, Rect2(Vector2.ZERO, size), words, loud, is_pressed(), pic, disabled)
+		if rim:
+			Look.frame(self, Rect2(Vector2.ZERO, size), Look.CARBON, 3.0)
 
 
 ## All that can be chosen, side by side; the one that holds is printed the other way round.
@@ -203,3 +209,51 @@ class Plate extends Control:
 			draw_rect(r, Look.BONE)
 			Look.say(self, r.get_center(), note, Look.SMALL, Look.CARBON, 0, "strong")
 		Look.frame(self, Rect2(Vector2.ZERO, size))
+
+
+## Something that is shown or not: its signs as they stand on the paper, its name, what belongs to it, and a box to tick.
+class Tick extends Button:
+	var words := ""
+	var under := ""
+	var on := true
+	## [[icon, colour], ...]
+	var signs := []
+
+	func _init(t: String, now: bool, f: Callable, more := {}) -> void:
+		words = t
+		on = now
+		for k: String in more:
+			set(k, more[k])
+		focus_mode = Control.FOCUS_NONE
+		flat = true
+		for s: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+			add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		custom_minimum_size = Vector2(0, 64)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pressed.connect(func() -> void:
+			Sfx.ui("tap")
+			on = not on
+			queue_redraw()
+			f.call(on))
+
+	func _draw() -> void:
+		var back := is_layout_rtl()
+		var at := func(x: float) -> float: return size.x - x if back else x
+		var side := 1 if back else -1
+		var x := 0.0
+		if signs.size():
+			MapView.disc(self, Vector2(at.call(17.0), size.y * 0.5), signs[0][0], Color(signs[0][1], 1.0 if on else 0.45), 13.0)
+			x = 46.0
+		var room := size.x - x - 48.0
+		if under == "":
+			Look.say(self, Vector2(at.call(x), size.y * 0.5), words, Look.TEXT, Look.BONE if on else Look.ASH, side, "strong", room)
+		else:
+			Look.say(self, Vector2(at.call(x), size.y * 0.5 - 11.0), words, Look.TEXT, Look.BONE if on else Look.ASH, side, "strong", room)
+			Look.say(self, Vector2(at.call(x), size.y * 0.5 + 14.0), under, Look.TINY, Look.ASH, side, "body", room)
+		var b := Rect2(at.call(size.x - 14.0) - 14.0, size.y * 0.5 - 14.0, 28, 28)
+		if on:
+			draw_rect(b, Look.BONE)
+			Look.icon(self, "check", b.get_center(), 20.0, Look.CARBON)
+		else:
+			Look.frame(self, b, Look.ASH, 1.4)
+		Look.rule(self, Vector2(0, size.y - 1), Vector2(size.x, size.y - 1), 0.7)

@@ -615,37 +615,4 @@ view[h < 0] = (0.2, 0.35, 0.45); view[wet_river] = (0.25, 0.4, 0.5); view[pave >
 Image.fromarray((view.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, "view.png"))
 print("things", len(THINGS), "trees", len(TRUNKS), "hides", len(HIDES), "cover", len(COVER), "plants", n and sum(len(v) for v in PLANTS.values()), "height", h.min(), h.max(), "blocked", (blocked == 1).mean())
 
-# ---- The map on paper: ui/map_land.jpg, twice as fine as the land ----
-def fine(a, order=1):
-    m = 2048
-    return map_coordinates(a.astype(np.float32), np.meshgrid(np.arange(m) / m * (N - 1), np.arange(m) / m * (N - 1), indexing="ij"), order=order)
-
-
-H = fine(gaussian_filter(h, 1.5))
-hy, hx = np.gradient(gaussian_filter(H, 2))
-paper = np.array((0.90, 0.84, 0.70)) * (1 + 0.03 * gaussian_filter(np.random.default_rng(1).normal(size=H.shape), 3)[..., None] * 3)
-light = np.clip(1 + (-hx * 0.9 - hy * 0.7) * 0.55, 0.62, 1.22)
-page = paper * light[..., None]
-mix = lambda a, c, k: a * (1 - k[..., None]) + np.array(c) * k[..., None]
-page = mix(page, (0.50, 0.56, 0.36), fine(np.clip(gaussian_filter(trunk, 3.0) * 9, 0, 1)) * 0.55)
-page = mix(page, (0.80, 0.66, 0.34), fine(gaussian_filter(field, 0.6)) * 0.65)
-for step_, k in ((5, 0.16), (25, 0.34)):
-    q = H / step_
-    line = np.abs(q - np.rint(q)) * step_ / np.maximum(np.hypot(hx, hy), 0.012)
-    page = mix(page, (0.45, 0.32, 0.20), np.clip(1.1 - line, 0, 1) * k * (H > 0.4))
-sea = np.clip((0.05 - H) * 4, 0, 1)
-page = mix(page, (0.55, 0.66, 0.68), sea)
-page = mix(page, (0.20, 0.32, 0.38), np.exp(-(H / 0.16) ** 2) * (fine(off) > 8) * 0.8)
-page = mix(page, (0.36, 0.50, 0.56), np.clip(1.4 - np.abs(fine(off)) / 4.2, 0, 1) * (H < 90) * (fine(Z) < 448))
-d = fine(road_d + 0.0)
-page = mix(page, (0.30, 0.20, 0.12), np.clip(1.2 - np.abs(d) / 0.9, 0, 1) * 0.75)
-page = mix(page, (0.97, 0.93, 0.82), np.clip(0.4 - d / 1.2, 0, 1) * (d < 0) * 0.9)
-page = mix(page, (0.72, 0.68, 0.60), fine(pave) * 0.8)
-box = fine((rect(130, -340, 390, -320) < 0.5).astype(np.float32))
-page = mix(page, (0.62, 0.60, 0.55), box)
-hs = fine((~houses).astype(np.float32))
-page = mix(page, (0.25, 0.13, 0.09), np.clip(gaussian_filter(hs, 1.2) * 2.2, 0, 1) * 0.7)
-page = mix(page, (0.62, 0.27, 0.17), hs)
-rim = np.minimum(np.minimum(*np.meshgrid(np.arange(2048), np.arange(2048))), 2047 - np.maximum(*np.meshgrid(np.arange(2048), np.arange(2048))))
-page *= (0.80 + 0.20 * np.clip(rim / 90, 0, 1))[..., None]
-Image.fromarray((page.clip(0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(os.path.join(ROOT, "ui", "map_land.jpg"), quality=88)
+print("Now draw the map sheets again: godot --headless -s tools/godot/dump_maps.gd && python3 tools/make_maps.py land")

@@ -14,7 +14,9 @@ PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "bandaids-fil
       "truck": "truck-fill", "mule": "horse-fill", "fuel": "gas-pump-fill", "tent": "tent-fill", "flag": "flag-fill", "chest": "treasure-chest-fill", "sleep": "moon-stars-fill", "house": "house-line-fill", "out": "sign-out-bold", "eat": "bread-fill", "close": "x-bold", "wear": "coat-hanger-fill",
       "butt": "hand-fist-fill", "ask": "question-fill", "build": "hammer-fill", "job": "handshake-fill", "guard": "shield-fill", "rain": "cloud-rain-fill", "pinned": "arrow-fat-lines-down-fill", "camp": "campfire-fill",
       "back": "caret-left-bold", "forth": "caret-right-bold", "more": "plus-bold", "less": "minus-bold", "check": "check-bold", "roll": "person-simple-run-bold", "steps": "footprints-fill", "coat": "coat-hanger-fill",
-      "shore": "waves-bold", "medic": "first-aid-kit-fill", "bad": "warning-fill", "star": "star-fill", "unseen": "eye-slash-fill"}
+      "shore": "waves-bold", "medic": "first-aid-kit-fill", "bad": "warning-fill", "star": "star-fill", "unseen": "eye-slash-fill",
+      "pencil": "pencil-simple-fill", "rubber": "eraser-fill", "pin": "map-pin-fill", "layers": "stack-fill", "tasks": "list-checks-bold", "me": "gps-fix-bold", "eye": "eye-fill", "men": "users-three-fill",
+      "clock": "clock-counter-clockwise-bold", "route": "path-bold", "camera": "binoculars-fill", "mast": "broadcast-fill", "plane": "airplane-tilt-fill", "axe": "tree-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
     # A round, leaning forward.
