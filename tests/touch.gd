@@ -149,7 +149,8 @@ func _ready() -> void:
 		if g.data.is_free(spot) and g.seen(h.eye(), one) and g.plain(one.chest()):
 			break
 	var stand := one.global_position
-	one.set_physics_process(false)
+	# Not set_physics_process: Game._sleepers() turns that on again.
+	one.process_mode = Node.PROCESS_MODE_DISABLED
 	one.figure.visible = true
 	one.global_position = g.data.on_ground(here + Vector3(0, 0, 11)) + Vector3(0, 0.1, 0)
 	await _wait(0.4)
@@ -165,7 +166,7 @@ func _ready() -> void:
 	await _wait(0.12)
 	_ok("one tap takes hold of him", h.locked == one)
 	await _wait(0.5)
-	# A quick shot may go wide, one in four does: three are enough.
+	# The first quick shot may go wide, and he is held so that he cannot run from the next two.
 	for i in 2:
 		if one.alive and one.hp >= 100.0:
 			await _wait(0.9)
@@ -173,6 +174,7 @@ func _ready() -> void:
 			await _wait(0.15)
 			_touch(1, fire, false)
 			await _wait(0.5)
+	one.process_mode = Node.PROCESS_MODE_INHERIT
 	_ok("and the round finds him (%.0f)" % one.hp, not one.alive or one.hp < 100.0)
 	await _wait(0.6)
 	_ok("a dead man is let go", h.locked != one)

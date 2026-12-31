@@ -54,7 +54,7 @@ func _p(at: Vector2) -> Vector2:
 func _sheet_top(title: String) -> void:
 	var k := 1.0 - pow(1.0 - _open_t, 3.0)
 	modulate.a = k
-	Look.sheet(self, Rect2(Vector2.ZERO, size), 0.95, 0.11, Vector2(120, 380))
+	Look.sheet(self, Rect2(Vector2.ZERO, size), 1.0, 0.11, Vector2(120, 380))
 	_side = maxf(Hud.safe_glass(self).position.x + 10.0, 56.0)
 	_key(Rect2(_side, 30, 52, 52), "", "close", false, "forth" if _back else "back")
 	_word(Vector2(_side + 72, 56), title, Look.HEAD, Look.BONE, "head")
