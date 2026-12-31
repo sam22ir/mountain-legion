@@ -56,6 +56,8 @@ var _held := false
 var _sway := randf() * TAU
 ## He has given up: out of the war, but alive.
 var yielded := false
+## Whose round was the last that hit him.
+var hurt_by: Person = null
 var _alone := 0.0
 
 
@@ -549,6 +551,7 @@ func _fire(d: float, _delta: float) -> void:
 
 
 func take_hit(damage: float, from: Vector3, by: Person) -> void:
+	hurt_by = by
 	super(damage, from, by)
 	if alive:
 		alert(from, by)

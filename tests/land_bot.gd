@@ -1,6 +1,7 @@
 extends Node
 ## Walks and drives through the open land by itself, looks for mistakes, and says what the place feels like.
 ##   godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3 [god]
+##   ... -- last=2 seed=3 plays only the last battle; last = how many guns each village has
 var main: Node
 var g: Land
 var h: Hero
@@ -31,6 +32,24 @@ func _ready() -> void:
 	await main.open()
 	Keep.drop(Land.FILE)
 	await _go({"mode": "land"})
+	if o.has("last"):
+		# The last battle alone: how far does he get without any cover, with and without the villages behind him?  last=0..3 guns each
+		var n := int(o.last)
+		for z: String in ["harbour", "west", "cross", "east", "base"]:
+			g.states[z] = {"own": "free", "dead": {}, "gift": 999, "arms": 0 if z == "base" else n}
+		h.give("smg", 0)
+		g.pack = Bag.make(20, [["rounds_smg", 190], ["rounds", 60], ["rags", 8], ["medkit", 2]])
+		h.global_position = g._flags.base + Vector3(2, 0.1, 3)
+		g.land.settle(h.global_position)
+		g._even(true)
+		g.finished.disconnect(_down)
+		g.finished.connect(func(won: bool, _st: Dictionary) -> void:
+			print("LOG LAST won=%s wave=%s t=%.0f kills=%d hp=%.0f" % [won, g.war.get("wave", "-"), t, g.stats.kills, h.hp])
+			get_tree().quit())
+		g.front.call_last()
+		g.war.left = 3.0
+		stage = [g._flags.base + Vector3(1.5, 0, 2.5), g._flags.base + Vector3(-6, 0, 4)]
+		return
 	# A round through every place, by way of the roads.
 	for z: String in ["harbour", "farm6", "west", "post3", "cross", "farm5", "farm1", "post0", "town", "post1", "farm7", "east", "post4", "base", "ruin3", "high", "ruin4"]:
 		var c: Array = g.ground.zones[z].spots[0]

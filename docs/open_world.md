@@ -21,7 +21,8 @@ a poor and quiet corner for new players; loners live from smuggling.
    Before going online he chose to make it rich for one player first (30 Dec 2026):
    - DONE in 0.14: convoys to ambush, two smugglers who swap things and sell news, a hidden pocket.
    - DONE in 0.15: a camp that grows (bigger chest, workbench, stable, guards who eat, a net); bodies can be hidden, the search has a circle one can slip out of, soldiers give up and talk.
-   - 0.16: a goal (the airbase grows weaker with every free village, the army hits back, a last battle, a new season, small jobs for villagers).
+   - DONE in 0.16: a goal (the airbase grows weaker with every free village, the army hits back, a last battle, a new season, small jobs for villagers); villages that take guns, a mast, fuel and planes to blow up,
+     an army that learns from how he fights, a name that makes careful strangers join, rain and mist.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

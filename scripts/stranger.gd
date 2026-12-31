@@ -99,7 +99,8 @@ func hear_words(key: String) -> void:
 				_calm("r_lie")
 			elif land.team().size() >= 3:
 				say("r_many")
-			elif temper == Temper.KIND or trust >= 1:
+			elif temper == Temper.KIND or trust >= 1 or land.front.fame >= Front.FAME_JOIN:
+				# The careful ones come too once they have heard of him.
 				join_hero()
 				say("r_join")
 			else:

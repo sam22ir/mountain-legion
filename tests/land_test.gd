@@ -97,6 +97,16 @@ func _ready() -> void:
 		await _give()
 	if want("hands"):
 		await _hands()
+	if want("targets"):
+		await _targets()
+	if want("village"):
+		await _village()
+	if want("learn"):
+		await _learn()
+	if want("sky"):
+		await _sky()
+	if want("last"):
+		await _last()
 	if want("disk"):
 		await _disk()
 	print("LOG END ", "PASSED" if bad == 0 else "%d FAILED" % bad)
@@ -716,6 +726,260 @@ func _siege() -> void:
 
 ## Saves that were cut short, and the story that asks before it is thrown away.
 ## 0.15: the camp that grows.
+func _targets() -> void:
+	g.states.base = {"own": "army", "dead": {}, "gift": -9}
+	var f := g.front
+	ok("five things to blow up", Front.TARGETS.keys().all(func(k: String) -> bool: return f.at(k) != Vector3.INF), f._at)
+	ok("whole: help comes and convoys roll", f.wired() and f.rolling())
+	var many := g._left_in("base")
+	await put(f.at("mast") + Vector3(1.6, 0, 1.2))
+	calm_down()
+	_alone()
+	h.armour = 0.0
+	h.low = false
+	h.grenades = 0
+	g.pack = Bag.make(12)
+	await wait(0.5)
+	ok("with empty hands nothing", g.action.get("key", "") != "do_blow", g.action.get("key", ""))
+	g.pack.add("charge", 1)
+	await wait(0.3)
+	ok("a charge will do", g.action.get("key", "") == "do_blow", g.action.get("key", ""))
+	g.act()
+	await wait(3.0)
+	calm_down()
+	ok("the fuse burns", g.nades.size() == 1 and g.pack.count("charge") == 0, g.nades)
+	h.global_position += Vector3(14, 0.3, 12)
+	await wait(6.5)
+	ok("the mast is down", f.broken.has("mast") and not f.wired() and h.alive, f.broken)
+	var seen := 0
+	for m: MeshInstance3D in g.land.get_node("Valley").find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("target") and m.get_meta("what") == "mast" and m.material_override != null:
+			seen += 1
+	ok("and lies there black", seen == 1, seen)
+	calm_down()
+	_alone()
+	g._queue.clear()
+	var s := g._soldier(g.open_spot(h.global_position + Vector3(12, 0, 0)) * Vector3(1, 0, 1), [], 0.0, "smg", "officer")
+	g.alarm(s)
+	await wait(1.0)
+	var help := g.people.filter(func(p: Person) -> bool: return p is Soldier and p.squad == "help").size()
+	ok("the whistle brings nobody", help == 0, help)
+	calm_down()
+	f.fall("plane_a")
+	f.fall("plane_b")
+	ok("each plane takes three men away", g._left_in("base") == many - 6, [many, g._left_in("base")])
+	g.states.west.own = "free"
+	g.states.east.own = "free"
+	ok("each free village two", g._left_in("base") == many - 10, g._left_in("base"))
+	g.states.west.own = "army"
+	g.states.east.own = "army"
+	g.convoy._end()
+	f.fall("fuel_base")
+	ok("they still come from the town", g.convoy.plan() and g.convoy.from == "town", g.convoy.from)
+	g.convoy._end()
+	f.fall("fuel_town")
+	ok("and then no more", not g.convoy.plan() and not f.rolling() and not "convoy" in g.market.news(), g.market.news())
+	await put(Vector3(-392, 0, 300))
+	calm_down()
+	g._store(false)
+	await begin(Land.read())
+	await wait(0.4)
+	ok("after a load it is still broken", g.front.broken.size() == 5, g.front.broken.keys())
+	g.clock += 80.0
+	g._hourly()
+	ok("three days later they have mended it", g.front.broken.is_empty() and g.front.wired(), g.front.broken.keys())
+	g.war = {}
+
+
+func _village() -> void:
+	calm_down()
+	g.war = {}
+	g.states.west = {"own": "free", "dead": {}, "gift": 999}
+	g.states.east = {"own": "free", "dead": {}, "gift": 999}
+	g._banner("west")
+	h.armour = 0.0
+	h.low = false
+	g.pack = Bag.make(20, [["rifle", 1], ["medkit", 1], ["can", 6], ["wood", 8]])
+	await put(g._flags.west + Vector3(6, 0, 4))
+	await wait(2.0)
+	var men: Array = g._folk.get("west", [])
+	ok("two people come out", men.size() == 2 and is_instance_valid(men[0]), men.size())
+	h.global_position = men[0].global_position + Vector3(1.2, 0.1, 0.6)
+	await wait(0.5)
+	ok("he can give them a gun", g.action.get("key", "") == "do_arm", g.action.get("key", ""))
+	g.act()
+	await wait(0.6)
+	ok("one of them is armed", g.front.arms("west") == 1 and men[0].fighting and men[0].gun == "rifle" and g.pack.count("rifle") == 0, [g.front.arms("west"), men[0].gun])
+	ok("the village falls less easily", g.front.falls("west") < 0.5, g.front.falls("west"))
+	g.pack.add("rifle", 1)
+	g.front.arm("west")
+	g.pack.add("rifle", 1)
+	g.front.arm("west")
+	await wait(0.4)
+	ok("three guns, three men", g._folk.west.size() == 3 and g._folk.west[2].fighting, g._folk.west.size())
+	var s := g._soldier(g.open_spot(men[0].global_position + Vector3(10, 0, 1)) * Vector3(1, 0, 1), [], 0.0)
+	s.alert(men[0].global_position, men[0])
+	var t := 0.0
+	while s.alive and not s.yielded and t < 40.0:
+		await wait(0.5)
+		t += 0.5
+	ok("they defend themselves", not s.alive or s.hp < 100.0, [t, s.hp])
+	calm_down()
+	g._folk.clear()
+	await wait(2.0)
+	men = g._folk.west
+	ok("armed when they come out again", men.size() == 3 and men[2].gun != "")
+	h.global_position = men[0].global_position + Vector3(1.2, 0.1, 0.6)
+	for what: String in ["medicine", "food", "wood"]:
+		g.front.jobs["west"] = {"what": what, "day": int(g.clock / 24.0), "state": "open", "got": 0}
+		await wait(0.4)
+		ok("they ask for " + what, g.action.get("key", "") == "do_help", g.action.get("key", ""))
+		g.act()
+		await wait(0.3)
+		ok("he can hand it over", g.action.get("key", "") == "do_give" and g.side_line() != "", [g.action.get("key", ""), g.side_line()])
+		var before := g.piles.size()
+		g.act()
+		await wait(0.3)
+		ok("and is paid", g.piles.size() == before + 1 and g.front.jobs.west.state == "done", g.piles.size() - before)
+		g.piles.clear()
+	g.front.jobs["west"] = {"what": "letter", "day": int(g.clock / 24.0), "state": "on", "got": 0, "to": "east"}
+	await wait(0.3)
+	ok("the letter is not for them", g.action.get("key", "") != "do_letter", g.action.get("key", ""))
+	await put(g._flags.east + Vector3(6, 0, 4))
+	await wait(2.0)
+	men = g._folk.east
+	h.global_position = men[0].global_position + Vector3(1.2, 0.1, 0.6)
+	await wait(0.4)
+	ok("but for these", g.action.get("key", "") == "do_letter", g.action.get("key", ""))
+	g.act()
+	ok("delivered", g.front.jobs.west.state == "done")
+	g.front.jobs["west"] = {"what": "hunt", "day": int(g.clock / 24.0), "state": "on", "got": 4}
+	calm_down()
+	s = g._soldier(g.open_spot(h.global_position + Vector3(7, 0, 1)) * Vector3(1, 0, 1), [], 0.0)
+	await wait(0.2)
+	s.take_hit(999.0, h.global_position, h)
+	await wait(0.2)
+	ok("five soldiers", g.front.ready("west"), g.front.jobs.west)
+	ok("and he is spoken of", g.front.fame >= Front.FAME_JOIN, g.front.fame)
+	g._fall_of("west", "army")
+	ok("lost: the guns are lost too", g.front.arms("west") == 0)
+	calm_down()
+	g._folk.clear()
+
+
+func _learn() -> void:
+	await put(Vector3(-392, 0, 300))
+	calm_down()
+	_alone()
+	h.armour = 0.0
+	var f := g.front
+	for w: String in f.learnt:
+		f.learnt[w] = 0.0
+	f.told.clear()
+	for i in 10:
+		var s := g._soldier(g.open_spot(h.global_position + Vector3(27, 0, i - 5)) * Vector3(1, 0, 1), [], 0.0)
+		s.take_hit(999.0, h.global_position, h)
+	ok("ten from afar and they know", f.level("far") == 1 and f.level("knife") == 0 and f.told.get("far", 0) == 1, f.learnt)
+	ok("they see farther", is_equal_approx(f.eyes(0.0), 1.1), f.eyes(0.0))
+	for i in 16:
+		f.note("knife")
+	var wary := 0
+	for i in 20:
+		var s := g._soldier(Vector3(-380, 0, 290 + i), [], 0.0)
+		wary += 1 if s.wary else 0
+	ok("they watch their backs", f.level("knife") == 2 and wary > 11, wary)
+	calm_down()
+	f.fall("mast")
+	ok("without a radio it is mostly forgotten", f.level("far") == 0 and f.level("knife") == 0, f.learnt)
+	f.broken.clear()
+	ok("the map says so", f.lines().size() >= 2, f.lines())
+
+
+func _sky() -> void:
+	await put(Vector3(-392, 0, 300))
+	calm_down()
+	_alone()
+	var w := g.weather
+	w.forced = Weather.CLEAR
+	w.k = 0.0
+	await wait(1.2)
+	var end: float = g.land.env.fog_depth_end
+	w.forced = Weather.MIST
+	await wait(16.0)
+	ok("mist", w.k > 0.95 and g.land.env.fog_depth_end < end * 0.6 and w.dim() < 0.65, [end, g.land.env.fog_depth_end])
+	w.forced = Weather.RAIN
+	await wait(31.0)
+	ok("then rain", w.raining() > 0.9 and w.hush(false) < 0.6 and w._drops.emitting, [w.kind, w.k])
+	g.warm = 80.0
+	await wait(3.0)
+	ok("it is cold", g.warm < 80.0 or land_night(), g.warm)
+	w.forced = Weather.CLEAR
+	await wait(16.0)
+	ok("and it passes", w.k == 0.0 and is_equal_approx(g.land.env.fog_density, w._thick), w.k)
+	var kinds := {}
+	for i in 60:
+		w.forced = -1
+		kinds[w.sky(20.0 + i * 5.0)] = 1
+	ok("every kind comes", kinds.size() == 3, kinds.keys())
+	w.forced = Weather.CLEAR
+
+
+func land_night() -> bool:
+	return g.land.gloom > 0.5
+
+
+func _last() -> void:
+	calm_down()
+	_alone()
+	g.war = {}
+	h.armour = 0.0
+	g.front.broken.clear()
+	for z: String in ["harbour", "west", "cross"]:
+		g.states[z] = {"own": "free", "dead": {}, "gift": 999, "arms": 1}
+	g.states.east = {"own": "army", "dead": {}, "gift": -9}
+	g.states.high = {"own": "army", "dead": {}, "gift": -9}
+	g.states.town = {"own": "army", "dead": {}, "gift": -9}
+	g.states.base = {"own": "free", "dead": {}, "gift": 999}
+	ok("three villages are not enough", not g.front.ripe())
+	g.states.east = {"own": "free", "dead": {}, "gift": 999}
+	ok("four are", g.front.ripe())
+	await put(g._flags.base + Vector3(3, 0, 3))
+	calm_down()
+	g.front.call_last()
+	ok("the last battle is called", g.war.get("last", false) and g.war.left > 60.0, g.war)
+	g._store(false)
+	await begin(Land.read())
+	g.weather.forced = Weather.CLEAR
+	h.armour = 0.0
+	ok("kept over a load", g.war.get("last", false), g.war)
+	for n in 3:
+		g.war.left = 0.1
+		await wait(3.5)
+		ok("wave %d comes" % (n + 1), g.war.on and int(g.war.wave) == n and g.war.men.size() == Front.WAVES[n].size(), [g.war.wave, g.war.men.size()])
+		if n == 0:
+			await wait(1.0)
+			ok("the villages have sent men", g.front.allies.size() == 4, g.front.allies.size())
+		for m: Soldier in g.war.men.duplicate():
+			if is_instance_valid(m) and m.alive:
+				m.take_hit(999.0, h.global_position, h)
+			await wait(0.1)
+		await wait(0.6)
+	var end := {}
+	g.finished.connect(func(won: bool, st: Dictionary) -> void: end.merge({"won": won, "st": st}))
+	await wait(7.0)
+	ok("the land is free", end.get("won", false) and Land.read().get("won", false), end)
+	ok("the screen says so", main._screen == "end")
+	var chest := g.camp.size()
+	await begin(Land.read())
+	await wait(0.5)
+	ok("a new season", g.front.season == 2 and g.states.base.own == "army" and g._flags.keys().all(func(z: String) -> bool: return g.states[z].own == "army"), g.front.season)
+	ok("with his pack and his camp", g.camp.size() == chest and not g.over and h.alive and g.stats.kills == 0, [g.pack.slots.size(), g.stats])
+	ok("and an army that remembers", g.front.level("far") == 1 and g.front.level("night") == 1)
+	g._save()
+	await begin(Land.read())
+	ok("only once", g.front.season == 2, g.front.season)
+
+
 func _build() -> void:
 	await put(Vector3(-392, 0, 300))
 	_alone()

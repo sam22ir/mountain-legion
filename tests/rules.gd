@@ -131,7 +131,7 @@ func _body() -> void:
 	await ticks(240)
 	ok("nobody finds him there", not g.bodies[-1].has("found") and b.mood == Soldier.Mood.POST, Soldier.Mood.keys()[b.mood])
 	g.bodies[-1].erase("hid")
-	g.bodies[-1].at = b.global_position + b.forward() * 5.0
+	g.bodies[-1].at = g.data.on_ground(b.global_position + b.forward() * 3.0)
 	await ticks(120)
 	ok("in the open he is found, and they search there", g.bodies[-1].has("found") and g.hunt.size() > 0 and b.mood == Soldier.Mood.SEARCH, [g.hunt, Soldier.Mood.keys()[b.mood]])
 

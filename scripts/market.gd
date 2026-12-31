@@ -185,7 +185,7 @@ func news() -> Array:
 		if g.states[z].own == "army":
 			theirs += 1
 			unseen = unseen or not g.spied(z)
-	if not g.convoy.known and (g.convoy.active() or theirs >= 2):
+	if not g.convoy.known and (g.convoy.active() or theirs >= 2 and g.front.rolling()):
 		out.append("convoy")
 	if g.stash.is_empty():
 		out.append("stash")

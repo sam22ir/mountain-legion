@@ -38,6 +38,9 @@ var _part := 1.0
 var _look := 0.0
 ## Which cloth hangs from the pole at a spot: Vector2i to the name of a material.
 var _cloth := {}
+## What has been blown up, by its spot.
+var _burnt := {}
+const BLOWN := ["mast", "fuel", "plane"]
 
 
 static func raise() -> LandStage:
@@ -384,6 +387,15 @@ func _stuff_of(list: Array) -> Node3D:
 			pole.set_meta("pole", k)
 			stuff.add_child(pole)
 			continue
+		if what in BLOWN:
+			var m := MeshInstance3D.new()
+			m.mesh = mesh_of(what)
+			m.set_meta("target", Vector2i(roundi(t[1]), roundi(t[3])))
+			m.set_meta("whole", tr)
+			m.set_meta("what", what)
+			_ruin(m)
+			stuff.add_child(m)
+			continue
 		if not many.has(what):
 			many[what] = []
 		many[what].append(tr)
@@ -413,6 +425,32 @@ static func _dress_pole(pole: MeshInstance3D, cloth: String) -> void:
 		var m := pole.mesh.surface_get_material(i)
 		if m and m.resource_path.get_file() == "flag.tres":
 			pole.set_surface_override_material(i, null if cloth == "flag" else load("res://world/mat/%s.tres" % cloth))
+
+
+## Black and out of its place when it has been blown up, as it was otherwise.
+func _ruin(m: MeshInstance3D) -> void:
+	var whole: Transform3D = m.get_meta("whole")
+	var gone: bool = _burnt.has(m.get_meta("target"))
+	m.material_override = load("res://world/mat/charred.tres") if gone else null
+	if not gone:
+		m.transform = whole
+		return
+	match m.get_meta("what"):
+		"mast": m.transform = Transform3D(whole.basis * Basis(Vector3.BACK, -1.38), whole.origin + Vector3(0, 0.25, 0))
+		"fuel": m.transform = Transform3D(whole.basis * Basis(Vector3.RIGHT, 0.22) * Basis(Vector3.BACK, 0.16), whole.origin - Vector3(0, 0.35, 0))
+		_: m.transform = Transform3D(whole.basis * Basis(Vector3.BACK, 0.20) * Basis(Vector3.RIGHT, 0.09), whole.origin - Vector3(0, 0.45, 0))
+
+
+## Blown up (on), or standing again; also when the hero comes back later.
+func wreck(at: Vector3, on: bool) -> void:
+	var k := Vector2i(roundi(at.x), roundi(at.z))
+	if on:
+		_burnt[k] = true
+	else:
+		_burnt.erase(k)
+	for m: MeshInstance3D in get_node("Valley").find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("target") and m.get_meta("target") == k:
+			_ruin(m)
 
 
 ## Another flag goes up at this spot, now and whenever the hero comes back.

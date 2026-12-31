@@ -343,6 +343,26 @@ func _fallen(box: Control, kept: Dictionary) -> void:
 		first = false
 
 
+## The land is free. The next season waits as long as he likes.
+func _season(box: Control, st: Dictionary) -> void:
+	box.add_child(_label(Tr.t("won_land"), 50, PAPER, true))
+	box.add_child(_label(Tr.t("won_season") % [int(st.get("season", 1)), int(st.get("days", 1))], 24, SAND))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 40)
+	for r: Array in [["stat_kills", "kills"], ["stat_spared", "spared"], ["stat_convoys", "convoys"], ["stat_jobs", "jobs"], ["stat_blown", "blown"], ["stat_falls", "falls"]]:
+		g.add_child(_label(Tr.t(r[0]), 21, Color(PAPER, 0.75)))
+		g.add_child(_label(str(int(st.get(r[1], 0))), 21, PAPER, true))
+	for c: Label in g.get_children():
+		c.autowrap_mode = TextServer.AUTOWRAP_OFF
+	box.add_child(g)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 10
+	box.add_child(gap)
+	_button(box, Tr.t("season_next") % (int(st.get("season", 1)) + 1), func() -> void: play(Land.read()), true)
+	_button(box, Tr.t("to_title"), _title)
+
+
 ## Asks once before a whole land is thrown away.
 func _sure(back: Callable) -> void:
 	_ask(Tr.t("land_new"), Tr.t("land_sure"), back, func() -> void:
@@ -373,9 +393,12 @@ func _clear() -> void:
 	Sfx.hush()
 	get_tree().paused = false
 	if game:
+		# Not one more moment: the land under it may be gone before it is.
+		game.process_mode = Node.PROCESS_MODE_DISABLED
 		game.queue_free()
 		game = null
 	if hud:
+		hud.process_mode = Node.PROCESS_MODE_DISABLED
 		hud.queue_free()
 		hud = null
 
@@ -453,6 +476,12 @@ func _map() -> void:
 		var st: int = game.side.all[k].state
 		var l := _label(("✓  " if st == Side.DONE else ("×  " if st == Side.LOST else "!  ")) + Tr.t("s_" + k), 21, Color(PAPER, 0.55 if st >= Side.DONE else 0.95))
 		box.add_child(l)
+	if game is Land:
+		for q: Array in (game as Land).front.lines().slice(0, 10):
+			var l := _label({1: "✓  ", -1: "!  "}.get(q[1], "•  ") + q[0], 18, {1: Color(0.62, 0.86, 0.52), -1: Color(0.95, 0.55, 0.42)}.get(q[1], Color(PAPER, 0.9)))
+			l.custom_minimum_size.x = 430
+			l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			box.add_child(l)
 	_button(box, Tr.t("resume"), _resume, true)
 	_button(box, Tr.t("gear") + ("  (%d)" % Gear.points if Gear.points else ""), func() -> void: _gear(_map))
 
@@ -504,7 +533,10 @@ func _end(won: bool, stats: Dictionary) -> void:
 	hud.visible = false
 	var box := _open("end")
 	if game is Land:
-		_fallen(box, Land.read())
+		if won:
+			_season(box, stats)
+		else:
+			_fallen(box, Land.read())
 		return
 	box.add_child(_label(Tr.t(("won" if game.chapter == 1 else "won2") if won else game.why), 50, PAPER, true))
 	box.add_child(_label(Tr.t(("won_sub" if game.chapter == 1 else "won2_sub") if won else game.why + "_sub"), 24, SAND))

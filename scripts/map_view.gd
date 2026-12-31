@@ -97,6 +97,20 @@ func _land() -> void:
 		draw_line(at + Vector2(-5, 10), at + Vector2(-5, -14), INK, 3.0, true)
 		draw_colored_polygon([at + Vector2(-5, -15), at + Vector2(14, -10), at + Vector2(-5, -4)], c)
 		_tag(at + Vector2(0, 30), Tr.t("z_" + z) + ("  · %d" % g._left_in(z) if own == "army" and g.spied(z) else ""), c.darkened(0.25))
+	for k: String in Front.TARGETS:
+		if g.states[Front.TARGETS[k].zone].own != "army":
+			continue
+		# A black star for what can be blown up, a cross where it was.
+		var at := _spot(g.front.at(k))
+		if g.front.broken.has(k):
+			for d: Vector2 in [Vector2(5, 5), Vector2(5, -5)]:
+				draw_line(at - d, at + d, Color(INK, 0.6), 3.0, true)
+			continue
+		var star := PackedVector2Array()
+		for i in 10:
+			star.append(at + Vector2(0, -10.0 if i % 2 == 0 else -4.6).rotated(i * TAU / 10.0))
+		draw_circle(at, 12.0, Color(PAPER, 0.8))
+		draw_colored_polygon(star, INK)
 	for q in g.market.all:
 		if q.known:
 			var at := _spot(g.market.place(q))

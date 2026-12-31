@@ -21,6 +21,10 @@ func _ready() -> void:
 	g.hud.set_meta("bot", true)
 	await get_tree().create_timer(1.2).timeout
 	var todo: String = o.do
+	if o.has("sky"):
+		g.weather.forced = int(o.sky)
+		g.weather.kind = int(o.sky)
+		g.weather.k = 1.0
 	if todo.begins_with("ride"):
 		var k := todo.get_slice(":", 1)
 		var at := g.hero.global_position
@@ -69,6 +73,57 @@ func _ready() -> void:
 		elif todo == "campbag":
 			g.hero.global_position = g._chest_at() + Vector3(0.6, 0.1, 0.8)
 			(g.hud as LandHud).open_bag()
+	elif todo.begins_with("ruin"):
+		# mast, fuel_base, fuel_town, plane_a, plane_b, as they look when they have been blown up.
+		var k := todo.get_slice(":", 1)
+		g.hero.armour = 0.0
+		g.hero.global_position = g.open_spot(g.front.at(k) + Vector3(float(o.get("dx", "8")), 0, float(o.get("dz", "7")))) + Vector3(0, 0.1, 0)
+		g.land.settle(g.hero.global_position)
+		await get_tree().create_timer(1.0).timeout
+		if not o.has("whole"):
+			g.front.fall(k)
+			await get_tree().create_timer(4.0).timeout
+		if o.has("near"):
+			var c := Camera3D.new()
+			c.fov = 50.0
+			add_child(c)
+			c.global_position = g.front.at(k) + Vector3(12, 14, 18)
+			c.look_at(g.front.at(k) + Vector3(0, 1, 0))
+			c.make_current()
+			g.hud.visible = false
+	elif todo.begins_with("village"):
+		g.states.west = {"own": "free", "dead": {}, "gift": 999, "arms": 3}
+		g._banner("west")
+		g.hero.global_position = g._flags.west + Vector3(5, 0.1, 3)
+		g.land.settle(g.hero.global_position)
+		await get_tree().create_timer(2.0).timeout
+		g.hero.global_position = g._folk.west[0].global_position + Vector3(1.4, 0.1, 0.6)
+		if todo == "village:job":
+			await get_tree().create_timer(0.5).timeout
+			g.front.jobs["west"] = {"what": "food", "day": 0, "state": "open", "got": 0}
+			g.front.take("west")
+	elif todo == "last":
+		for z: String in ["harbour", "west", "cross", "east", "base"]:
+			g.states[z] = {"own": "free", "dead": {}, "gift": 999, "arms": 2}
+		g._banner("base")
+		g.hero.armour = 0.0
+		g.hero.global_position = g._flags.base + Vector3(2, 0.1, 3)
+		g.land.settle(g.hero.global_position)
+		g.front.call_last()
+		g.war.left = 2.0
+		await get_tree().create_timer(6.0).timeout
+	elif todo == "won":
+		g.stats.merge({"kills": 87, "spared": 4, "convoys": 3, "jobs": 6, "blown": 5, "falls": 2}, true)
+		g.front.win()
+		await get_tree().create_timer(5.5).timeout
+	elif todo == "warmap":
+		g.states.harbour.own = "free"
+		g.states.west.own = "free"
+		g.front.broken = {"mast": g.clock - 20.0, "plane_a": g.clock - 50.0}
+		g.front.learnt.night = 11.0
+		g.front.learnt.road = 2.0
+		g.front.jobs["west"] = {"what": "hunt", "day": 0, "state": "on", "got": 2}
+		main._map()
 	elif todo == "drag":
 		var s := g._soldier((g.hero.global_position + Vector3(1.6, 0, 0.3)) * Vector3(1, 0, 1), [], 0.0)
 		await get_tree().create_timer(0.3).timeout

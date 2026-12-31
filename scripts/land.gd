@@ -83,6 +83,8 @@ var _starting := true
 var convoy: Convoy
 var market: Market
 var camping: Camp
+var front: Front
+var weather: Weather
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
 var _woods: Array[Dictionary] = []
 var _wood := {}
@@ -125,6 +127,9 @@ func _supply_list() -> void:
 
 
 func _people(saved: Dictionary) -> void:
+	if saved.get("won", false):
+		saved = Front.renew(saved)
+		stats = saved.stats
 	clock = saved.get("clock", 8.0)
 	_last_day = int(clock / 24.0)
 	emptied = saved.get("emptied", {})
@@ -132,6 +137,10 @@ func _people(saved: Dictionary) -> void:
 	for z: String in ground.zones:
 		if not states.has(z):
 			states[z] = {"own": "army" if ground.zones[z].kind in ["village", "town", "base", "post"] else "none", "dead": {}, "gift": -9}
+	weather = Weather.new()
+	weather.g = self
+	weather.seed_ = int(saved.get("sky", _rng.randi() % 100000))
+	add_child(weather)
 	_wells = _all_of("well") + _all_of("fountain")
 	for t: Array in _all_of("street_lamp"):
 		_lamps.append(Vector3(t[1], t[2] + 3.4, t[3]))
@@ -147,6 +156,10 @@ func _people(saved: Dictionary) -> void:
 		var z := ground.zone_at(Vector3(t[1], 0, t[3]), 4.0)
 		if z != "":
 			_flags[z] = Vector3(t[1], t[2], t[3])
+	front = Front.new()
+	front.g = self
+	add_child(front)
+	front.back(saved.get("front", {}))
 	for z: String in _flags:
 		_banner(z)
 	for w: String in ["woodpile", "crate_wood"]:
@@ -164,9 +177,10 @@ func _people(saved: Dictionary) -> void:
 		if q.get("stash", false):
 			stash = piles[-1]
 	var wake: String = saved.get("wake", "")
-	var fresh: bool = wake != "" or not saved.has("at")
+	var renewed: bool = saved.get("renewed", false)
+	var fresh: bool = (wake != "" or not saved.has("at")) and not renewed
 	var at: Vector3 = saved.get("at", _beach())
-	if wake == "camp" and camp.size():
+	if (wake == "camp" or renewed) and camp.size():
 		at = camp.at + Basis(Vector3.UP, camp.yaw) * Vector3(0, 0, 2.2)
 	elif wake != "" and _flags.has(wake):
 		at = _flags[wake] + Vector3(1.5, 0, 2.0)
@@ -243,6 +257,10 @@ func _people(saved: Dictionary) -> void:
 	if w.size() and _flags.has(w.zone) and states[w.zone].own == "free":
 		# If they were already there, they come again: a moment to get ready.
 		war = {"zone": w.zone, "by": w.by, "left": maxf(w.left, 15.0), "on": false}
+		if w.get("last", false):
+			war["last"] = true
+			war["wave"] = w.get("wave", 0)
+			war.left = maxf(w.left, 40.0)
 	if saved.get("riding", -1) >= 0 and not fresh:
 		_wheels(true)
 		for r in rides:
@@ -269,6 +287,9 @@ func _begin(_n: int, _fresh := false) -> void:
 	_goal_now()
 	_starting = false
 	await _wait(1.5)
+	if front.season > 1 and int(clock / 24.0) == int(front.began / 24.0) and clock - front.began < 1.0:
+		glass.banner(Tr.t("season") % front.season, Tr.t("season_sub"))
+		await _wait(6.0)
 	hint("h_land")
 	await _wait(9.0)
 	if camp.is_empty():
@@ -282,6 +303,10 @@ func _begin(_n: int, _fresh := false) -> void:
 
 func _goal_now() -> void:
 	goal_at = Vector3.INF
+	if war.get("last", false):
+		hud.set_goal(Tr.t("g_last") % [int(war.wave) + 1, Front.WAVES.size(), int(maxf(war.left, 0.0)) / 60, int(maxf(war.left, 0.0)) % 60] if not war.on else (Tr.t("g_taking") % [Tr.t("z_base"), ceili(TAKE - war.held)] if war.held > 1.0 else Tr.t("g_last_on") % [int(war.wave) + 1, Front.WAVES.size()]))
+		goal_at = _flags.base
+		return
 	if war.size():
 		hud.set_goal(Tr.t("g_war") % [Tr.t("z_" + war.zone), int(maxf(war.left, 0.0)) / 60, int(maxf(war.left, 0.0)) % 60] if not war.on else (Tr.t("g_taking") % [Tr.t("z_" + war.zone), ceili(TAKE - war.held)] if war.held > 1.0 else Tr.t("g_hold") % Tr.t("z_" + war.zone)))
 		goal_at = _flags[war.zone]
@@ -304,6 +329,8 @@ func _goal_now() -> void:
 func side_line() -> String:
 	if convoy and convoy.active():
 		return convoy.words()
+	if front and front.side_line() != "":
+		return front.side_line()
 	var n := 0
 	for z: String in _flags:
 		n += 1 if states[z].own == "free" else 0
@@ -343,6 +370,8 @@ func _left_in(z: String) -> int:
 func _manned(s: Dictionary) -> bool:
 	var own: String = states[s.zone].own
 	if own == "army":
+		if s.zone == "base" and not s.has("tower") and not s.has("extra") and front.thin(int(s.i)):
+			return false
 		return not s.has("extra") or int(s.extra) < int(states[s.zone].get("extra", 0))
 	return own == "other" and int(s.i) < BAND
 
@@ -405,7 +434,7 @@ func _stand_up(s: Dictionary) -> void:
 	m.id = "%s|%d" % [s.zone, s.i]
 	m.squad = ""
 	s.man = m
-	if (z.kind == "base" and int(s.i) % 6 == 5) or (z.kind == "town" and s.i == 11) or (s.zone in ["high", "east"] and s.i == 2):
+	if (z.kind == "base" and int(s.i) % 6 == 5) or (z.kind == "town" and s.i == 11) or (s.zone in ["high", "east"] and s.i == 2) or (s.zone in ["west", "cross"] and s.i == 2 and front.level("night") > 0) or (s.zone in ["west", "cross", "high", "east"] and s.i == 5 and front.level("night") > 1):
 		s.dog = _dog(m)
 
 
@@ -510,12 +539,17 @@ func _raise_flag(z: String) -> void:
 	if war.get("zone", "") == z:
 		war = {}
 	_banner(z)
-	_worth("land_" + z, 2 if z in ["town", "base"] else 1)
+	_worth("land_" + z if front.season == 1 else "land_%s_%d" % [z, front.season], 2 if z in ["town", "base"] else 1)
+	front.fame += 1
 	Sfx.ui("freed")
 	glass.banner(Tr.t("freed") % Tr.t("z_" + z), Tr.t("freed_sub"))
 	noise(hero.global_position, 60.0, hero, true)
 	_goal_now()
 	_save()
+	if front.ripe() and war.is_empty():
+		await _wait(5.0)
+		if hero.alive and not over and war.is_empty():
+			front.call_last()
 
 
 ## One attack at a time: a warning first, then time to get there.
@@ -533,7 +567,10 @@ func _wars(delta: float) -> void:
 				left += 1
 				there = there or m.global_position.distance_to(at) < 9.0
 		war.held = war.held + delta if there and d > 9.0 else maxf(war.held - delta, 0.0)
-		if left == 0 and _queue.is_empty():
+		if left == 0 and _queue.is_empty() and war.get("last", false):
+			if not front.next_wave():
+				front.win()
+		elif left == 0 and _queue.is_empty():
 			glass.banner(Tr.t("held") % Tr.t("z_" + war.zone), "")
 			_worth("held_%s_%d" % [war.zone, int(clock / 24.0)], 1)
 			war = {}
@@ -544,7 +581,7 @@ func _wars(delta: float) -> void:
 	if war.left > 0.0:
 		return
 	if d > 75.0:
-		if _rng.randf() < 0.68:
+		if war.get("last", false) or _rng.randf() < (front.falls(war.zone) if war.by == "army" else 0.68):
 			_fall_of(war.zone, war.by)
 		else:
 			hud.toast(Tr.t("held") % Tr.t("z_" + war.zone))
@@ -558,22 +595,34 @@ func _wars(delta: float) -> void:
 	# They come from the side away from the hero, out of the picture.
 	var from := (at - hero.global_position) * Vector3(1, 0, 1)
 	from = (from.normalized() if from.length() > 3.0 else Vector3(0, 0, -1)) * 46.0
+	if war.get("last", false):
+		var men := front.wave()
+		if int(war.wave) == 0 or front.allies.is_empty():
+			front.call_allies()
+		for i in men.size():
+			# Two sides at once from the second wave on.
+			var turn := (i - 2) * 0.13 + (2.0 if int(war.wave) > 0 and i % 2 else 0.0)
+			_queue.append(_attacker.bind("base", "army", at + from.rotated(Vector3.UP, turn), at, i, men[i]))
+		return
 	for i in 5 if war.by == "army" else 3:
 		_queue.append(_attacker.bind(war.zone, war.by, at + from.rotated(Vector3.UP, (i - 2) * 0.13), at, i))
 
 
-func _attacker(z: String, by: String, from: Vector3, to: Vector3, i: int) -> void:
+func _attacker(z: String, by: String, from: Vector3, to: Vector3, i: int, man := []) -> void:
 	if war.get("zone", "") != z:
 		return
 	var c := ground.nearest_free(ground.cell(from))
 	var p := Vector3(data.origin.x + c.x, 0, data.origin.y + c.y)
 	if by == "army":
 		# One place to go to, and there he stays.
-		var s := _soldier(p, [to + Vector3(i * 1.5 - 3.0, 0, 2.0)] as Array[Vector3], 0.0, ["rifle", "smg", "rifle", "rifle", "rifle"][i], ["soldier", "sergeant", "grenadier", "soldier", "soldier"][i], 9.0)
+		var s := _soldier(p, [to + Vector3(i * 1.5 - 3.0, 0, 2.0)] as Array[Vector3], 0.0, man[1] if man else ["rifle", "smg", "rifle", "rifle", "rifle"][i], man[0] if man else ["soldier", "sergeant", "grenadier", "soldier", "soldier"][i], 9.0)
 		s.squad = "war"
 		s.pace = 2.6
 		s.wary = true
 		war.men.append(s)
+		if man:
+			# In the last battle they know very well where he is.
+			s.alert(hero.global_position, hero)
 	else:
 		var o := _stranger({"id": 950 + i, "called": NAMES[(i * 7 + 3) % NAMES.size()], "who": FACES[i], "temper": Stranger.Temper.KILLER, "bond": "foe", "trust": -5, "bag": [12, [["rounds", 14], ["rags", 2]]], "gun": "smg" if i == 1 else "rifle", "hp": 100.0, "met": true, "at": data.on_ground(p), "trail": PackedVector2Array(), "trail_i": 0, "stay": Vector3.INF})
 		o.foe = hero
@@ -592,7 +641,10 @@ func _fall_of(z: String, by: String) -> void:
 					s.man = m
 					m.set_meta("spot", [z, s.i])
 					break
+	if war.get("last", false):
+		front.send_home()
 	war = {}
+	_leave(z)
 	_banner(z)
 	glass.banner(Tr.t("lost_place") % Tr.t("z_" + z), Tr.t("lost_army" if by == "army" else "lost_other"))
 	Sfx.ui("spotted")
@@ -600,11 +652,25 @@ func _fall_of(z: String, by: String) -> void:
 	_save()
 
 
+## Its people hide in their houses again.
+func _leave(z: String) -> void:
+	for c: Variant in _folk.get(z, []):
+		if is_instance_valid(c):
+			_put_away(c)
+	_folk.erase(z)
+
+
 func _hourly() -> void:
 	_refill()
+	front.hourly()
+	if war.is_empty() and front.ripe():
+		# The army comes back for its airfield until one side has had enough.
+		if _rng.randf() < 0.5:
+			front.call_last()
+		return
 	if war.is_empty():
 		for z: String in _flags:
-			if states[z].own == "free" and _rng.randf() < 0.045:
+			if states[z].own == "free" and _rng.randf() < front.anger():
 				war = {"zone": z, "by": "army" if _rng.randf() < 0.65 else "other", "left": 170.0, "on": false}
 				glass.banner(Tr.t("marching" if war.by == "army" else "marching_other") % Tr.t("z_" + z), Tr.t("marching_sub"))
 				Sfx.ui("spotted")
@@ -613,6 +679,7 @@ func _hourly() -> void:
 	if day > _last_day:
 		_last_day = day
 		camping.morning()
+		front.morning()
 		_robbed()
 
 
@@ -1506,6 +1573,8 @@ func light_sign() -> int:
 ## Hunger, thirst, cold and blood.
 func _live(dt: float) -> void:
 	land.set_hour(clock)
+	weather.tick(dt)
+	front.tick()
 	Sfx.dark(land.gloom > 0.55)
 	_light_lamps()
 	_garrisons()
@@ -1526,6 +1595,8 @@ func _live(dt: float) -> void:
 		goal = lerpf(100.0, 62.0 if worn.has("coat") else 6.0, land.gloom)
 		if land.home.size() or (riding and riding.kind in ["jeep", "truck"]):
 			goal = maxf(goal, 72.0)
+		elif weather.raining() > 0.5:
+			goal = minf(goal, 58.0 if worn.has("coat") else 30.0)
 		if ground.wet_at(h):
 			goal = minf(goal, 45.0 if land.gloom < 0.5 else 0.0)
 	warm = move_toward(warm, goal, dt * (3.0 if goal > warm else 0.55))
@@ -1578,7 +1649,7 @@ func _live(dt: float) -> void:
 			_road_patrol()
 
 
-## In a free place two people come out of their houses.
+## In a free place two people come out of their houses, three once it has guns for them.
 func _villagers() -> void:
 	for z: String in _flags:
 		var near: bool = _flags[z].distance_to(hero.global_position) < 58.0 and states[z].own == "free"
@@ -1587,13 +1658,11 @@ func _villagers() -> void:
 			_folk[z] = [null]
 			_queue.append(func() -> void:
 				var out := []
-				for i in 2:
-					var p: Array = ground.zones[z].spots[(i + 1) % ground.zones[z].spots.size()]
-					var c: Comrade = _add(Comrade.new(), ["farmer", "yanis"][i], Vector3(p[0], 0, p[1]), _rng.randf() * TAU)
-					c.hold_at = c.global_position
-					c.look_at_yaw = _rng.randf() * TAU
-					c.cower = false
-					out.append(c)
+				if states[z].own != "free":
+					_folk.erase(z)
+					return
+				for i in maxi(2, front.arms(z)):
+					out.append(front.villager(z, i))
 				_folk[z] = out)
 		elif not near and have.size() and have[0] != null:
 			for c: Variant in have:
@@ -1700,6 +1769,9 @@ func _story_action(h: Vector3) -> Dictionary:
 			return {"key": "do_camp", "do": func() -> void: glass.open_camp()}
 	if not hunted() and market.near(h).size():
 		return {"key": "do_trade", "do": func() -> void: glass.open_trade(market.near(hero.global_position))}
+	var here := front.at_hand(h)
+	if here.size():
+		return here
 	var r := _near_ride()
 	if r and not r.driven():
 		return {"key": "do_ride", "icon": r.kind, "text": Tr.t(r.name_key()), "do": _get_on.bind(r)}
@@ -1772,6 +1844,7 @@ func _wooden(at: Vector3) -> bool:
 
 func reach(base: float, p: Person, by: Soldier) -> float:
 	var g := land.gloom
+	base *= weather.dim() * front.eyes(g)
 	if g <= 0.0:
 		return base
 	var k := 0.46
@@ -1797,6 +1870,10 @@ func alarm(by: Soldier) -> void:
 	whistled = false
 	super(by)
 	whistled = false
+	if not front.wired():
+		# Nobody at the other end of the line.
+		hint("h_wire")
+		return
 	# Three more from the next street, if there is room for them.
 	var n := 0
 	for p in people:
@@ -1828,6 +1905,7 @@ func _is_foe(p: Person) -> bool:
 
 ## Strangers hear a shot as well as any soldier.
 func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
+	radius *= weather.hush(loud)
 	super(at, radius, by, loud)
 	if loud and radius >= 20.0:
 		for p in people:
@@ -1876,6 +1954,7 @@ func _on_died(p: Person) -> void:
 		companion = team()[0] if team().size() else null
 		return
 	if p is Soldier:
+		front.note_kill(p)
 		_out_of_it(p)
 		if p.kind == "officer":
 			p.whistle = -1.0
@@ -2063,6 +2142,7 @@ func _fell(at: Vector3) -> void:
 		leave_pile(at, b, true)
 	stats["thief"] = thief.called if thief else ""
 	stats["killer"] = killer
+	stats["falls"] = int(stats.get("falls", 0)) + 1
 	_store(true)
 	_lost("fell")
 
@@ -2075,7 +2155,13 @@ func _save() -> void:
 	_store(false)
 
 
-func _store(dead: bool) -> void:
+func _soldier(at: Vector3, points: Array[Vector3], look: float, gun := "rifle", who := "soldier", wait := 3.0) -> Soldier:
+	var s := super(at, points, look, gun, who, wait)
+	front.school(s)
+	return s
+
+
+func _store(dead: bool, won := false) -> void:
 	var who := []
 	for q in crowd:
 		var k := q.duplicate()
@@ -2113,8 +2199,15 @@ func _store(dead: bool) -> void:
 	d["market"] = market.keep()
 	d["pocket"] = pocket
 	d["spies"] = spies
+	d["front"] = front.keep()
+	d["sky"] = weather.seed_
+	if won:
+		d["won"] = true
 	if war.size():
 		d["war"] = {"zone": war.zone, "by": war.by, "left": war.left}
+		if war.get("last", false):
+			d.war["last"] = true
+			d.war["wave"] = war.wave
 	Keep.write(FILE, d)
 
 
@@ -2142,6 +2235,14 @@ func _warm_more(at: Vector3) -> Array[Node3D]:
 		var m := MeshInstance3D.new()
 		m.mesh = LandStage.mesh_of(w)
 		out.append(m)
+	# What rain and a blown-up mast are drawn with.
+	var drop := MeshInstance3D.new()
+	drop.mesh = weather._drops.mesh
+	out.append(drop)
+	var black := MeshInstance3D.new()
+	black.mesh = LandStage.mesh_of("fuel")
+	black.material_override = load("res://world/mat/charred.tres")
+	out.append(black)
 	for n in out:
 		add_child(n)
 		n.global_position = at + Vector3(randf_range(-4, 4), 0, randf_range(-3, 3))

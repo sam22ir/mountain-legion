@@ -285,6 +285,12 @@ func _mini_more(at: Vector2, r: float, k: float) -> void:
 		var p := at + (_mini_spot(land.camp.at, at, k) - at).limit_length(r - 7.0)
 		_on.draw_colored_polygon([p + Vector2(-6, 4), p + Vector2(0, -7), p + Vector2(6, 4)], INK)
 		_on.draw_colored_polygon([p + Vector2(-3.5, 2.6), p + Vector2(0, -4), p + Vector2(3.5, 2.6)], SAND)
+	for t: String in Front.TARGETS:
+		if land.front.works(t):
+			var p := _mini_spot(land.front.at(t), at, k)
+			if p.distance_to(at) < r - 6.0:
+				_gem(p, 5.5, INK)
+				_gem(p, 3.6, BLOOD.lightened(0.2))
 	for q in land.rides:
 		var p := _mini_spot(q.global_position, at, k)
 		if q != land.riding and p.distance_to(at) < r - 5.0 and (land._parked[q.id].has("seen") or game.in_view(q.global_position + Vector3.UP)):

@@ -91,6 +91,12 @@
   `alive` and lies in `bodies` with `tied`, so every count of living men stays right; `Game.tell()` is what he knows. `Hero._threaten` = a gun in the back. A comrade sent against a man who keeps his head down (`_duck`) goes round him.
 - The camp that grows: `camp.gd` (`Camp.BUILDS`, `MAKES`, guards) and `camp_view.gd`; what is built lives in `Land.camp.built` and `.guards`. Wood comes from woodpiles and crates (`Land._woods`), parts from garages, barracks and convoys.
 
+- 0.16 (31 Dec 2026, same day): the war as a whole is `front.gd` (`Land.front`): `TARGETS` (mast, two fuel depots, two planes; `works()`, `fall()`, drawn black by `LandStage.wreck`), what the army learns (`LESSONS`, `level()`,
+  `note()`; every new soldier goes through `school()`), guns and jobs of the villages (`states[z].arms`, `jobs`, people come from `villager()`), the last battle (`war.last`, `war.wave`, `WAVES`) and seasons (`win()`, `renew()`:
+  a save with `won` becomes the next season when it is loaded). `thin(i)` = spots of the airfield left empty. Gear for freeing a place is claimed once per season.
+  `land_bot.tscn -- last=0|2 seed=N` plays only the last battle: without guns in the villages the bot wins about half, with them nearly always. Keep that gap.
+- `weather.gd`: rain and mist from one number (`sky`) and the hour; `hush()` for ears, `dim()` for eyes. `LandStage.set_hour` sets the light, `Weather._paint` changes it after that, each half second. The rain sound is `tools/audio/make_rain.py`.
+
 ## Check
 
 ```

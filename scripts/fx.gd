@@ -416,7 +416,7 @@ func blast(at: Vector3) -> void:
 
 
 ## Smoke that keeps rising from a burnt house.
-func smoulder(at: Vector3, strength := 1.0) -> void:
+func smoulder(at: Vector3, strength := 1.0) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = int(12 * strength)
 	p.lifetime = 5.5
@@ -450,6 +450,7 @@ func smoulder(at: Vector3, strength := 1.0) -> void:
 	p.position = at
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
+	return p
 
 
 ## parent: what the fire goes out with; the game itself otherwise.

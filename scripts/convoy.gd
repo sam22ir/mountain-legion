@@ -156,7 +156,12 @@ func plan(wait := WAIT) -> bool:
 			theirs.append(z)
 	if theirs.size() < 2:
 		return false
-	from = "base" if "base" in theirs else ("town" if "town" in theirs else theirs[g._rng.randi() % theirs.size()])
+	# They set out where there is fuel: from the airfield, or else from the town.
+	var depots := ["base", "town"].filter(func(z: String) -> bool: return z in theirs)
+	var ready := depots.filter(g.front.fuelled)
+	if depots.size() and ready.is_empty():
+		return false
+	from = ready[0] if ready.size() else theirs[g._rng.randi() % theirs.size()]
 	theirs.erase(from)
 	var best := INF
 	line = PackedVector2Array()
@@ -382,8 +387,14 @@ func _seat(i: int) -> void:
 		return
 	_due -= 1
 	var r := jeep if i < 2 and is_instance_valid(jeep) else truck
-	var m := g._soldier(r.global_position, [] as Array[Vector3], r.yaw, CREW[i][1], CREW[i][0])
+	var m := g._soldier(r.global_position, [] as Array[Vector3], r.yaw, "smg" if g.front.level("road") and i in [0, 4] else CREW[i][1], CREW[i][0])
 	m.squad = "convoy"
+	# After a few ambushes better men ride along.
+	var lesson := g.front.level("road")
+	m.wary = m.wary or lesson > 0
+	if lesson > 1:
+		m.hp = 135.0
+		m.max_hp = 135.0
 	men[i] = m
 	r.climb(m)
 
@@ -476,6 +487,9 @@ func _won(his: bool) -> void:
 		g.glass.banner(Tr.t("convoy_won"), Tr.t("convoy_won_sub"))
 		Sfx.ui("freed")
 		g._worth("convoy_%d" % int(g.clock), 2)
+		g.front.note("road")
+		g.front.fame += 1
+		g.stats["convoys"] = int(g.stats.get("convoys", 0)) + 1
 	_end()
 	g._goal_now()
 
