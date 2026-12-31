@@ -1528,6 +1528,11 @@ func may_fire(s: Soldier, foe: Person) -> bool:
 	# Seen first, and for long enough to be answered; only then may he shoot.
 	if s.shown < 0.4 or not plain(s.chest()):
 		return false
+	return turn_to_fire(s, s.kind == "gunner")
+
+
+## So many at a time, and no more; pushes: he does not ask.
+func turn_to_fire(s: Person, pushes := false) -> bool:
 	var now: float = stats.time
 	var others := 0
 	for k: Variant in _volleys.keys():
@@ -1535,7 +1540,7 @@ func may_fire(s: Soldier, foe: Person) -> bool:
 			_volleys.erase(k)
 		elif k != s:
 			others += 1
-	if others >= int(level("guns")) and s.kind != "gunner":
+	if others >= int(level("guns")) and not pushes:
 		return false
 	_volleys[s] = now
 	return true

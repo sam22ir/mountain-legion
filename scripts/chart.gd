@@ -359,6 +359,8 @@ func capture() -> void:
 	land.glass.banner(Tr.t("m_army"), Tr.t("m_army_sub"))
 	Sfx.ui("paper")
 	land.map_of_convoy()
+	for w: String in Officers.ORDER:
+		land.officers.all[w].known = true
 
 
 # ---------------------------------------------------------------- his own pencil

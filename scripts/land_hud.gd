@@ -81,6 +81,14 @@ func banner(text: String, low: String) -> void:
 	_title_t = 5.5
 
 
+## The same while bullets fly: one line at the top, so that nothing lies over the fight.
+func call_out(text: String, low: String) -> void:
+	if land.fought() or land.pressed():
+		toast("%s  %s" % [text if text.ends_with("!") else text + ".", low])
+	else:
+		banner(text, low)
+
+
 func place_name(text: String, low: String) -> void:
 	_where = text
 	_where_low = low
@@ -384,6 +392,31 @@ func _box_marks() -> void:
 		_on.draw_polyline(line, PAPER, 1.9, true)
 
 
+## His name, what is left of him, and the light in the marksman's glass.
+func _officer(o: Officer) -> void:
+	var at := _to_screen(o.global_position + Vector3(0, o.tall() + 1.05, 0))
+	at.y = maxf(at.y, _safe.position.y + 16.0)
+	_text(at, o.called, 19, Look.SIGNAL.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+	var r := Rect2(at + Vector2(-34, 7), Vector2(68, 5))
+	_on.draw_rect(r.grow(1.6), Color(INK, 0.72))
+	_on.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(o.hp / o.max_hp, 0.0, 1.0), r.size.y)), Look.SIGNAL)
+	if o.leaving:
+		_icon("go", at + Vector2(0, -27), 24.0, Look.GOAL)
+	if o.glint <= 0.0:
+		return
+	var e := _to_screen(o.figure.hold.muzzle_position())
+	var k := o.glint
+	var beam := (12.0 + 30.0 * k) * (0.8 + 0.2 * sin(_time * 40.0))
+	for v: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+		_on.draw_line(e - v * beam, e + v * beam, Color(1, 1, 1, 0.35 + 0.6 * k), 2.0 + 2.5 * k, true)
+	_on.draw_circle(e, 3.0 + 5.0 * k, Color(1.0, 1.0, 0.92, 0.95), true, -1.0, true)
+	# Whom he means, and how long there is.
+	if o.foe == game.hero:
+		var h := _to_screen(game.hero.chest())
+		_on.draw_arc(h, lerpf(64.0, 20.0, k), 0, TAU, 40, Color(INK, 0.5 * k), 6.0, true)
+		_on.draw_arc(h, lerpf(64.0, 20.0, k), 0, TAU, 40, Color(Look.SIGNAL.lightened(0.1), 0.35 + 0.6 * k), 3.0, true)
+
+
 func _people_marks() -> void:
 	var room := _safe.grow(-30.0)
 	for p in game.people:
@@ -396,9 +429,21 @@ func _people_marks() -> void:
 				_bubble(at + Vector2(0, -24), p.words, minf(p.words_t * 2.0, 1.0), PAPER)
 		if p.has_meta("called") and game.in_view(p.chest(), 0.97):
 			_text(_to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0)), str(p.get_meta("called")), 17, Look.FRIEND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+		if p is Officer and game.in_view(p.chest(), 0.99):
+			_officer(p)
 		if p is Stranger:
 			var s: Stranger = p
+			if s.has_meta("hidden") and not s.has_meta("found"):
+				continue
 			var at := _to_screen(s.global_position + Vector3(0, s.tall() + 0.55, 0))
+			if s.has_meta("found"):
+				_on.draw_colored_polygon([at + Vector2(-9, -8), at + Vector2(9, -8), at + Vector2(0, 5)], Color(INK, 0.8))
+				_on.draw_colored_polygon([at + Vector2(-6, -6), at + Vector2(6, -6), at + Vector2(0, 2.5)], Look.SIGNAL.lightened(0.12))
+				continue
+			if s.has_meta("lying"):
+				if s.words_t > 0.0 and game.in_view(s.chest(), 0.97):
+					_bubble(at + Vector2(0, 6), s.words, minf(s.words_t * 2.0, 1.0), PAPER)
+				continue
 			var c: Color = {"ally": Look.FRIEND, "foe": BLOOD.lightened(0.2), "beaten": Look.ASH}.get(s.bond, PAPER)
 			if not game.in_view(s.chest(), 0.97):
 				if s.bond == "foe" and s.foe == game.hero and s.lost < 6.0 or s.bond == "ally":

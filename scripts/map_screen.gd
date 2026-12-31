@@ -556,6 +556,12 @@ func _tell(s: Dictionary, box: Control) -> Array:
 			_fact(box, "star", Tr.t("t_%s_sub" % t))
 			_fact(box, "charge", Tr.t("m_needs"))
 			return [Tr.t("t_" + t), Tr.t("m_target"), Look.SIGNAL.lightened(0.15)]
+		"boss":
+			var o := (game as Land).officers
+			_fact(box, Officers.ICON[s.id], Tr.t("h_o_" + s.id))
+			if int(o.all[s.id].level):
+				_fact(box, "bad", Tr.t("o_got_away") % int(o.all[s.id].times), Look.SIGNAL)
+			return [o.called(s.id), Tr.t("o_%s_sub" % s.id), Look.SIGNAL.lightened(0.15)]
 		"convoy":
 			_fact(box, "truck", (game as Land).convoy.words(), Look.SIGNAL)
 			return [Tr.t("legend_convoy"), Tr.t("m_enemy"), Look.SIGNAL.lightened(0.15)]

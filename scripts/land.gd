@@ -106,6 +106,9 @@ var traps: Traps
 var scout: Scout
 var sites: Sites
 var men: Men
+## The three officers with a name, and what waits beside the roads.
+var officers: Officers
+var roadside: Roadside
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
 var _woods: Array[Dictionary] = []
 var _wood := {}
@@ -245,6 +248,14 @@ func _people(saved: Dictionary) -> void:
 	front.g = self
 	add_child(front)
 	front.back(saved.get("front", {}))
+	officers = Officers.new()
+	officers.g = self
+	add_child(officers)
+	officers.back(saved.get("officers", {}))
+	roadside = Roadside.new()
+	roadside.g = self
+	add_child(roadside)
+	roadside.back(saved.get("roadside", {}))
 	for z: String in _flags:
 		_banner(z)
 	for w: String in ["woodpile", "crate_wood"]:
@@ -549,11 +560,12 @@ func _stand_up(s: Dictionary) -> void:
 			var d := p.distance_to(s.at)
 			if d > 5.0 and d < 30.0 and pts.size() < 3 and _rng.randf() < 0.6:
 				pts.append(p)
-	var m := _soldier(s.at, pts, look, k[1], k[0], _rng.randf_range(3.0, 7.0))
+	var chief := officers.at_post(s.zone, s.i)
+	var m: Soldier = officers.make(chief, s.at, pts, look) if chief != "" else _soldier(s.at, pts, look, k[1], k[0], _rng.randf_range(3.0, 7.0))
 	m.id = "%s|%d" % [s.zone, s.i]
 	m.squad = ""
 	s.man = m
-	if (z.kind == "fort" and s.i == 5) or (z.kind == "base" and int(s.i) % 6 == 5) or (z.kind == "town" and s.i == 11) or (s.zone in ["high", "east"] and s.i == 2) or (s.zone in ["west", "cross"] and s.i == 2 and front.level("night") > 0) or (s.zone in ["west", "cross", "high", "east"] and s.i == 5 and front.level("night") > 1):
+	if chief == "hound" or (z.kind == "fort" and s.i == 5) or (z.kind == "base" and int(s.i) % 6 == 5) or (z.kind == "town" and s.i == 11) or (s.zone in ["high", "east"] and s.i == 2) or (s.zone in ["west", "cross"] and s.i == 2 and front.level("night") > 0) or (s.zone in ["west", "cross", "high", "east"] and s.i == 5 and front.level("night") > 1):
 		s.dog = _dog(m)
 
 
@@ -2077,6 +2089,8 @@ func _live(dt: float) -> void:
 	camping.tick()
 	sites.tick(dt)
 	men.tick(dt)
+	officers.tick(dt)
+	roadside.tick(dt)
 	_wood = {}
 	for w in _woods:
 		if absf(w.at.x - hero.global_position.x) < 2.6 and Vector2(w.at.x - hero.global_position.x, w.at.z - hero.global_position.z).length() < 2.3 and not emptied.has(w.id):
@@ -2271,6 +2285,9 @@ func _story_action(h: Vector3) -> Dictionary:
 	var trap := traps.near(h)
 	if trap.size() and not hunted():
 		return {"key": "do_trap", "do": traps.lift.bind(trap)}
+	var hurt := roadside.at_hand(h)
+	if hurt.size():
+		return hurt
 	for q in piles:
 		if q.get("buried", false):
 			if q.at.distance_to(h) < 2.0:
@@ -2303,6 +2320,8 @@ func _story_action(h: Vector3) -> Dictionary:
 		return here
 	var r := _near_ride()
 	if r and not r.driven():
+		if r.broken:
+			return {"key": "do_repair", "icon": "gear", "text": Items.label("scrap", Roadside.PARTS), "do": roadside.repair.bind(r)}
 		return {"key": "do_ride", "icon": r.kind, "text": Tr.t(r.name_key()), "do": _get_on.bind(r)}
 	for z: String in _flags:
 		if _flags[z].distance_to(h) < 2.6:
@@ -2477,6 +2496,7 @@ func _is_foe(p: Person) -> bool:
 func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
 	if loud and by == hero and men:
 		men.shot()
+		roadside.shot(at)
 	radius *= weather.hush(loud)
 	if not loud:
 		radius *= sites.hush(at)
@@ -2533,6 +2553,8 @@ func _on_died(p: Person) -> void:
 		return
 	if p is Soldier:
 		front.note_kill(p)
+		if p is Officer:
+			officers.fell(p)
 		_out_of_it(p)
 		if p.kind == "officer":
 			p.whistle = -1.0
@@ -2573,6 +2595,8 @@ func on_yield(s: Soldier) -> void:
 ## The others here, and one thing more.
 func tell() -> void:
 	told_t = 90.0
+	if _rng.randf() < 0.6 and officers.tell():
+		return
 	var z := chart.unknown(hero.global_position, ["village", "post", "town", "base", "fort", "quarry"])
 	if z != "":
 		chart.report(z)
@@ -2605,6 +2629,9 @@ func _carried(p: Soldier) -> Bag:
 	if p.kind == "officer":
 		if _rng.randf() < 0.45:
 			b.add("binoculars", 1)
+	if p is Officer:
+		b.room = 14
+		officers.carried(p, b)
 	if p.kind == "grenadier" and p.bombs > 0:
 		b.add("grenade", mini(p.bombs, 2))
 	for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["cigarettes", 0.30], ["medkit", 0.05]]:
@@ -2811,6 +2838,8 @@ func _store(dead: bool, won := false) -> void:
 	d["sites"] = sites.keep()
 	d["spies"] = spies
 	d["front"] = front.keep()
+	d["officers"] = officers.keep()
+	d["roadside"] = roadside.keep()
 	d["stores"] = search.keep()
 	d["unlocked"] = search.unlocked
 	d["seen_locks"] = search.seen_locks
@@ -2842,7 +2871,7 @@ static func beds(saved: Dictionary) -> Array[String]:
 
 func _warm_more(at: Vector3) -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for f: String in ["drifter_a", "drifter_b", "drifter_c", "mourad_army"]:
+	for f: String in ["drifter_a", "drifter_b", "drifter_c", "mourad_army", "hound", "eye", "wall"]:
 		var b: Node3D = load("res://art/people/%s.glb" % f).instantiate()
 		out.append(b)
 		Figure.dress(b.find_children("*", "MeshInstance3D", true, false)[0])

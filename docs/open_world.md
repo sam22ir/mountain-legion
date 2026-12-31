@@ -32,6 +32,7 @@ a poor and quiet corner for new players; loners live from smuggling.
    - DONE in 0.23: places worth finding: the old fort with prisoners who join him, a quarry with explosives, a watermill whose miller tells news, a waterfall with something behind it, a cave that becomes a second home,
      a lighthouse to look out from; ten shepherds' huts, two fords, five villages that no longer look alike.
    - DONE in 0.24: his men: volunteers in free villages, medic, scout and gunner, up to five of them, "attack together", "cover me", "hold fire".
+   - DONE in 0.25: three officers with a name and a habit (hunter in Tizi, marksman at the airfield, heavy man in Bahra); who escapes comes back stronger; beside the roads: wounded men, false ones, broken-down trucks.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

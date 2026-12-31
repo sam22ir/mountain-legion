@@ -276,6 +276,10 @@ func _cards() -> void:
 	g._parked[0]["seen"] = true
 	g.convoy.plan(10.0)
 	g.convoy.known = true
+	for w: String in Officers.ORDER:
+		g.officers.all[w].known = true
+		g.officers.all[w].level = 1
+		g.chart.find(Officers.HOME[w], true)
 	g.stash = {"at": g.data.on_ground(Vector3(-20, 0, 20)), "bag": Bag.make(4), "stash": true, "mine": false}
 	g.leave_pile(g.data.on_ground(Vector3(-30, 0, 60)), Bag.make(4, [["bread", 1]]), true)
 	g.crowd[4]["thief"] = true

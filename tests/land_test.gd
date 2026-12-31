@@ -1103,6 +1103,8 @@ func _give() -> void:
 	h.global_position = men[0].global_position + Vector3(1.0, 0.1, 0)
 	await wait(0.4)
 	ok("he can be asked", g.action.get("key", "") == "do_ask", g.action.get("key", ""))
+	for w: String in Officers.ORDER:
+		g.officers.all[w].known = true
 	g.act()
 	await wait(2.0)
 	ok("and tells how many hold the nearest place", g.told_t > 50.0 and g.spies.size() == 1, g.spies)

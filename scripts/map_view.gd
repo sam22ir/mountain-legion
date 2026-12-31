@@ -381,6 +381,10 @@ func _land_signs() -> void:
 				_add("target", at, {"id": k})
 		if g.convoy.active() and (g.convoy.known or g.convoy.phase == Convoy.WAITING or g.convoy.truck != null):
 			_add("convoy", g.convoy.here())
+		for w: String in Officers.ORDER:
+			var at := g.officers.at(w)
+			if at != Vector3.INF:
+				_add("boss", at, {"id": w})
 	for z: String in g._flags:
 		if chart.knows(z):
 			_add("place", g._flags[z], {"id": z, "off": Vector2(10, -18)})
@@ -565,7 +569,7 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 			_draw_men(s.men, at)
 		"past":
 			var q: Dictionary = s.past
-			var c := Color(LEAF if q.what in ["freed", "held", "blown", "convoy", "rescued"] else GREY, 0.85)
+			var c := Color(LEAF if q.what in ["freed", "held", "blown", "convoy", "rescued", "boss"] else GREY, 0.85)
 			_mark(at + Vector2(0, 0), PAST_ICON.get(q.what, "star"), c, 11.0)
 			_tag(at + Vector2(0, 23), Tr.t("m_day_n") % chart.day_of(q.t), Color(c, 1.0).darkened(0.2), 1, 16)
 		"friend":
@@ -597,6 +601,9 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 			_tag(at + Vector2(0, 24), Tr.t("legend_" + s.kind), BLOOD.darkened(0.25), 6)
 		"target":
 			_draw_target(s.id, at)
+		"boss":
+			_mark(at, Officers.ICON[s.id], BLOOD.darkened(0.15), 15.5)
+			_tag(at + Vector2(0, 28), (game as Land).officers.called(s.id), BLOOD.darkened(0.25), 7)
 		"convoy":
 			_mark(at, "truck", BLOOD)
 			_tag(at + Vector2(0, 28), Tr.t("legend_convoy"), BLOOD.darkened(0.25), 6)
@@ -614,7 +621,7 @@ static func house_sign(on: CanvasItem, at: Vector2, state: Dictionary, r: float)
 		on.draw_circle(at + Vector2(r, -r), 3.2, SAND, true, -1.0, true)
 
 
-const PAST_ICON := {"fell": "hard", "freed": "flag", "held": "guard", "lost": "bad", "blown": "charge", "convoy": "truck", "rescued": "men"}
+const PAST_ICON := {"fell": "hard", "freed": "flag", "held": "guard", "lost": "bad", "blown": "charge", "convoy": "truck", "rescued": "men", "boss": "boss"}
 
 
 static func pin_sign(on: CanvasItem, tip: Vector2, k := 1.0) -> void:

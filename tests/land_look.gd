@@ -295,6 +295,76 @@ func _ready() -> void:
 		g.states.east.own = "other"
 		g.camp = {"at": Vector3(-396, 4, 296), "yaw": 0.0, "chest": Bag.make(28)}
 		main._map()
+	elif todo.begins_with("bossmap"):
+		for w: String in Officers.ORDER:
+			g.officers.all[w].known = true
+			g.chart.find(Officers.HOME[w], true)
+		g.officers.all.hound.state = "away"
+		g.officers.all.wall.level = 1
+		g.officers.all.wall.times = 1
+		main._map()
+		await get_tree().create_timer(0.6).timeout
+		var m: MapScreen = main.menu.find_children("*", "MapScreen", true, false)[0]
+		if o.has("tasks"):
+			m._turn("tasks")
+		else:
+			m.view._find_signs()
+			for q: Dictionary in m.view.signs:
+				if q.kind == "boss" and q.id == "wall":
+					m._tapped(q)
+	elif todo.begins_with("boss"):
+		# boss:hound|eye|wall
+		var w := todo.get_slice(":", 1)
+		var at := g.hero.global_position * Vector3(1, 0, 1) + Vector3(3.0, 0, -8.5 if w != "eye" else -11.0)
+		var b := g.officers.make(w, at, [], PI)
+		if w == "hound":
+			g._dog(b)
+		for i in 2:
+			g._soldier(at + Vector3(i * 6 - 3, 0, 2), [] as Array[Vector3], PI, "rifle", "soldier")
+		b.alert(g.hero.global_position, g.hero)
+		g.hero.max_hp = 900.0
+		g.hero.hp = 900.0
+		await get_tree().create_timer(float(o.get("for", "2.4"))).timeout
+		if w == "eye":
+			for i in 90:
+				if b.glint > 0.55:
+					break
+				await get_tree().create_timer(0.1).timeout
+	elif todo.begins_with("poses"):
+		var i := 0
+		for c: String in ["sit", "tired", "sit_loop", "lie"]:
+			if not i < 2:
+				break
+			var q := g._stranger({"id": 970 + i, "called": c, "who": ["drifter_b", "farmer"][i], "temper": 0, "bond": "calm", "trust": 0, "bag": [12, []], "gun": "", "hp": 100.0, "met": true, "at": g.hero.global_position + Vector3(i * 1.8 - 1.0, 0, -1.8), "trail": PackedVector2Array(), "trail_i": 0, "stay": Vector3.INF})
+			q.set_meta("lying", true)
+			q.figure.stay(c)
+			i += 1
+		for w: String in Officers.ORDER:
+			var b := g.officers.make(w, g.hero.global_position * Vector3(1, 0, 1) + Vector3(i * 1.7 - 5.4, 0, 1.6), [], 0.4)
+			b.fixed = true
+			b.foe = null
+			b.set_physics_process(false)
+			i += 1
+		var c := Camera3D.new()
+		c.fov = 30.0
+		add_child(c)
+		await get_tree().create_timer(1.5).timeout
+		c.global_position = g.hero.global_position + Vector3(0, 6.5, 9.5)
+		c.look_at(g.hero.global_position + Vector3(0, 0.6, 0))
+		g.hud.visible = false
+		c.make_current()
+	elif todo.begins_with("road"):
+		# road:hurt|trap|truck
+		for q in g.crowd:
+			q["gone"] = 999.0
+		var k := todo.get_slice(":", 1)
+		var c := g.hero.global_position + Vector3(2.5, 0, -7.5)
+		g.roadside.count = {"truck": 1, "hurt": 0, "trap": 2}[k]
+		g.roadside.set_down(k, g.data.on_ground(c), 0.4)
+		await get_tree().create_timer(2.6).timeout
+		if o.has("open"):
+			g.roadside.spring()
+			await get_tree().create_timer(1.0).timeout
 	elif todo.begins_with("men"):
 		# men, men:orders (the words open), men:attack, men:down
 		g.front.fame = 9

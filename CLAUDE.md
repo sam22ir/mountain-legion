@@ -154,6 +154,11 @@
   trades: medic (`_heals`: lifts the fallen, binds wounds, one cloth each), scout (`_scouts` marks through `Scout.mark`), gunner (`Stranger.steady`, the only one who wants the `lmg`). Orders (`ORDERS`, a row under the ready phrases): "attack" = everybody creeps up on another man and waits, `shot()` is called by `Land.noise`;
   "cover" = `Comrade.eager`; "hold fire" = `Comrade.hold_fire`. While `leads()` says true a man does nothing else. `LandHud._men` draws them in a row under the task; `ward_sign()` is only for the chapters now. New Darija lines without a voice: `r_free`.
 
+- 0.25 (1 Jan 2027): `officer.gd` (`Officer extends Soldier`, `HABITS`: hound, eye, wall) = how each fights and when he runs (`leaves`); `officers.gd` (`Land.officers`) = where each is (`all[w].state`: home, away, dead), `HOME`, the hunt (`_set_out`, `_track`), what he carries, names for three seasons (`o_<habit>_<n>`).
+  Whoever gets away (`escaped`) comes back with a level more. He is never `yielded`. Bodies: `tools/blender/dress_officers.py` (needs only bpy; hats, cloaks and coats made there on the same bones). `Officer.glint` = the marksman's light, drawn by `LandHud._officer`: at least a second before every shot.
+  `roadside.gd` (`Land.roadside`): one thing at a time beside a road (`DECK`): a wounded man (blood under him: `_bleed`), a trap (no blood, three men `hidden`), a broken truck (`Ride.broken`, 3 parts). The metas `lying` and `hidden` keep a `Stranger` still (`Stranger.think`); a paused `_physics_process` does not: `Game` wakes people itself.
+  `LandHud.call_out` = a banner that becomes one line at the top while there is a fight. `Game.turn_to_fire` limits strangers too. No voices yet: `r_hurt`, `r_hurt2`, `r_pay`, `r_secret`, `r_trap`, `r_caught`. Sounds `steel`, `glint`: `tools/audio/make_small.py`.
+
 ## Check
 
 ```
@@ -170,6 +175,7 @@ godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # ea
 godot --headless --fixed-fps 60 res://tests/ruse_test.tscn                  # uniform, traps, binoculars, scope, silent pistol (-- only=uniform,traps,road,glass,guns,keep)
 godot --headless --fixed-fps 60 res://tests/sites_test.tscn                 # fort, mill, cave, lighthouse, waterfall (-- only=fort,mill,cave,light,fall,keep)
 godot --headless --fixed-fps 60 res://tests/men_test.tscn                   # volunteers, trades, orders (-- only=join,trades,orders,keep)
+godot --headless --fixed-fps 60 res://tests/boss_test.tscn                  # the three officers and the roads (-- only=posts,hound,eye,wall,flight,search,hurt,trap,truck,store)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn

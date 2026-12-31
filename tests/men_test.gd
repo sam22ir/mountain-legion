@@ -147,11 +147,18 @@ func _orders() -> void:
 	await wait(0.2)
 	ok("his shot is the sign", g.men.plan == "" and all.all(func(c: Stranger) -> bool: return c.prey != null))
 	await wait(28.0)
+	if foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and f.alive).size() > 1:
+		for c: Variant in all:
+			print("LOG man ", [c.called, c.hp, c.bleed, c.gun, c.in_mag, c.prey, c.foe, c.hold_at, c.global_position - h.global_position] if is_instance_valid(c) else "gone")
+		for f: Variant in foes:
+			print("LOG foe ", [f.hp, f.alive, f.mood, f.global_position - h.global_position] if is_instance_valid(f) else "gone")
 	ok("together they win it", foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and f.alive).size() <= 1, foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and f.alive).size())
 	alone()
 	disband()
 	await wait(0.3)
 	all = [friend("gunner"), friend("", "rifle", Vector3(-2, 0, 1))]
+	for c: Stranger in all:
+		c.hp = 900.0
 	h.armour = 0.0
 	var f := man(20.0)
 	f.hp = 4000.0

@@ -79,6 +79,11 @@ func aimed_at() -> bool:
 func hear_words(key: String) -> void:
 	if bleed >= 0.0 or not alive:
 		return
+	if has_meta("lying"):
+		land.roadside.asked(self, key)
+		return
+	if has_meta("hidden"):
+		return
 	var h := game.hero
 	met = true
 	_watch = 0.0
@@ -346,6 +351,12 @@ func _nearest_army() -> Person:
 
 func think(delta: float) -> void:
 	words_t = maxf(words_t - delta, 0.0)
+	if has_meta("lying") or has_meta("hidden"):
+		# Beside a road (Roadside): he stays as he is until something happens.
+		want = Vector3.ZERO
+		low = has_meta("hidden")
+		aiming = false
+		return
 	if bond == "ally":
 		if not land.men.leads(self, delta):
 			super(delta)
@@ -588,7 +599,7 @@ func _war(delta: float) -> void:
 		return
 	if absf(wrapf(aim_yaw - yaw_of(foe.global_position - global_position), -PI, PI)) > 0.12:
 		return
-	if foe == game.hero and (shown < 0.4 or not game.plain(chest())):
+	if foe == game.hero and (shown < 0.4 or not game.plain(chest()) or not game.turn_to_fire(self)):
 		return
 	focus = 0.75
 	if shoot_at(foe.chest(), game.level("miss") + d * 0.12 + foe.speed_flat() * 0.8 + (1.6 if foe.ducked() else 0.0)):

@@ -534,7 +534,7 @@ func _aim(mouse: bool, delta: float) -> void:
 ## Behind a man who has not noticed, close, with the gun on him: he gives up without a shot.
 func _threaten(delta: float) -> void:
 	var s := target as Soldier
-	if s == null or s is Dog or trigger or s.mood == Soldier.Mood.FIGHT or s.kind == "gunner" or s.seated or s.yielded or figure.hold._aim < 0.8 or game.pressed():
+	if s == null or s is Dog or s is Officer or trigger or s.mood == Soldier.Mood.FIGHT or s.kind == "gunner" or s.seated or s.yielded or figure.hold._aim < 0.8 or game.pressed():
 		_hold_up = 0.0
 		return
 	var to := (global_position - s.global_position) * Vector3(1, 0, 1)

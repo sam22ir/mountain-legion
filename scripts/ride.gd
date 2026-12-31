@@ -30,6 +30,9 @@ var _bump := 0.0
 var _rev := -1.0
 ## Led along a line (convoy.gd says where it is): nothing at the side of the road holds it up.
 var led := false
+## It has to be mended before it goes anywhere.
+var broken := false
+var _smoke: Node3D
 ## Whom it has just hit, and when: once is enough.
 var _hit := {}
 
@@ -43,6 +46,7 @@ static func make(g: Land, k: String, n: int, saved: Dictionary) -> Ride:
 	r.fuel = saved.get("fuel", 0.0)
 	r.trunk = Bag.back(saved.trunk) if saved.has("trunk") else Bag.make(KINDS[k].room)
 	r.yaw = saved.get("yaw", 0.0)
+	r.broken = saved.get("broken", false)
 	r.position = saved.at
 	return r
 
@@ -98,6 +102,10 @@ func _ready() -> void:
 		_hum.stop()
 	body.rotation.y = yaw
 	_settle(1.0)
+	if broken:
+		_smoke = game.fx.smoulder(Vector3.ZERO, 0.8)
+		_smoke.reparent(self, false)
+		_smoke.position = Basis(Vector3.UP, yaw) * Vector3(0, 1.1, -float(k.size.z) * 0.36)
 
 
 func name_key() -> String:
@@ -159,6 +167,12 @@ func throw_out(p: Person) -> void:
 	p.global_position = _beside(maxi(i, 0)) + Vector3(0, 0.05, 0)
 	p.reset_physics_interpolation()
 	_emptied()
+
+
+func mend() -> void:
+	broken = false
+	if is_instance_valid(_smoke):
+		_smoke.queue_free()
 
 
 ## Smoke from under it for a while, and an empty tank.

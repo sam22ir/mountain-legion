@@ -85,7 +85,7 @@ static func renew(saved: Dictionary) -> Dictionary:
 		half[w] = float(f.learnt[w]) * 0.5
 	k["front"] = {"season": int(f.get("season", 1)) + 1, "began": day, "learnt": half, "fame": f.get("fame", 0)}
 	k.clock = day
-	for w: String in ["states", "spies", "emptied", "war", "convoy", "wake", "won", "at"]:
+	for w: String in ["states", "spies", "emptied", "war", "convoy", "wake", "won", "at", "officers"]:
 		k.erase(w)
 	k["crowd"] = k.get("crowd", []).filter(func(q: Dictionary) -> bool: return q.bond == "ally")
 	var n := 0
@@ -569,6 +569,7 @@ func lines() -> Array:
 			out.append([Tr.t("f_down") % [Tr.t("t_" + TARGETS[k].thing), maxi(int(REBUILD - g.clock + float(broken[k])), 0)], 1])
 	if TARGETS.keys().any(works):
 		out.append([Tr.t("f_stars"), 0])
+	out.append_array(g.officers.lines())
 	for w: String in LESSONS:
 		if level(w):
 			out.append([Tr.t("l_" + w), -1])
