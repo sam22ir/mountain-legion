@@ -440,6 +440,14 @@ func _hand_over(r: Ride) -> void:
 
 # ---------------------------------------------------------------- stopped
 
+## Whoever fell and has been cleared away since is no longer of the crew.
+func _count() -> void:
+	for i: int in crew.duplicate():
+		if not is_instance_valid(men.get(i)):
+			crew.erase(i)
+			men.erase(i)
+
+
 func _halt(delta: float) -> void:
 	_steer(delta, true)
 	var fast := 0.0
@@ -450,9 +458,10 @@ func _halt(delta: float) -> void:
 	if fast > 0.6 or _off > 0.0:
 		return
 	_off = 0.14
+	_count()
 	for i: int in crew:
-		var m: Soldier = men.get(i)
-		if is_instance_valid(m) and m.alive and m.ride:
+		var m: Soldier = men[i]
+		if m.alive and m.ride:
 			m.ride.leave(m)
 			m.post([m.global_position] as Array[Vector3], m._yaw)
 			if m.mood != Soldier.Mood.FIGHT:
@@ -510,6 +519,10 @@ func _climb(delta: float) -> void:
 		return
 	_mount_t += delta
 	var all := true
+	_count()
+	if crew.is_empty():
+		phase = FIGHT
+		return
 	for i: int in crew:
 		var m: Soldier = men[i]
 		if m.ride:

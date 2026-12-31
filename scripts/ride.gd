@@ -105,6 +105,8 @@ func name_key() -> String:
 
 
 func driven() -> bool:
+	while riders.size() and not is_instance_valid(riders[0]):
+		riders.remove_at(0)
 	return riders.size() > 0
 
 

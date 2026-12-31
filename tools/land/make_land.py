@@ -43,8 +43,8 @@ RIVER = CubicSpline([-513, -470, -380, -250, -120, -30, 80, 200, 340, 420, 513],
 ROADS = [  # points, half width, how deep the wheels have cut
     ("main", [(60, 384), (60, 330), (60, 285), (60, 250), (52, 205), (24, 150), (0, 96), (-12, 40), (-22, -4), (-22, -60), (-2, -110), (50, -160), (110, -200), (190, -228), (240, -244), (255, -262), (255, -284)], 3.2),
     ("coast", [(60, 330), (-10, 330), (-60, 322), (-110, 334), (-148, 340), (-172, 340), (-215, 346), (-262, 358), (-300, 366), (-330, 366)], 2.6),
-    ("west", [(-22, -30), (-70, -26), (-118, -26), (-138, -30), (-162, -30), (-205, -34), (-250, -10), (-300, 2), (-326, 40), (-344, 120), (-352, 200), (-346, 290), (-330, 366)], 2.4),
-    ("north", [(-300, 2), (-322, -60), (-318, -150), (-290, -230), (-270, -300), (-270, -316)], 2.2),
+    ("west", [(-22, -30), (-70, -26), (-118, -26), (-138, -30), (-162, -30), (-205, -34), (-250, -10), (-295, 3), (-326, 40), (-344, 120), (-352, 200), (-346, 290), (-330, 366)], 2.4),
+    ("north", [(-295, 3), (-322, -60), (-318, -150), (-290, -230), (-270, -300), (-270, -316)], 2.2),
     ("east", [(60, 285), (128, 285), (170, 250), (225, 200), (280, 140), (318, 84), (332, 82), (356, 50), (352, -30), (338, -110), (318, -180), (285, -236), (255, -258)], 2.6),
     ("ridge", [(-270, -316), (-228, -330), (-175, -340), (-119, -340), (-70, -318), (-10, -276), (50, -238), (110, -200)], 1.7),
     ("light", [(225, 200), (290, 262), (340, 330), (380, 388), (396, 412)], 1.5),
@@ -151,6 +151,35 @@ wet_river = (off < 4.4) & (h < water + 0.02) & (Z < 445)
 # Roads lie level from side to side and never climb steeply.
 road, road_d = np.zeros((N, N), np.float32), np.full((N, N), 99.0, np.float32)
 LINES = {}
+
+
+def round_houses(q, wide):
+    """Bends a road out of the way of the houses: nobody builds in the middle of one, and a convoy must come through."""
+    was = q.copy()
+    for turn in range(400):
+        push = np.zeros_like(q)
+        for n, x, z, deg, zone in HOUSES:
+            w, d = (B[n]["w"], B[n]["d"]) if deg % 180 == 0 else (B[n]["d"], B[n]["w"])
+            r = wide + (0.6 if n == "post" else 1.3)
+            a, b = w / 2 + r - np.abs(q[:, 0] - x), d / 2 + r - np.abs(q[:, 1] - z)
+            m = (a > 0) & (b > 0)
+            if not m.any():
+                continue
+            # The whole house on one side of the road: the side where it bends least.
+            i = np.flatnonzero(m); t = q[min(i[-1] + 3, len(q) - 1)] - q[max(i[0] - 3, 0)]
+            across = np.array([-t[1], t[0]]) / (np.hypot(*t) + 1e-6)
+            side = np.sign(((q[m] - (x, z)) @ across).mean()) or 1.0
+            push[m] += across * side * 0.25
+        if not push.any():
+            break
+        push[:4] = push[-4:] = 0
+        q = q + push
+        k = q.copy(); k[1:-1] = q[1:-1] * 0.4 + (q[:-2] + q[2:]) * 0.3
+        moved = gaussian_filter((np.hypot(*(q - was).T) > 0.05).astype(float), 6)[:, None].clip(0, 1)
+        q = q * (1 - moved) + k * moved
+    return q
+
+
 for name, pts, wide in ROADS:
     p = np.array(pts, float)
     t = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
@@ -161,6 +190,10 @@ for name, pts, wide in ROADS:
         q = lin * 0.45 + q * 0.55 if name != "main" else np.where((lin[:, 1] > 245)[:, None], lin, lin * 0.45 + q * 0.55)
     else:
         q = np.stack([np.interp(s, t, p[:, 0]), np.interp(s, t, p[:, 1])], 1)
+    if name not in ("runway", "quay", "back"):
+        n0 = q.copy(); q = round_houses(q, wide)
+        if np.hypot(*(q - n0).T).max() > 0.3:
+            print("bent", name, round(float(np.hypot(*(q - n0).T).max()), 1), "m")
     LINES[name] = q
     if name == "runway":
         continue
@@ -289,7 +322,7 @@ for x, z in PIERS:
     blocked[int(396 - O):int(410 - O), int(x - 1 - O):int(x + 2 - O)] = 0
 for n, x, z, d in (("boat_a", 23.4, 402, 4), ("boat_b", 23.5, 408, -6), ("boat_b", 56.4, 403, 176), ("boat_a", 103.6, 405, 8), ("boat_a", 96.4, 402, 184), ("boat_b", 78, 407, 60)):
     thing(n, x, z, d, 1.0, 0, -0.32)
-for x, z, d in ((49.5, 281, 0), (70, 289.5, 0), (108, 330, 90), (4, 330, 90)):
+for x, z, d in ((49.5, 281, 0), (70, 289.5, 0), (108, 330, 90), (4, 333.4, 90)):
     thing("bags_a", x, z, d)
 thing("flag", 72, 333)
 thing("water_tower", 122, 262)
@@ -535,6 +568,15 @@ for name, pts, wide in ROADS:
     k = np.exp(-((d - 0.85) / 0.36) ** 2) * (1 - big(pave)) * 0.8
     detail[..., 2] = np.maximum(detail[..., 2], k)
 Image.fromarray((detail.clip(0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(ROOT, "world", "detail_land.png"))
+
+# ---- The banks reach under the first planks of the bridges ----
+# The planks end 5.36 m from the middle. Where the earth stops before that there is a hole before a wall, and nobody comes across: tests/bridge.tscn.
+# Done after the plants, so that no tree moves because of it.
+for bx, bz in BRIDGES:
+    h = np.where((np.abs(Z - bz) < 3.2) & (np.abs(X - bx) < 13) & (np.abs(X - bx) > 4.6), lvl[bz - O] + 1.73, h).astype(np.float32)
+    gz2, gx2 = np.gradient(h)
+    steep = (gx2 ** 2 + gz2 ** 2 > 1 / 0.72 ** 2 - 1) & (np.abs(X - bx) < 8) & (np.abs(Z - bz) < 5) & (np.abs(Z - bz) > 1.5)
+    blocked[steep] = 1
 
 # ---- Burnt out cars beside the roads. After the plants, so that no tree moves because of them. ----
 W = np.random.default_rng(77)

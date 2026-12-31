@@ -5,7 +5,11 @@ Suggested by Claude on 31 Dec 2026, after 0.16. Samir asked to keep all of them.
 ## First: a guide for the first hour
 The open land has many systems and a new player gets lost. One thing at a time, when it is needed.
 
-## Next: his men
+## Before the men (he asked on 31 Dec 2026 what else could be added first)
+Told to him: A. more ways to win a fight (the list of 0.21 below); B. a road that surprises (broken-down truck, wounded stranger, false call for help, officers with a name who come back);
+C. food he makes himself (fishing from the piers, hunting, cooking at the fire); D. a guide for the first hour. Advice: A first, with D as a small part of it.
+
+## After that: his men
 He asked on 31 Dec 2026 whether men can be recruited, and wants to think about it after 0.20. Told to him:
 1. Recruits from a free village. 2. Prisoners to rescue who then join. 3. A bigger group, up to 5, if the phone can. 4. Roles: medic, scout, gunner. 5. "Attack together" and "Cover me".
 

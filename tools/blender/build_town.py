@@ -274,8 +274,8 @@ def shop():
             for q in (-0.42, 0.05, 0.40):
                 if (q * 100 + y * 10 + zz) % 3 < 1.7:
                     b.put("it_can", i - 0.05, -zz + 1.0 + q, 60 + q * 200 + y * 90, y + 0.01)
-    b.put("shelf", 1.2, -3.5, 0, solid=SHELF, holds="shop"); b.put("shelf", 2.8, -3.5, 0, solid=SHELF); b.put("sack_bag", 3.3, 2.8, 20); b.put("sack_bag", 3.2, 2.4, 75, 0.2); b.put("crate_wood", -3.2, 3.2, 186, solid=(0.4, 0.3, 0.6), holds="crate"); b.put("it_can", 1.0, 0.0, 30, 1.03)
-    b.find(2.2, 0.0, "shop", 1.03); b.find(2.6, -3.45, "shop", 0.96)
+    b.put("shelf", 0.1, -3.5, 0, solid=SHELF, holds="shop"); b.put("shelf", -1.4, -3.5, 0, solid=SHELF); b.put("sack_bag", 3.3, 2.8, 20); b.put("sack_bag", 3.2, 2.4, 75, 0.2); b.put("crate_wood", -3.2, 3.2, 186, solid=(0.4, 0.3, 0.6), holds="crate"); b.put("it_can", 1.0, 0.0, 30, 1.03)
+    b.find(2.2, 0.0, "shop", 1.03); b.find(-1.4, -3.45, "shop", 0.96)
     z = b.upper([[2, 6], [4], [2, 6], [4]])
     b.gable(z, along="y"); b.done()
 

@@ -122,6 +122,8 @@
   a letter calls `hide_stash()`: a pile with `buried` that must be dug up (`_dig`). The map: `Land.house_state()`, sign "house", layer "searched"; it knows only locks he stood before (`seen_locks`).
   The three guns that are not the scan are made in `build_items.py` (`pistol`, `smg`, `lmg`), then `make_ui.py` for their outlines. Wrecks are the driving cars burnt (`build_items.py wreck_a wreck_b`), set down after the plants so that no tree moves.
   An imported model brings its own "dark" with it: rename old materials before making one the bake must know by name.
+- After 0.20 (31 Dec 2026): Samir could not get onto a bridge "because it is high". The three bridges of the open land had a hole of 70 cm before their planks, and no test saw it, because the bot is set down further on when it is stuck.
+  `tests/bridge.tscn` now walks with real feet over every bridge (and drives), along every road, onto the piers, through all 191 doors, and asks for every way of a convoy: run it after every `make_land.py`. Roads bend round houses by `round_houses()`.
 
 ## Check
 
@@ -133,6 +135,7 @@ godot --headless --fixed-fps 60 res://tests/night.tscn                     # eac
 godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
+godot --headless --fixed-fps 60 res://tests/bridge.tscn                     # bridges, roads, piers, doors: nothing stands in his way
 godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # each rule of the map (-- only=ink,men,scout,cards)
 godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open,locks,outside,finds,map)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
