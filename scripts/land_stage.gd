@@ -10,11 +10,13 @@ const TILE := 32.0
 const BUDGET := 1500
 ## How high something solid stands. What is not in here is shaped like its model, or is not solid.
 const HIGH := {"tent_a": 2.0, "tent_b": 2.4, "truck": 2.5, "well": 0.85, "bags_a": 1.0, "wall_a": 1.02, "wall_b": 0.9, "mast": 3.0, "flag": 1.0, "haystack": 1.6, "woodpile": 0.8, "washing": 0.3, "cart": 0.9,
-	"grave": 0.4, "pen": 0.4, "fountain": 1.0, "stall_a": 0.95, "stall_b": 0.95, "fuel": 1.4, "lighthouse": 12.0, "street_lamp": 3.0, "bench": 0.8, "crate_wood": 0.75, "crate_ammo": 0.5, "barrel": 0.9, "cactus_a": 1.2, "cactus_b": 0.9, "wreck_a": 1.1, "wreck_b": 1.9}
+	"grave": 0.4, "pen": 0.4, "fountain": 1.0, "stall_a": 0.95, "stall_b": 0.95, "fuel": 1.4, "lighthouse": 12.0, "street_lamp": 3.0, "bench": 0.8, "crate_wood": 0.75, "crate_ammo": 0.5, "barrel": 0.9, "cactus_a": 1.2, "cactus_b": 0.9, "wreck_a": 1.1, "wreck_b": 1.9,
+	"fort_wall": 2.7, "fort_tower": 4.6, "blocks": 1.7, "minecart": 1.0, "net_rack": 1.8, "granary": 3.0, "hay_rack": 1.9, "kiln": 2.7, "hives": 0.9, "derrick": 5.0}
 const HALF := {"tent_a": [1.9, 2.6], "tent_b": [2.4, 3.3], "truck": [1.25, 3.4], "well": [1.05, 1.05], "bags_a": [1.45, 0.40], "wall_a": [2.05, 0.35], "wall_b": [2.05, 0.35], "mast": [0.45, 0.45], "flag": [0.2, 0.2], "haystack": [1.2, 1.2], "woodpile": [0.9, 0.6],
 	"washing": [2.2, 0.1], "cart": [1.1, 1.6], "grave": [0.5, 1.1], "pen": [2.0, 0.12], "fountain": [2.0, 2.0], "stall_a": [1.3, 0.55], "stall_b": [1.3, 0.55], "fuel": [1.2, 0.4], "lighthouse": [2.1, 2.1], "street_lamp": [0.12, 0.12], "bench": [0.5, 0.2],
-	"crate_wood": [0.4, 0.4], "crate_ammo": [0.62, 0.32], "barrel": [0.3, 0.3], "cactus_a": [0.7, 0.5], "cactus_b": [0.5, 0.4], "wreck_a": [0.8, 1.7], "wreck_b": [1.1, 3.1]}
-const SHAPED := ["bridge", "pier", "tower", "plane", "house_ruin_a", "house_ruin_b", "house_ruin_c", "boulder_a", "boulder_b", "boulder_c", "boulder_d", "dead_trunk", "stump", "cliff_a", "water_tower", "boat_a", "boat_b"]
+	"crate_wood": [0.4, 0.4], "crate_ammo": [0.62, 0.32], "barrel": [0.3, 0.3], "cactus_a": [0.7, 0.5], "cactus_b": [0.5, 0.4], "wreck_a": [0.8, 1.7], "wreck_b": [1.1, 3.1],
+	"fort_wall": [3.0, 0.55], "fort_tower": [2.0, 2.0], "blocks": [1.4, 0.5], "minecart": [0.5, 0.75], "net_rack": [1.9, 0.15], "granary": [1.1, 1.1], "hay_rack": [1.7, 0.5], "kiln": [1.6, 1.6], "hives": [1.8, 0.35], "derrick": [0.3, 0.3]}
+const SHAPED := ["bridge", "pier", "tower", "plane", "house_ruin_a", "house_ruin_b", "house_ruin_c", "boulder_a", "boulder_b", "boulder_c", "boulder_d", "dead_trunk", "stump", "cliff_a", "water_tower", "boat_a", "boat_b", "fort_gate"]
 ## Whose leaves are thinned for their shadow.
 const TREES := ["pine", "olive", "oak", "cypress", "poplar"]
 ## Grass and the like: no shadow of its own, and fewer of it on a slower phone.

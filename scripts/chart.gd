@@ -352,7 +352,7 @@ func capture() -> void:
 			for n in 2:
 				warm(Vector3(line[i].x, 0, line[i].y), 0.35, n)
 	for i in 2:
-		var z := unknown(g.hero.global_position, ["village", "post", "town", "base"])
+		var z := unknown(g.hero.global_position, ["village", "post", "town", "base", "fort", "quarry"])
 		if z != "":
 			report(z)
 	count += 1

@@ -15,6 +15,9 @@ const WIDE := 13.0
 
 var g: Land
 var on := false
+## He looks from the top of the lighthouse: farther, and without binoculars.
+var top := false
+var _head := 0.0
 var at := Vector3.ZERO
 var reach := FAR
 ## instance id -> {who, left}
@@ -25,7 +28,7 @@ var _off := 0.0
 
 
 func may() -> bool:
-	return g.pack.count("binoculars") > 0 and g.riding == null and g.hero.alive and not g.talking
+	return (top or g.pack.count("binoculars") > 0) and g.riding == null and g.hero.alive and not g.talking
 
 
 func toggle() -> void:
@@ -51,8 +54,23 @@ func toggle() -> void:
 func put_away() -> void:
 	if on:
 		on = false
+		if top:
+			top = false
+			g.hero.figure.visible = true
 		_held.clear()
 		Sfx.ui("tap")
+
+
+func from_top(at_: Vector3) -> void:
+	top = true
+	_head = at_.y + 12.5
+	on = true
+	_off = 0.0
+	reach = Sites.TOP_EYE * lerpf(1.0, 0.7, g.land.gloom) * lerpf(1.0, g.weather.dim(), 0.7)
+	at = g.data.on_ground(at_ + Vector3(-34, 0, -26))
+	g.hero.figure.visible = false
+	g.search.shut()
+	g.hint("h_top")
 
 
 ## Forty metres on the flat, more from a hill, less in the dark and in rain.
@@ -87,7 +105,7 @@ func tick(dt: float) -> void:
 	var flat := Vector2(o.x, o.z)
 	if h.look_stick.length() > 0.16:
 		# Finer near the middle of the ring.
-		flat += h.look_stick * h.look_stick.length() * PAN * dt
+		flat += h.look_stick * h.look_stick.length() * PAN * (2.0 if top else 1.0) * dt
 	flat = flat.normalized() * clampf(flat.length(), NEAR, reach)
 	at = g.data.on_ground(h.global_position + Vector3(flat.x, 0, flat.y))
 	if _off < 0.45:
@@ -101,6 +119,8 @@ func tick(dt: float) -> void:
 			if Vector2(q[0] - at.x, q[1] - at.z).length() < float(g.ground.zones[z].r) * 0.6 + 8.0:
 				g.chart.find(z, true)
 	var from := h.global_position + Vector3(0, 1.6, 0)
+	if top:
+		from.y = _head
 	for p in g.people:
 		if not p is Soldier or p is Dog or not p.alive:
 			continue

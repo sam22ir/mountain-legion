@@ -143,6 +143,13 @@
   `tests/land_perf.tscn` (needs a window) counts what nine places cost to draw; the story's village has 320,000 triangles and runs well on his phone: stay near that.
   Order after a change of the land: `make_land.py`, import, `fix_textures.py`, import, `bake_land.gd`, `dump_maps.gd`, `make_maps.py land`, import, `bridge.tscn`.
 
+- 0.23 (31 Dec 2026, late; he said "do 1 2 3 4", the list is in `docs/ideas.md`): places worth finding. Models: `tools/blender/build_sites.py` (run through `build_town.py [names]`), where they stand: `make_land.py` (`FORT`, `QUARRY`, `MILL`, `CAVE`, `LIGHT`, `FALL`, `HUTS`, `FORDS`; `SHUT` = where nothing grows).
+  Their rules: `sites.gd` (`Land.sites`): `cells` (who sits there; `TRADES` = medic, scout, gunner, kept as `trade` of the stranger), the key of the sergeant (`fort|...`) opens all three, crowbar is loud; freed men are entries of `crowd` with an id from 100 on;
+  `den` = the cave with his chest, never robbed; the lighthouse goes through `Scout.from_top()`; `hush()` = the waterfall covers steps. `Land.HELD` = kinds the army holds at the start; the fort and the quarry have no flag and do not count as villages.
+  The cave is a house whose "roof" is the hill. The water above the fall: `lvl` + `drop`; anything that asks for the river's height must not smooth over it.
+  Houses of a village: `STYLES` in `build_town.py` (`home_a_s` stone, `_m` clay, `_b` blue), plan in `PLANS` of `make_land.py`.
+  `tests/sites_test.tscn` plays all of it; `land_look.tscn -- "tour=name:x,z:cx,cy,cz:lx,ly,lz/..."` photographs many places in one run (`/tmp`-free: `out=` + name).
+
 ## Check
 
 ```
@@ -157,6 +164,7 @@ godot --headless --fixed-fps 60 res://tests/bridge.tscn                     # br
 godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # each rule of the map (-- only=ink,men,scout,cards)
 godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open,locks,outside,finds,map)
 godot --headless --fixed-fps 60 res://tests/ruse_test.tscn                  # uniform, traps, binoculars, scope, silent pistol (-- only=uniform,traps,road,glass,guns,keep)
+godot --headless --fixed-fps 60 res://tests/sites_test.tscn                 # fort, mill, cave, lighthouse, waterfall (-- only=fort,mill,cave,light,fall,keep)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn

@@ -643,6 +643,10 @@ func _tell_place(z: String, box: Control) -> Array:
 		_fact(box, "guard", Tr.t("m_arms") % [g.front.arms(z), Front.ARMS], Look.FRIEND if g.front.arms(z) else Look.ASH)
 		if int(g.clock / 24.0) > int(g.states[z].gift):
 			_fact(box, "chest", Tr.t("m_gift"), Look.GOAL)
+	if Tr.TEXT.has("m_%s_what" % kind):
+		_fact(box, kind, Tr.t("m_%s_what" % kind), Look.GOAL)
+	if kind == "fort" and g.sites.told:
+		_fact(box, "lock", Tr.t("cell_count") % [Sites.CELLS - g.sites.captives(), Sites.CELLS])
 	var j: Dictionary = g.front.jobs.get(z, {})
 	if j.get("state", "") == "on":
 		_fact(box, "job", g.front.words(z), Look.GOAL)
@@ -668,7 +672,7 @@ func _tell_place(z: String, box: Control) -> Array:
 		for k: String in finds:
 			_fact(box, FINDS[k], Tr.t("m_f_" + k))
 	_danger_here(chart.middle(z), box)
-	var word := Tr.t("own_" + own)
+	var word := Tr.t("own_" + own) if kind in Land.HELD else ""
 	return [chart.name_of(z), word, {"free": Look.FRIEND, "army": Look.SIGNAL.lightened(0.15)}.get(own, Look.ASH)]
 
 

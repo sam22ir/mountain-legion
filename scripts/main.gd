@@ -740,11 +740,11 @@ func _fallen(box: Control, kept: Dictionary) -> void:
 		n += 1
 		if n > 4 and b != "shore":
 			continue
-		var text := Tr.t("bed_" + b) if b in ["camp", "shore"] else Tr.t("bed_place") % Tr.t("z_" + b)
+		var text := Tr.t("bed_" + b) if b in ["camp", "shore", "den"] else Tr.t("bed_place") % Tr.t("z_" + b)
 		box.add_child(Parts.Row.new(text, func() -> void:
 			var k := kept.duplicate(true)
 			k["wake"] = b
-			play(k), {"loud": first, "pic": {"camp": "camp", "shore": "shore"}.get(b, "flag")}))
+			play(k), {"loud": first, "pic": {"camp": "camp", "shore": "shore", "den": "cave"}.get(b, "flag")}))
 		first = false
 	box.add_child(Parts.Row.new(Tr.t("to_title"), _title, {"line": false}))
 

@@ -76,6 +76,12 @@ func _ready() -> void:
 	await put(FIELD)
 	alone()
 	h._yaw = 0.0
+	await _run()
+	print("LOG ", name, " ", "PASSED" if bad == 0 else "%d FAILED" % bad)
+	get_tree().quit(bad)
+
+
+func _run() -> void:
 	if want("uniform"):
 		await _uniform()
 	if want("traps"):
@@ -88,8 +94,6 @@ func _ready() -> void:
 		await _guns()
 	if want("keep"):
 		await _keep()
-	print("LOG ruse_test ", "PASSED" if bad == 0 else "%d FAILED" % bad)
-	get_tree().quit(bad)
 
 
 func dress_up() -> void:

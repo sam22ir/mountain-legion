@@ -9,7 +9,7 @@ enum { COMMON, GOOD, RARE }
 const REFILL := 72.0
 const AGAIN := 0.6
 ## How dangerous a place is: the row of ODDS.
-const TIER := {"": 0, "farm": 0, "ruin": 0, "village": 1, "post": 2, "town": 2, "base": 3}
+const TIER := {"": 0, "farm": 0, "ruin": 0, "village": 1, "post": 2, "town": 2, "base": 3, "fort": 3, "quarry": 2, "mill": 0, "cave": 1, "light": 1, "fall": 2, "hut": 0}
 ## [good, rare], out of one.
 const ODDS := [[0.13, 0.012], [0.19, 0.025], [0.28, 0.055], [0.36, 0.11]]
 
@@ -38,10 +38,13 @@ const TABLES := {
 	"cart": [[0.56, 0.38, 0.06, 0.0], [["wood", 1.8, 1, 2, 0], ["dates", 1.0, 1, 1, 0], ["bread", 0.8, 1, 1, 0], ["rags", 1.4, 1, 1, 0], ["crowbar", 1.2, 1, 1, 1], ["flask", 1.2, 1, 1, 1], ["boots", 0.8, 1, 1, 1], ["charge", 1.0, 1, 1, 2], ["big_bag", 0.8, 1, 1, 2]]],
 	"stall": [[0.46, 0.44, 0.10, 0.0], [["dates", 2.0, 1, 1, 0], ["bread", 1.4, 1, 1, 0], ["cigarettes", 2.0, 1, 3, 0], ["rags", 1.2, 1, 1, 0], ["can", 1.6, 2, 2, 1], ["knife", 1.2, 1, 1, 1], ["flask", 1.0, 1, 1, 1], ["gold", 1.0, 1, 1, 2], ["medkit", 1.0, 1, 1, 2]]],
 	"wreck": [[0.12, 0.46, 0.34, 0.08], [["crowbar", 1.0, 1, 1, 0], ["scrap", 4.0, 1, 3, 0], ["rags", 1.0, 1, 1, 0], ["rounds", 1.2, 5, 10, 0], ["cigarettes", 0.8, 1, 2, 0], ["scrap", 2.0, 3, 5, 1], ["crowbar", 2.0, 1, 1, 1], ["fuel", 1.4, 1, 1, 1], ["boots", 0.6, 1, 1, 1], ["gun_parts", 1.6, 1, 1, 2], ["charge", 1.0, 1, 1, 2]]],
+	"blast": [[0.0, 0.10, 0.50, 0.40], [["scrap", 2.0, 1, 3, 0], ["charge", 2.6, 1, 1, 0], ["rags", 0.8, 1, 1, 0], ["charge", 9.0, 1, 2, 1], ["scrap", 1.4, 3, 4, 1], ["crowbar", 1.0, 1, 1, 1], ["charge", 4.0, 2, 3, 2], ["road_mine", 1.6, 1, 1, 2]]],
+	"granary": [[0.40, 0.50, 0.10, 0.0], [["bread", 2.6, 1, 2, 0], ["dates", 1.4, 1, 1, 0], ["rags", 0.8, 1, 1, 0], ["rifle", 1.0, 1, 1, 1], ["letter", 1.0, 1, 1, 1], ["bread", 1.6, 2, 3, 1], ["gold", 1.0, 1, 1, 2]]],
+	"hollow": [[0.0, 0.10, 0.50, 0.40], [["gold", 2.0, 1, 1, 0], ["cigarettes", 1.6, 4, 8, 0], ["rounds", 1.4, 15, 25, 0], ["gold", 2.6, 2, 3, 1], ["medkit", 1.4, 1, 1, 1], ["binoculars", 1.0, 1, 1, 1], ["grenade", 1.2, 2, 2, 1], ["scoped", 2.0, 1, 1, 2], ["silent", 2.0, 1, 1, 2], ["gun_parts", 2.0, 2, 3, 2], ["coat_thick", 1.0, 1, 1, 2]]],
 	"medbox": [[0.10, 0.62, 0.28, 0.0], [["rags", 3.0, 2, 3, 0], ["medkit", 3.0, 1, 1, 1], ["medkit", 1.0, 1, 1, 2]]],
 }
 ## What a kind of furniture holds, for the map: water and wood it finds by itself.
-const FINDS := {"kitchen": "food", "shop": "food", "basket": "food", "bedroom": "home", "hall": "home", "suitcase": "home", "medical": "medical", "medbox": "medical", "locker": "army", "ammo": "army", "footlocker": "army", "army_desk": "army", "tools": "garage", "barrel": "garage", "crate": "garage", "strongbox": "army"}
+const FINDS := {"kitchen": "food", "shop": "food", "basket": "food", "bedroom": "home", "hall": "home", "suitcase": "home", "medical": "medical", "medbox": "medical", "locker": "army", "ammo": "army", "footlocker": "army", "army_desk": "army", "tools": "garage", "barrel": "garage", "crate": "garage", "strongbox": "army", "blast": "army"}
 
 
 static func level_of(what: String) -> int:

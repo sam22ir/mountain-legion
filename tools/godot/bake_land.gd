@@ -19,6 +19,8 @@ func _initialize() -> void:
 	d.road = FileAccess.get_file_as_bytes(DIR + "road.bin")
 	d.region = FileAccess.get_file_as_bytes(DIR + "region.bin")
 	d.peaks = j.peaks
+	d.fall = j.fall
+	d.fords = j.fords
 	d.index = j.index
 	d.zones = j.zones
 	d.outdoor = j.outdoor
@@ -60,7 +62,7 @@ func _initialize() -> void:
 	for f: String in DirAccess.get_files_at("res://art/props"):
 		if f.begins_with("it_") and f.ends_with(".glb"):
 			models[f.get_basename()] = true
-	for n: String in ["mound", "trap_wire", "trap_mine", "jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
+	for n: String in ["jail_door", "mill_wheel", "mound", "trap_wire", "trap_mine", "jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
 		models[n] = true
 	for n: String in models:
 		_mesh(_model(n))
@@ -102,6 +104,7 @@ func _more_materials() -> void:
 	add.call("roof_clay", "surfaces/clay.jpg", "surfaces/clay_n.jpg", Color(1.30, 1.20, 1.06), 0.5, 0.95, 0.10, 1.0, 0.45)
 	add.call("concrete", "surfaces/concrete.jpg", "surfaces/concrete_n.jpg", Color(1.42, 1.38, 1.30), 0.40, 0.92, 0.12, 1.2)
 	add.call("rusted", "surfaces/tin.jpg", "surfaces/tin_n.jpg", Color(1.04, 1.02, 0.98), 0.7, 0.95, 0.10, 1.6, 0.18)
+	add.call("cave_rock", "surfaces/cliff.jpg", "surfaces/cliff_n.jpg", Color(1.05, 1.02, 0.98), 0.75, 0.95, 0.05, 1.8, 0.45)
 	# Leaves of the regions: oak, cypress, poplar, thorn.
 	for l: Array in [["leaf_oak", "bush_b", Color(0.66, 0.74, 0.46), Color(0.82, 0.80, 0.46), 0.012], ["leaf_cypress", "bush_a", Color(0.40, 0.52, 0.34), Color(0.47, 0.56, 0.34), 0.006],
 			["leaf_poplar", "bush_b", Color(1.02, 1.20, 0.60), Color(1.22, 1.18, 0.58), 0.016], ["leaf_thorn", "bush_a", Color(1.12, 1.02, 0.80), Color(1.34, 1.08, 0.74), 0.008]]:
@@ -153,3 +156,7 @@ func _more_materials() -> void:
 	r.set_shader_parameter("play", 0.35)
 	r.render_priority = -3
 	_keep("river", r)
+	var fall := r.duplicate() as ShaderMaterial
+	fall.set_shader_parameter("foam", 1.0)
+	fall.set_shader_parameter("play", 1.0)
+	_keep("fall_land", fall)

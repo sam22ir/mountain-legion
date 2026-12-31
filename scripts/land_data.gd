@@ -32,6 +32,10 @@ const WINDOW := 192
 ## Hills with a name: [x, y, z].
 @export var peaks: Dictionary = {}
 
+## The waterfall: x, the water above, z, the water below. The two fords: [x, z].
+@export var fall: Array = []
+@export var fords: Array = []
+
 const REGIONS := ["mountain", "dry", "farm", "river", "coast"]
 
 ## The corner of the window of known ways.

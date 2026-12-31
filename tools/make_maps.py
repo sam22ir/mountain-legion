@@ -249,12 +249,25 @@ def draw(w, pale=False):
         elif n == "tower":
             q = 1.9 if not land else 3.4
             box(x, z, q, q, 0, PAPER, wide=6); ln([(x - q, z - q), (x + q, z + q)], INK, 5); ln([(x - q, z + q), (x + q, z - q)], INK, 5)
+        elif n == "fort_wall":
+            c, s_ = math.cos(math.radians(th[3])), math.sin(math.radians(th[3]))
+            ln([(x - 3.0 * c, z + 3.0 * s_), (x + 3.0 * c, z - 3.0 * s_)], INK, 1.5 * k)
+        elif n in ("fort_tower", "kiln"):
+            a, b = P(x, z); q = (2.6 if n == "fort_tower" else 1.7) * k; dr.ellipse([a - q, b - q, a + q, b + q], fill=INK if n == "fort_tower" else (142, 128, 112), outline=INK, width=4)
+        elif n == "lighthouse":
+            a, b = P(x, z); q = 3.4 * k; dr.ellipse([a - q, b - q, a + q, b + q], fill=PAPER, outline=INK, width=8); q = 1.3 * k; dr.ellipse([a - q, b - q, a + q, b + q], fill=INK)
         elif n == "well":
             a, b = P(x, z); q = 1.4 * k; dr.ellipse([a - q, b - q, a + q, b + q], fill=WATER, outline=INK, width=6)
         elif n in ("boulder_a", "boulder_b", "boulder_c", "boulder_d"):
             a, b = P(x, z); q = 0.8 * k; dr.polygon([(a - q, b + q * .7), (a - q * .3, b - q), (a + q, b + q * .7)], fill=(142, 128, 112))
         elif n == "pier":
             box(x, z, 2, 9, 0, (214, 208, 192), wide=4)
+
+    if land:
+        # The waterfall: strokes across the river.
+        f = json.load(open(f"{ROOT}/build/land/land.json"))["fall"]
+        for i in range(4):
+            ln([(f[0] - 5.4, f[2] - 1.5 + i * 1.4), (f[0] + 5.4, f[2] - 1.5 + i * 1.4)], (250, 250, 246) if i % 2 else INK, 0.55 * k)
 
     # The net of the survey, and a rim.
     grid = 128 if land else 40

@@ -353,7 +353,7 @@ func _land_signs() -> void:
 		if not g.ground.zones.has(z):
 			continue
 		var kind: String = g.ground.zones[z].kind
-		if kind in ["farm", "ruin"] and sees("goods") or kind == "post" and sees("foe"):
+		if kind in ["farm", "ruin"] and sees("goods") or kind in ["post", "fort", "quarry"] and sees("foe") or kind in ["hut", "mill", "cave", "light", "fall"] and sees("goods"):
 			_add("place", chart.middle(z), {"id": z})
 	if sees("goods"):
 		for q in g.market.all:
@@ -565,7 +565,7 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 			_draw_men(s.men, at)
 		"past":
 			var q: Dictionary = s.past
-			var c := Color(LEAF if q.what in ["freed", "held", "blown", "convoy"] else GREY, 0.85)
+			var c := Color(LEAF if q.what in ["freed", "held", "blown", "convoy", "rescued"] else GREY, 0.85)
 			_mark(at + Vector2(0, 0), PAST_ICON.get(q.what, "star"), c, 11.0)
 			_tag(at + Vector2(0, 23), Tr.t("m_day_n") % chart.day_of(q.t), Color(c, 1.0).darkened(0.2), 1, 16)
 		"friend":
@@ -614,7 +614,7 @@ static func house_sign(on: CanvasItem, at: Vector2, state: Dictionary, r: float)
 		on.draw_circle(at + Vector2(r, -r), 3.2, SAND, true, -1.0, true)
 
 
-const PAST_ICON := {"fell": "hard", "freed": "flag", "held": "guard", "lost": "bad", "blown": "charge", "convoy": "truck"}
+const PAST_ICON := {"fell": "hard", "freed": "flag", "held": "guard", "lost": "bad", "blown": "charge", "convoy": "truck", "rescued": "men"}
 
 
 static func pin_sign(on: CanvasItem, tip: Vector2, k := 1.0) -> void:
@@ -685,6 +685,14 @@ func _draw_place(z: String, at: Vector2) -> void:
 			return
 		"ruin":
 			_mark(at, "house", GREY.lightened(0.28), 8.5)
+			return
+		"hut":
+			_mark(at, "house", GREY.lightened(0.10), 8.5)
+			return
+		"fort", "quarry", "mill", "cave", "light", "fall":
+			var held: bool = own == "army" and g._left_in(z) > 0
+			_mark(at, kind, BLOOD if held else (LEAF if kind == "cave" and g.sites.den.size() else INK.lightened(0.12)), 13.5)
+			_tag(at + Vector2(0, 26), Tr.t("z_" + z), (BLOOD if held else INK).darkened(0.1), 7, 19)
 			return
 		"post":
 			_mark(at, "guard", BLOOD if own == "army" else GREY, 11.0)

@@ -14,9 +14,13 @@ const POSTS := {
 	"village": [["soldier", "rifle"], ["sergeant", "smg"], ["soldier", "rifle"], ["soldier", "rifle"], ["grenadier", "rifle"], ["officer", "smg"], ["soldier", "rifle"]],
 	"post": [["soldier", "rifle"], ["sergeant", "smg"], ["soldier", "rifle"]],
 	"town": [["soldier", "rifle"], ["soldier", "rifle"], ["sergeant", "smg"], ["soldier", "rifle"], ["grenadier", "rifle"], ["officer", "smg"], ["soldier", "rifle"], ["gunner", "lmg"]],
+	"fort": [["soldier", "rifle"], ["soldier", "rifle"], ["gunner", "lmg"], ["soldier", "smg"], ["sergeant", "smg"], ["soldier", "rifle"], ["grenadier", "rifle"], ["officer", "smg"], ["soldier", "rifle"], ["soldier", "rifle"]],
+	"quarry": [["soldier", "rifle"], ["sergeant", "smg"], ["soldier", "rifle"], ["soldier", "rifle"], ["soldier", "smg"]],
 	"base": [["gunner", "lmg"], ["soldier", "rifle"], ["officer", "smg"], ["soldier", "smg"], ["grenadier", "rifle"], ["soldier", "rifle"], ["sergeant", "smg"], ["soldier", "rifle"]],
 }
-const TOWERS := [Vector3(268, 4.42, -271), Vector3(130, 4.42, -274), Vector3(390, 4.42, -274), Vector3(130, 4.42, -346), Vector3(390, 4.42, -346)]
+const TOWERS := {"base": [Vector3(268, 4.42, -271), Vector3(130, 4.42, -274), Vector3(390, 4.42, -274), Vector3(130, 4.42, -346), Vector3(390, 4.42, -346)], "fort": [Vector3(10, 4.42, -327)]}
+## Kinds of places the army holds at the beginning.
+const HELD := ["village", "town", "base", "post", "fort", "quarry"]
 ## The night is short and the day is long: seconds for one hour.
 const DAY_HOUR := 88.0
 const NIGHT_HOUR := 38.0
@@ -27,7 +31,7 @@ const TAKE := 40.0
 ## The army watches so many roads at a time, each choice for so many hours.
 const WATCHED := 3
 const WATCH_FOR := 48.0
-const PLACE_NAMES := ["harbour", "west", "cross", "east", "high", "town", "base"]
+const PLACE_NAMES := ["harbour", "west", "cross", "east", "high", "town", "base", "fort", "quarry", "mill", "cave", "light", "fall"]
 
 var glass: LandHud
 var land: LandStage
@@ -100,6 +104,7 @@ var weather: Weather
 var ruse: Ruse
 var traps: Traps
 var scout: Scout
+var sites: Sites
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
 var _woods: Array[Dictionary] = []
 var _wood := {}
@@ -145,7 +150,7 @@ func _supply_list() -> void:
 
 
 ## The shape of the land changes now and then. An older save is set down on the new one: what lay on a spot that is rock now moves aside.
-const SHAPE := 2
+const SHAPE := 3
 
 
 func _onto(p: Vector3, wide := 0, up := 0.0) -> Vector3:
@@ -203,7 +208,7 @@ func _people(saved: Dictionary) -> void:
 	states = saved.get("states", {})
 	for z: String in ground.zones:
 		if not states.has(z):
-			states[z] = {"own": "army" if ground.zones[z].kind in ["village", "town", "base", "post"] else "none", "dead": {}, "gift": -9}
+			states[z] = {"own": "army" if ground.zones[z].kind in HELD else "none", "dead": {}, "gift": -9}
 	ruse = Ruse.new()
 	ruse.g = self
 	add_child(ruse)
@@ -273,6 +278,8 @@ func _people(saved: Dictionary) -> void:
 	var at: Vector3 = saved.get("at", _beach())
 	if (wake == "camp" or renewed) and camp.size():
 		at = camp.at + Basis(Vector3.UP, camp.yaw) * Vector3(0, 0, 2.2)
+	elif wake == "den" and saved.get("sites", {}).has("den"):
+		at = data.on_ground(Vector3(ground.zones.cave.at[0], 0, float(ground.zones.cave.at[1]) + 2.0))
 	elif wake != "" and _flags.has(wake):
 		at = _flags[wake] + Vector3(1.5, 0, 2.0)
 	elif fresh:
@@ -340,6 +347,10 @@ func _people(saved: Dictionary) -> void:
 	for q in piles:
 		_show_pile(q)
 	traps.back(saved.get("traps", []))
+	sites = Sites.new()
+	sites.g = self
+	add_child(sites)
+	sites.back(saved.get("sites", {}))
 	convoy = Convoy.new()
 	convoy.g = self
 	add_child(convoy)
@@ -429,6 +440,8 @@ func _goal_now() -> void:
 func side_line() -> String:
 	if convoy and convoy.active():
 		return convoy.words()
+	if sites and sites.side_line() != "":
+		return sites.side_line()
 	if front and front.side_line() != "":
 		return front.side_line()
 	var n := 0
@@ -448,8 +461,8 @@ func _make_spots() -> void:
 		for p: Array in q.spots:
 			_spots.append({"zone": z, "i": n, "at": Vector3(p[0], 0, p[1]), "man": null, "dog": null})
 			n += 1
-		if z == "base":
-			for t: Vector3 in TOWERS:
+		if TOWERS.has(z):
+			for t: Vector3 in TOWERS[z]:
 				_spots.append({"zone": z, "i": n, "at": t, "man": null, "dog": null, "tower": true})
 				n += 1
 		if _flags.has(z):
@@ -536,7 +549,7 @@ func _stand_up(s: Dictionary) -> void:
 	m.id = "%s|%d" % [s.zone, s.i]
 	m.squad = ""
 	s.man = m
-	if (z.kind == "base" and int(s.i) % 6 == 5) or (z.kind == "town" and s.i == 11) or (s.zone in ["high", "east"] and s.i == 2) or (s.zone in ["west", "cross"] and s.i == 2 and front.level("night") > 0) or (s.zone in ["west", "cross", "high", "east"] and s.i == 5 and front.level("night") > 1):
+	if (z.kind == "fort" and s.i == 5) or (z.kind == "base" and int(s.i) % 6 == 5) or (z.kind == "town" and s.i == 11) or (s.zone in ["high", "east"] and s.i == 2) or (s.zone in ["west", "cross"] and s.i == 2 and front.level("night") > 0) or (s.zone in ["west", "cross", "high", "east"] and s.i == 5 and front.level("night") > 1):
 		s.dog = _dog(m)
 
 
@@ -669,6 +682,7 @@ func _raise_flag(z: String) -> void:
 	noise(hero.global_position, 60.0, hero, true)
 	_goal_now()
 	_save()
+	sites.rumour()
 	if front.ripe() and war.is_empty():
 		await _wait(5.0)
 		if hero.alive and not over and war.is_empty():
@@ -900,6 +914,7 @@ func _stranger(q: Dictionary) -> Stranger:
 	s.trust = q.trust
 	s.bag = Bag.back(q.bag)
 	s.met = q.met
+	s.trade = q.get("trade", "")
 	s.hp = q.hp
 	s.trail = q.trail
 	s.trail_i = q.trail_i
@@ -918,6 +933,8 @@ func _stranger(q: Dictionary) -> Stranger:
 ## Everyone walks his road, also where nobody sees him. Near the hero they become people.
 func _walkers(dt: float) -> void:
 	var h := hero.global_position
+	if crowd.any(func(q: Dictionary) -> bool: return q.has("done")):
+		crowd = crowd.filter(func(q: Dictionary) -> bool: return not q.has("done"))
 	for q in crowd:
 		var s: Variant = q.get("man")
 		if s != null and is_instance_valid(s) and people.has(s):
@@ -928,6 +945,10 @@ func _walkers(dt: float) -> void:
 			continue
 		if q.get("gone", -1.0) >= 0.0:
 			if clock > q.gone:
+				if int(q.id) >= 100:
+					# One from the cells: nobody takes his place on the roads.
+					q["done"] = true
+					continue
 				var n := _newcomer(q.id, h)
 				q.clear()
 				q.merge(n)
@@ -1668,6 +1689,8 @@ func near_box() -> Array:
 			return [Tr.t("box_mine" if q.mine else "box_pile"), q.bag]
 	if camp.size() and _chest_at().distance_to(h) < 2.6:
 		return [Tr.t("box_chest"), camp.chest]
+	if sites.den.size() and sites.den_chest().distance_to(h) < 2.6:
+		return [Tr.t("box_den"), sites.den.chest]
 	var box := search.near(h, 0.5)
 	if box.size() and not search.fresh(box.id):
 		return [Tr.t("s_" + box.what), search.stores[box.id].bag]
@@ -1932,7 +1955,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if hero == null or over:
 		return
-	land.follow(hero.global_position + (hero.velocity if riding == null else riding.velocity) * 0.8, delta, hero.global_position.lerp(scout.at, 0.55) if scout.on else Vector3.INF)
+	land.follow(hero.global_position + (hero.velocity if riding == null else riding.velocity) * 0.8, delta, hero.global_position.lerp(scout.at, 0.55 if not scout.top else 1.0) if scout.on else Vector3.INF)
 	ruse.tick(delta)
 	scout.tick(delta)
 	if riding:
@@ -1995,6 +2018,8 @@ func _light_lamps() -> void:
 func _lit(p: Vector3) -> bool:
 	if camp.size() and _hearth().distance_to(p) < 5.0:
 		return true
+	if land.home.get("name", "") == "cave" and sites.by_fire(p):
+		return true
 	for l in _bulbs:
 		if l.visible and Vector2(l.global_position.x - p.x, l.global_position.z - p.z).length() < 6.0:
 			return true
@@ -2051,6 +2076,7 @@ func _live(dt: float) -> void:
 	_garrisons()
 	_shelves()
 	camping.tick()
+	sites.tick(dt)
 	_wood = {}
 	for w in _woods:
 		if absf(w.at.x - hero.global_position.x) < 2.6 and Vector2(w.at.x - hero.global_position.x, w.at.z - hero.global_position.z).length() < 2.3 and not emptied.has(w.id):
@@ -2061,7 +2087,7 @@ func _live(dt: float) -> void:
 	water = maxf(water - dt * 100.0 / 1650.0 * (1.7 if run else 1.0), 0.0)
 	var goal := 100.0
 	var h := hero.global_position
-	var by_fire := camp.size() and _hearth().distance_to(h) < 6.0
+	var by_fire: bool = camp.size() and _hearth().distance_to(h) < 6.0 or sites.by_fire(h)
 	if not by_fire:
 		goal = lerpf(100.0, 84.0 if worn.has("coat_thick") else (62.0 if worn.has("coat") else 6.0), land.gloom)
 		if land.home.size() or (riding and riding.kind in ["jeep", "truck"]):
@@ -2106,7 +2132,7 @@ func _live(dt: float) -> void:
 	if z != place:
 		place = z
 		if z in PLACE_NAMES:
-			glass.place_name(Tr.t("z_" + z), Tr.t("own_" + states[z].own))
+			glass.place_name(Tr.t("z_" + z), Tr.t("own_" + states[z].own) if ground.zones[z].kind in HELD else Tr.t("z_%s_sub" % z))
 			if states[z].own == "army":
 				_patrol_t = maxf(_patrol_t, 60.0)
 	# Another kind of land, once he is well inside it: its name, and nothing more.
@@ -2252,11 +2278,14 @@ func _story_action(h: Vector3) -> Dictionary:
 			continue
 		if q.at.distance_to(h) < 2.0 and not q.bag.empty():
 			return {"key": "do_search", "do": func() -> void: glass.open_bag()}
+	var here := sites.at_hand(h)
+	if here.size():
+		return here
 	var box := search.near(h)
 	var into := {}
 	if box.size() and not search.opened() and (search.fresh(box.id) or not search.stores[box.id].bag.empty()):
 		into = {"key": "do_search", "icon": "lock" if search.locked(box) else Boxes.about(box).icon, "text": Tr.t("s_" + box.what), "do": search.open.bind(box)}
-		if not box.has("half"):
+		if not box.has("half") or box.what == "hollow":
 			return into
 	if camp.size():
 		if _chest_at().distance_to(h) < 1.7:
@@ -2267,7 +2296,7 @@ func _story_action(h: Vector3) -> Dictionary:
 			return {"key": "do_camp", "do": func() -> void: glass.open_camp()}
 	if not hunted() and market.near(h).size():
 		return {"key": "do_trade", "do": func() -> void: glass.open_trade(market.near(hero.global_position))}
-	var here := front.at_hand(h)
+	here = front.at_hand(h)
 	if here.size():
 		return here
 	var r := _near_ride()
@@ -2361,7 +2390,7 @@ func reach(base: float, p: Person, by: Soldier) -> float:
 
 func _eye() -> Array:
 	if scout.on:
-		return [scout.at - hero.global_position, 15.0, true]
+		return [scout.at - hero.global_position, 15.0 if not scout.top else 22.0, true]
 	if riding:
 		var v := riding.velocity * Vector3(1, 0, 1)
 		return [v * 0.55, lerpf(19.0, 30.0, clampf(v.length() / 13.0, 0.0, 1.0))]
@@ -2445,6 +2474,8 @@ func _is_foe(p: Person) -> bool:
 ## Strangers hear a shot as well as any soldier.
 func noise(at: Vector3, radius: float, by: Person, loud: bool) -> void:
 	radius *= weather.hush(loud)
+	if not loud:
+		radius *= sites.hush(at)
 	super(at, radius, by, loud)
 	if loud and radius >= 20.0:
 		for p in people:
@@ -2538,7 +2569,7 @@ func on_yield(s: Soldier) -> void:
 ## The others here, and one thing more.
 func tell() -> void:
 	told_t = 90.0
-	var z := chart.unknown(hero.global_position, ["village", "post", "town", "base"])
+	var z := chart.unknown(hero.global_position, ["village", "post", "town", "base", "fort", "quarry"])
 	if z != "":
 		chart.report(z)
 	var news := market.news()
@@ -2564,6 +2595,10 @@ func _carried(p: Soldier) -> Bag:
 	if p.kind == "officer":
 		b.add("army_map", 1)
 		b.add("keys", 1)
+	elif p.who == "sergeant" and p.id.begins_with("fort|"):
+		# He has the cells.
+		b.add("keys", 1)
+	if p.kind == "officer":
 		if _rng.randf() < 0.45:
 			b.add("binoculars", 1)
 	if p.kind == "grenadier" and p.bombs > 0:
@@ -2769,6 +2804,7 @@ func _store(dead: bool, won := false) -> void:
 	d["traps"] = traps.keep()
 	d["market"] = market.keep()
 	d["pocket"] = pocket
+	d["sites"] = sites.keep()
 	d["spies"] = spies
 	d["front"] = front.keep()
 	d["stores"] = search.keep()
@@ -2791,6 +2827,8 @@ static func beds(saved: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if saved.has("camp"):
 		out.append("camp")
+	if saved.get("sites", {}).has("den"):
+		out.append("den")
 	for z: String in PLACE_NAMES:
 		if saved.get("states", {}).get(z, {}).get("own", "") == "free":
 			out.append(z)
@@ -2811,7 +2849,7 @@ func _warm_more(at: Vector3) -> Array[Node3D]:
 			var m := MeshInstance3D.new()
 			m.mesh = LandStage.mesh_of(n)
 			out.append(m)
-	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike", "fire_pit", "crate_wood", "crate_ammo", "sack_bag", "lantern", "trap_wire", "trap_mine"]:
+	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike", "fire_pit", "crate_wood", "crate_ammo", "sack_bag", "lantern", "trap_wire", "trap_mine", "jail_door", "mill_wheel"]:
 		var m := MeshInstance3D.new()
 		m.mesh = LandStage.mesh_of(w)
 		out.append(m)

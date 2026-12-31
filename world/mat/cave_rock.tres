@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_ij5te"]
+[ext_resource type="Texture2D" path="res://art/surfaces/cliff.jpg" id="2_j25l6"]
+[ext_resource type="Texture2D" path="res://art/surfaces/cliff_n.jpg" id="3_5fm1r"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ij5te")
+shader_parameter/albedo_tex = ExtResource("2_j25l6")
+shader_parameter/normal_tex = ExtResource("3_5fm1r")
+shader_parameter/tint = Color(1.05, 1.02, 0.98, 1)
+shader_parameter/tile = 0.75
+shader_parameter/roughness = 0.95
+shader_parameter/metallic = null
+shader_parameter/bump = 1.8
+shader_parameter/dust = 0.05
+shader_parameter/fades = null
+shader_parameter/grey = 0.45

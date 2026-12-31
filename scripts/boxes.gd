@@ -35,6 +35,8 @@ const OUTSIDE := {
 	"wreck": {"icon": "jeep", "sound": "open_metal", "heard": 10.0, "table": "wreck", "top": 1.8},
 	"barrel": {"icon": "fuel", "sound": "open_metal", "heard": 10.0, "table": "barrel", "top": 1.2},
 	"crate_ammo": {"icon": "fire", "sound": "open_wood", "heard": 9.0, "table": "ammo", "top": 0.9},
+	"granary": {"icon": "food", "sound": "open_wood", "heard": 5.0, "table": "granary", "top": 2.6},
+	"hollow": {"icon": "chest", "sound": "rubble", "heard": 3.0, "table": "hollow", "top": 1.6},
 }
 
 ## The strongbox is always locked; of these about every third, where the army is.

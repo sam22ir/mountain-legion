@@ -119,7 +119,7 @@ func _things() -> void:
 	h.armour = 0.0
 	ok("a house holds furniture to look through", g.land.homes.all(func(o: Dictionary) -> bool: return o.boxes.size() > 0), g.land.homes.size())
 	# Into the house and out again on his own feet.
-	var home: Dictionary = g.land.homes[0]
+	var home: Dictionary = g.land.homes.filter(func(o: Dictionary) -> bool: return g.ground.buildings[o.name].loot.size() > 0)[0]
 	var info: Dictionary = g.ground.buildings[home.name]
 	var turn := Basis(Vector3.UP, deg_to_rad(home.deg))
 	var l: Array = info.loot[0]

@@ -20,6 +20,10 @@ func _ready() -> void:
 	g.hud.touch = true
 	g.hud.set_meta("bot", true)
 	await get_tree().create_timer(1.2).timeout
+	if o.has("tour"):
+		await _tour(g, o)
+		get_tree().quit()
+		return
 	var todo: String = o.do
 	if o.has("sky"):
 		g.weather.forced = int(o.sky)
@@ -314,3 +318,44 @@ func _ready() -> void:
 					break
 	print("LOG at ", g.hero.global_position.round(), " people ", g.people.size(), " drops ", g.drops.size(), " homes ", g.land.homes.size(), " rides ", g.rides.size(), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, "k")
 	get_tree().quit()
+
+
+## tour=name:x,z[:cx,cy,cz[:lx,ly,lz]]/...  One picture of each place without starting again, from where the game looks, or from a camera of our own. men: soldiers stay; glass: buttons stay.
+func _tour(g: Land, o: Dictionary) -> void:
+	var cam := Camera3D.new()
+	cam.fov = float(o.get("fov", "42"))
+	cam.far = 400.0
+	add_child(cam)
+	g.hud.visible = o.has("glass")
+	if not o.has("men"):
+		for s in g._spots:
+			g.states[s.zone].dead[s.i] = 9999.0
+		for m in g.people.duplicate():
+			if m is Soldier:
+				g._put_away(m)
+		g._queue.clear()
+	g._starting = true
+	g.hero.armour = 0.0
+	for q: String in o.tour.split("/"):
+		var w := q.split(":")
+		var p := w[1].split(",")
+		g.hero.global_position = g.data.on_ground(Vector3(float(p[0]), 0, float(p[1]))) + Vector3(0, 0.1, 0)
+		g.hero.reset_physics_interpolation()
+		g.land.settle(g.hero.global_position)
+		g.camera.global_position = g.hero.global_position + Vector3(0, 14, 10)
+		if w.size() > 2:
+			var c := w[2].split(",")
+			var l := w[3].split(",") if w.size() > 3 else PackedStringArray(["0", "0", "0"])
+			cam.global_position = g.hero.global_position + Vector3(float(c[0]), float(c[1]), float(c[2]))
+			cam.look_at(g.hero.global_position + Vector3(float(l[0]), float(l[1]), float(l[2])))
+			cam.make_current()
+		else:
+			g.camera.make_current()
+		# Nobody sees these: only the last pictures are drawn. Needs --fixed-fps.
+		RenderingServer.render_loop_enabled = false
+		await get_tree().create_timer(float(o.every)).timeout
+		RenderingServer.render_loop_enabled = true
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [o.out, w[0]], 0.92)
+		print("LOG ", w[0], " home ", g.land.home.get("name", ""), " action ", g.action.get("key", ""), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, "k")

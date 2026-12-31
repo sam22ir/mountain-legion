@@ -29,6 +29,8 @@ a poor and quiet corner for new players; loners live from smuggling.
    - DONE in 0.20: locked boxes (key, crowbar, charge), wells, boats, ruins, haystacks and wrecks to look through, buried boxes that letters tell of, boots, knife, padded coat, gun parts, gold and cigarettes, a map that remembers searched houses.
    - DONE in 0.21: a stolen uniform that works from a few steps away, grenades on a wire and charges under a road, binoculars that mark men, a rifle with a scope and a silent pistol.
    - DONE in 0.22: a new shape of the land (cliffs, ridges, narrow valleys, stepped fields), five regions with their own ground, plants, air and names, better ground, a paper map with hill names, heights and footpaths.
+   - DONE in 0.23: places worth finding: the old fort with prisoners who join him, a quarry with explosives, a watermill whose miller tells news, a waterfall with something behind it, a cave that becomes a second home,
+     a lighthouse to look out from; ten shepherds' huts, two fords, five villages that no longer look alike.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

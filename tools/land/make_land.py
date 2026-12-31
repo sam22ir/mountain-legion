@@ -54,8 +54,17 @@ ROADS = [  # points, half width, how deep the wheels have cut
     ("middle", [(0, 96), (60, 100), (130, 84), (200, 96), (264, 92), (318, 84)], 1.8),
     ("quay", [(-10, 385), (130, 385)], 3.4),
     ("back", [(24, 285), (60, 285)], 3.0),
+    ("fort", [(-10, -276), (2, -288), (14, -300), (20, -312), (20, -326)], 1.6),
+    ("quarry", [(337, -114), (352, -119), (372, -125), (394, -128)], 2.0),
     ("runway", [(140, -330), (380, -330)], 0.1),
 ]
+# Places worth finding. The fort: from x 5 to 35, from z -350 to -320, its gate in the south.
+FORT, QUARRY, MILL, CAVE, LIGHT, FALL = (20, -335), (398, -128), (-164, 72), (-430, 30), (400, 424), -218
+DROP = 7.0
+HUTS = [(-426, -375), (-429, 261), (364, 296), (-123, -294), (267, 198), (-410, -105), (166, -56), (-350, -166), (209, 119), (-108, 292)]
+KILNS = [(-334, 227), (120, 60), (300, 0)]
+HIVES = [(-92, 180), (-250, -96), (84, 192), (290, 330)]
+FORDS = [150, -168]
 STREETS = [((60, 252), (60, 388), 4.0), ((-12, 330), (132, 330), 4.0), ((18, 285), (130, 285), 3.6), ((-12, 385), (134, 385), 5.0)]
 SQUARE = (46, 317, 74, 343)
 BRIDGES = [(-160, 340), (-150, -30), (-147, -340)]
@@ -77,20 +86,16 @@ for n, x, z, d in (("town_b", 41, 320, 90), ("clinic", 40, 343, 90), ("town_a", 
                    ("town_c", 36, 276, 0), ("home_b", 34, 294, 180), ("town_b", 86, 276, 0), ("town_a", 100, 276, 0), ("home_b", 88, 294, 180), ("town_c", 102, 294, 180),
                    ("warehouse", 24, 374, 0), ("warehouse", 96, 374, 0), ("warehouse", 114, 374, 0)):
     house(n, x, z, d, "town")
-PLANS = [
-    [(-8, -17, "home_b", 0), (7, -18, "home_a", 0), (-20, -5, "home_a", 90), (-21, 9, "home_b", 90), (-6, 19, "home_a", 180), (9, 18, "home_b", 180), (21, -7, "home_a", -90), (22, 6, "home_a", -90)],
-    [(-10, -18, "home_a", 0), (4, -17, "home_b", 0), (18, -14, "home_a", 0), (-20, -4, "home_b", 90), (-21, 10, "home_a", 90), (-4, 19, "home_b", 180), (12, 17, "home_a", 180), (22, 4, "home_b", -90)],
-]
+# How each village is built: its own stone or clay, and its own plan.
+PLANS = {
+    "harbour": [(-10, -17, "home_b_b", 0), (9, -18, "home_a_b", 0), (-20, -5, "home_a_b", 90), (-21, 8, "home_a_b", 90), (21, -7, "home_a_b", -90), (21, 5, "home_b_b", -90)],
+    "west": [(-9, -18, "home_a_s", 0), (3, -17, "home_b_s", 0), (17, -15, "home_a_s", 0), (-20, -6, "home_b_s", 90), (-20, 8, "home_a_s", 90), (21, -3, "home_a_s", -90), (-6, 13, "home_a_s", 180)],
+    "cross": [(-19, -13, "home_b", 0), (-7, -14, "shop", 0), (4, -13, "home_a", 0), (13, -13, "home_a", 0), (-18, 9, "clinic", 180), (-5, 9, "home_a", 180), (6, 9, "home_b", 180)],
+    "east": [(-13, -18, "home_a_m", 0), (1, -17, "home_b_m", 0), (13, -16, "shop", 0), (-21, -7, "home_a_m", 90), (-20, 5, "home_b_m", 90), (22, -5, "home_a_m", -90), (-8, 13, "home_a_m", 180)],
+    "high": [(-18, -17, "home_a_s", 0), (-6, -18, "home_a_s", 0), (7, -17, "home_b_s", 0), (20, -13, "home_a_s", -90), (-20, -4, "home_b_s", 90), (-17, 9, "home_a_s", 90), (20, 1, "home_a_s", -90), (10, 11, "home_a_s", 180)],
+}
 for i, (n, (cx, cz)) in enumerate(VILLAGES.items()):
-    for dx, dz, what, deg in PLANS[i % 2]:
-        if n == "harbour" and dz > 15:
-            continue
-        if n == "cross" and (dx, dz) == (-21, 9):
-            what = "clinic"
-        if n in ("cross", "east") and (dx, dz) in ((7, -18), (12, 17)):
-            what = "shop"
-        if n == "cross" and dx > 18:
-            continue
+    for dx, dz, what, deg in PLANS[n]:
         house(what, cx + dx, cz + dz, deg, n)
 for n, x, z, d in (("hangar", 176, -299, 180), ("hangar", 204, -299, 180), ("control", 228, -300, 180), ("barracks", 284, -302, 180), ("barracks", 304, -302, 180), ("barracks", 294, -286, 180), ("warehouse", 330, -300, 180), ("warehouse", 350, -300, 180), ("post", 263, -276, 180), ("clinic", 372, -300, 180)):
     house(n, x, z, d, "base")
@@ -100,6 +105,10 @@ for i, (x, z) in enumerate(FARMS):
 POSTS = [(6, 118, 90), (150, 272, 0), (-206, 336, 180), (-196, -42, 180), (344, -94, -90), (92, -200, 0)]
 for x, z, d in POSTS:
     house("post", x, z, d, "post")
+house("cells", FORT[0] - 1, FORT[1] - 10, 0, "fort"); house("barracks", 30, -336, -90, "fort")
+house("shed", 388, -146, 0, "quarry"); house("mill", MILL[0], MILL[1], 0, "mill"); house("cave", CAVE[0], CAVE[1], 0, "cave"); house("hut", 388, 419, 90, "light")
+for i, (x, z) in enumerate(HUTS):
+    house("hut", x, z, [0, 90, -90, 0, 180][i % 5], "hut")
 
 # ---- Heights ----
 coast = 442 + 12 * np.sin(X * 0.017) + 8 * np.sin(X * 0.041 + 1) + soft(14, 6)[N // 2][None, :] * 4
@@ -125,6 +134,9 @@ gz, gx = np.gradient(gaussian_filter(h, 5))
 g = np.hypot(gx, gz)
 lines = step(62, 50, wants + soft(12, 91) * 5) * step(0.05, 0.09, g) * step(0.42, 0.30, g) * step(18, 30, off) * step(20, 40, shore) * step(-0.75, -0.35, -gz / (g + 1e-6))
 h, TERRACE = bones.terraces(h, lines, soft)
+# Across the river the ground breaks off: seven metres, and over them falls the water. North of it everything beside the river lies higher.
+fall_line = FALL + soft(9, 101) * 1.1 + np.clip(off - 12, 0, 60) * 0.10
+h = h + DROP * step(fall_line + 0.9, fall_line - 0.9, Z) * step(78, 26, off)
 edge = np.minimum(np.minimum(X + 512, 512 - X), Z + 512) + soft(20, 5) * 9
 h += soft(9, 3) * 0.26 + soft(3.5, 4) * 0.06
 h += 58 * step(62, 2, edge) ** 1.15 + 7 * step(110, 50, edge)
@@ -151,22 +163,44 @@ def level(x0, z0, x1, z1, blend, y=None):
     return y
 
 
+# The quarry: a hole with two steps of cut rock round it, open to the road in the west and low in the south.
+qd = np.hypot(X - QUARRY[0], (Z - QUARRY[1]) * 1.05) + soft(5, 102) * 0.8
+qa = np.arctan2(Z - QUARRY[1], X - QUARRY[0])
+QY = 12.6
+rim = np.clip(step(-0.2, 0.35, np.cos(qa + 0.75)), 0, 1)
+away = step(62, 34, qd)
+h = np.where(qd < 23, QY, h * (1 - away * rim) + np.maximum(h, QY + 5.0 * step(23, 24.2, qd) + 5.0 * step(30, 31.4, qd)) * away * rim)
+low = (qd >= 23) & (rim < 1)
+h = np.where(low, np.where(qd < 40, h * (1 - (1 - rim) * step(40, 23, qd)) + QY * (1 - rim) * step(40, 23, qd), h), h)
+# The hill over the cave.
+cy = float(h[CAVE[1] - O, CAVE[0] - O])
+cd = np.hypot((X - CAVE[0] + soft(8, 103) * 2) / 19, (Z - (CAVE[1] - 12) + soft(8, 104) * 2) / 13)
+h = np.where(cd < 1, np.maximum(h, h * (1 - step(1.0, 0.8, cd)) + (cy + 6.5 * step(1.0, 0.55, cd)) * step(1.0, 0.8, cd)), h)
 level(*TOWN, 34, 2.2)
 level(*BASE, 46)
+FORT_Y = float(h[FORT[1] - O - 14:FORT[1] - O + 15, FORT[0] - O - 14:FORT[0] - O + 15].mean()) + 2.5
+level(FORT[0] - 17, FORT[1] - 17, FORT[0] + 17, FORT[1] + 17, 26, FORT_Y)
 MID = {"town": (60, 330), "base": (255, -310)}
 for n, (cx, cz) in VILLAGES.items():
     level(cx - 24, cz - 22, cx + 25, cz + (22 if n != "harbour" else 12), 30)
     MID[n] = (cx, cz)
 h = np.where((port > 0.5) & (Z > 399.4), -2.4, h)
 # The river: its water only ever runs down.
-along = map_coordinates(h, [rz - O, rx - O], order=1)
+drop = DROP * step(FALL + 0.6, FALL - 1.0, rz)
+along = map_coordinates(h, [rz - O, rx - O], order=1) - DROP * step(FALL + 0.9, FALL - 0.9, rz)
 lvl = np.minimum.accumulate(gaussian_filter(along, 14)) - 1.3
-lvl = np.maximum(gaussian_filter(lvl, 6), 0.02)
+lvl = np.maximum(gaussian_filter(lvl, 6), 0.02) + drop
 water = lvl[:, None]
 bed = np.where(off < 4, water - 0.55 + 0.012 * off ** 2, water - 0.36 + (off - 4) * 0.52)
 k = step(26, 7, off)
 bank = np.minimum(h, water + 1.4 + (off - 7).clip(0) * 0.28) * k + h * (1 - k)
 h = np.where(off < 8, np.minimum(bed, bank), bank)
+# Below the fall the water has dug a pool, and two places in the river are so shallow that a cart comes through.
+pool = step(5.5, 3.0, np.hypot((X - rx[:, None]) * 0.8, Z - (FALL + 4.5)))
+h = np.where(off < 6, h - 0.35 * pool, h)
+for fz in FORDS:
+    k = step(7.5, 4.0, np.abs(Z - fz)) * step(15, 9, off)
+    h = h * (1 - k) + np.minimum(np.maximum(h, water - 0.20), water + 0.02 + np.clip(off - 4.5, 0, 20) * 0.13) * k
 wet_river = (off < 4.4) & (h < water + 0.02) & (Z < 445)
 # Roads lie level from side to side and never climb steeply.
 road, road_d = np.zeros((N, N), np.float32), np.full((N, N), 99.0, np.float32)
@@ -263,7 +297,7 @@ for n, x, z, deg, zone in HOUSES:
     b = B[n]
     w, d = (b["w"], b["d"]) if deg % 180 == 0 else (b["d"], b["w"])
     y = float(h[int(z - O), int(x - O)])
-    level(x - w / 2 - 1.2, z - d / 2 - 1.2, x + w / 2 + 1.2, z + d / 2 + 1.2, 13 if zone == "farm" else 7, None if zone in ("farm", "post") else y)
+    level(x - w / 2 - 1.2, z - d / 2 - 1.2, x + w / 2 + 1.2, z + d / 2 + 1.2, 13 if zone == "farm" else (2 if zone == "mill" else 7), None if zone in ("farm", "post") else y)
     FLOOR.append(float(h[int(z - O), int(x - O)]))
 h = h.astype(np.float32)
 
@@ -282,7 +316,7 @@ way = (road_d < 0.3)[::2, ::2] & ((rect_ := np.hypot(np.maximum(np.maximum(BASE[
 mcp.find_costs(np.argwhere(way).tolist())
 PATHS = []
 path_d = np.full((N, N), 99.0, np.float32)
-goals = [(x, z + 7) for x, z in FARMS] + [(x + 4, z + 6) for x, z in RUINS] + [(q[0], q[1] - 3) for q in bones.PEAKS.values()]
+goals = [(MILL[0] + 1, MILL[1] + 5), (LIGHT[0] - 6, LIGHT[1] - 6)] + [(x, z + 4) for x, z in HUTS] + [(FALL_X + 9, FALL + 9) for FALL_X in (float(RIVER(FALL)),)] + [(x, z + 7) for x, z in FARMS] + [(x + 4, z + 6) for x, z in RUINS] + [(q[0], q[1] - 3) for q in bones.PEAKS.values()]
 for gx_, gz_ in goals:
     t = np.array(mcp.traceback((int((gz_ - O) // 2), int((gx_ - O) // 2))), float)[::-1] * 2 + O
     if len(t) < 6:
@@ -309,6 +343,7 @@ for gx_, gz_ in goals:
     k = step(5.0, 1.4, d) * step(0.4, 2.4, road_d[part]) * np.where(off[part] < 9, 0, 1) * np.where(wall[part], 0, 1)
     h[part] = h[part] * (1 - k) + fy * k
     path_d[part] = np.minimum(path_d[part], d)
+# Whoever walks from the mill side to the other comes through the fords.
 print("paths", len(PATHS), round(sum(len(q) for q in PATHS)), "m")
 
 gz, gx = np.gradient(h)
@@ -343,7 +378,7 @@ def turned(x, z, deg):
 FOOT = {"well": (1.1, 1.1), "wall_a": (2.1, 0.4), "wall_b": (2.1, 0.4), "bags_a": (1.5, 0.45), "tower": (1.6, 1.6), "tent_a": (1.9, 2.6), "tent_b": (2.4, 3.3), "mast": (0.5, 0.5), "flag": (0.6, 0.6),
         "haystack": (1.3, 1.3), "woodpile": (0.95, 0.65), "washing": (2.3, 0.2), "cart": (1.2, 1.7), "pen": (2.1, 0.2), "fountain": (2.1, 2.1), "stall_a": (1.4, 0.9), "stall_b": (1.4, 0.9),
         "fuel": (1.3, 0.65), "water_tower": (1.7, 1.7), "lighthouse": (3.0, 3.0), "barrier": (0, 0), "plane": (0, 0), "boat_a": (0.8, 2.4), "boat_b": (0.8, 2.4), "truck": (1.3, 3.5), "bridge": (0, 0), "pier": (0, 0),
-        "house_ruin_a": (3.9, 3.2), "house_ruin_b": (3.1, 2.9), "house_ruin_c": (4.4, 2.9), "street_lamp": (0.2, 0.2), "bench": (0.55, 0.25), "crate_wood": (0.45, 0.45), "crate_ammo": (0.7, 0.4), "barrel": (0.35, 0.35), "boulder_a": (0.9, 0.8), "boulder_c": (0.9, 0.8), "boulder_b": (1.0, 0.9), "boulder_d": (1.0, 0.9), "dead_trunk": (0, 0), "stump": (0.4, 0.4), "cactus_a": (1.0, 0.8), "cactus_b": (0.8, 0.6), "grave": (0.6, 1.2), "runway": (0, 0), "runway_line": (0, 0), "cliff_a": (0, 0), "wreck_a": (0.95, 1.8), "wreck_b": (1.25, 3.3)}
+        "house_ruin_a": (3.9, 3.2), "house_ruin_b": (3.1, 2.9), "house_ruin_c": (4.4, 2.9), "street_lamp": (0.2, 0.2), "bench": (0.55, 0.25), "crate_wood": (0.45, 0.45), "crate_ammo": (0.7, 0.4), "barrel": (0.35, 0.35), "boulder_a": (0.9, 0.8), "boulder_c": (0.9, 0.8), "boulder_b": (1.0, 0.9), "boulder_d": (1.0, 0.9), "dead_trunk": (0, 0), "stump": (0.4, 0.4), "cactus_a": (1.0, 0.8), "cactus_b": (0.8, 0.6), "grave": (0.6, 1.2), "runway": (0, 0), "runway_line": (0, 0), "cliff_a": (0, 0), "fort_wall": (3.0, 0.62), "fort_broken": (0, 0), "fort_tower": (2.3, 2.3), "fort_gate": (0, 0), "derrick": (0.45, 0.45), "blocks": (1.5, 0.6), "rails": (0, 0), "minecart": (0.55, 0.8), "net_rack": (1.9, 0.3), "granary": (1.2, 1.2), "hay_rack": (1.8, 0.7), "kiln": (1.8, 1.8), "hives": (1.8, 0.4), "stones_ford": (0, 0), "wreck_a": (0.95, 1.8), "wreck_b": (1.25, 3.3)}
 LOW = {"wall_a": 1.0, "wall_b": 0.9, "bags_a": 1.0, "well": 0.85, "crate_wood": 0.7, "crate_ammo": 0.5, "stall_a": 0.9, "stall_b": 0.9}
 
 
@@ -434,6 +469,59 @@ for a, b in (((126, -350), (394, -350)), ((394, -350), (394, -270)), ((394, -270
         block(x, z, 2.1, 0.5, deg)
 thing("barrier", 255, -270)
 thing("lighthouse", 400, 424)
+# ---- The fort ----
+fx, fz = FORT
+for i in range(5):
+    thing("fort_wall", fx - 12 + i * 6, fz - 15, 180, 1, 0, FORT_Y)
+    if i == 2:
+        thing("fort_gate", fx, fz + 15, 0, 1, 0, FORT_Y)
+        for s in (-1, 1):
+            block(fx + 2.35 * s, fz + 15, 0.65, 0.7)
+    else:
+        thing("fort_wall", fx - 12 + i * 6, fz + 15, 0, 1, 0, FORT_Y)
+    thing("fort_wall", fx + 15, fz - 12 + i * 6, 90, 1, 0, FORT_Y)
+    if i == 1:
+        thing("fort_broken", fx - 15, fz - 12 + i * 6, -90, 1, 0, FORT_Y)
+        for s, w in ((-2.35, 0.65), (2.45, 0.55)):
+            block(fx - 15, fz - 6 + s, 0.5, w)
+    else:
+        thing("fort_wall", fx - 15, fz - 12 + i * 6, -90, 1, 0, FORT_Y)
+for a in (-15, 15):
+    for b in (-15, 15):
+        thing("fort_tower", fx + a, fz + b, 0, 1, 0, FORT_Y)
+thing("tower", fx - 10, fz + 8, 0)
+for n, x, z, d in (("well", 1, 1, 30), ("tent_a", -10, 0, 90), ("crate_ammo", -8, -7, 20), ("crate_wood", -10, 4.5, 0), ("barrel", 6, 12, 0), ("barrel", 6.8, 11.4, 40), ("bags_a", -4, 9, 0), ("bags_a", 5, 9, 0), ("woodpile", -12, -12, 0), ("cart", 2, -3, 70)):
+    thing(n, fx + x, fz + z, d)
+thing("bags_a", fx - 5, fz + 20, 12); thing("bags_a", fx + 5.5, fz + 20, -10); thing("barrier", fx, fz + 19, 0)
+# The cave lies in a face of rock.
+for x, z, d, s in ((-8.5, -1.5, -12, 1.15), (8.3, -1.0, 14, 1.2), (-6.0, -7.0, -6, 1.35), (5.5, -7.2, 8, 1.4), (0, -9, 0, 1.45), (-14, -3.5, -20, 1.1), (14, -3, 22, 1.05)):
+    a, b = CAVE[0] + x, CAVE[1] + z
+    THINGS.append(["cliff_a", a, round(at(CAVE[0], CAVE[1]) - 0.9 + (1.6 if z < -5 else 0), 2), b, d, s, 0.0]); block(a, b - 0.8, 3.2 * s, 1.4 * s, d)
+for x, z, s in ((-4.6, 6.6, 1.0), (4.9, 6.3, 1.2), (6.5, 8.0, 0.8)):
+    thing("boulder_b", CAVE[0] + x, CAVE[1] + z, x * 40, s, -0.1)
+# ---- The quarry ----
+qx, qz = QUARRY
+for n, x, z, d in (("derrick", 4, -4, 20), ("rails", -8, 2, 90), ("rails", 0, 2, 90), ("minecart", -4, 2, 90), ("minecart", 13, 5, 30), ("blocks", 9, 3, 10), ("blocks", 14, -6, 70), ("blocks", 7, 11, -20), ("blocks", -9, -7, 40), ("blocks", 2, 15, 85), ("tent_a", -2, -15, 0), ("barrel", -4.5, -17, 0), ("bags_a", -14, 6, 80), ("bags_a", -13, -4, 95), ("crate_wood", 1.4, -13, 25)):
+    thing(n, qx + x, qz + z, d)
+# ---- What makes each village its own ----
+for v, all_ in {"harbour": (("net_rack", -6, 8, 0), ("net_rack", 2, 10, 20), ("net_rack", 11, 9, -15), ("barrel", 7, 2, 0), ("barrel", 7.8, 2.4, 40), ("crate_wood", -9, 2, 30)),
+                "west": (("hay_rack", 9, 2, 70), ("hay_rack", 13, 6, 80), ("woodpile", -12, -12, 0), ("woodpile", 10, -10, 0)),
+                "cross": (("stall_a", -12, -2, 0), ("stall_b", -8, -3, 0), ("stall_a", 6, -3, 0), ("stall_b", 10.5, -2, 0), ("bench", 1, 1, 0), ("cart", 14, 3, 60)),
+                "east": (("granary", 8, 6, 0), ("granary", 12, 9, 40), ("granary", -11, -9, 80), ("palm_a", 5, 9, 0), ("palm_b", -13, 1, 90), ("palm_a", 16, 2, 200)),
+                "high": (("hay_rack", -9, 1, 0), ("hay_rack", -8, 6, 10), ("woodpile", 0, -11, 0), ("woodpile", 14, -8, 90), ("woodpile", 1, 12, 0))}.items():
+    for n, x, z, d in all_:
+        x, z = VILLAGES[v][0] + x, VILLAGES[v][1] + z
+        r = int(max(FOOT.get(n, (1, 1))) + 0.5)
+        if road_d[int(z - O), int(x - O)] > r + 0.3 and not (blocked[int(z - O) - r:int(z - O) + r + 1, int(x - O) - r:int(x - O) + r + 1] == 1).any():
+            thing(n, x, z, d)
+for i, (x, z) in enumerate(KILNS):
+    thing("kiln", x, z, i * 40 - 30); thing("woodpile", x + 4, z + 1, 20); thing("woodpile", x - 4, z - 1, 100); thing("crate_wood", x + 2, z + 4, 30)
+for i, (x, z) in enumerate(HIVES):
+    thing("hives", x, z, i * 25 - 20); thing("hives", x + 1, z + 3, i * 25 - 20)
+for i, (x, z) in enumerate(HUTS):
+    thing("pen", x + 7, z - 1, 0); thing("pen", x + 7, z + 3, 0); thing("pen", x + 9, z + 1, 90); thing("woodpile", x - 4, z - 1, 90); thing("haystack", x - 5, z + 4, 0)
+for fz_ in FORDS:
+    thing("stones_ford", float(RIVER(fz_)), fz_ - 3.2, 0, 1, 0, float(lvl[fz_ - O]) + 0.12)
 for bx, bz in BRIDGES:
     thing("bridge", bx, bz, 90, 1, 0, lvl[bz - O] + 1.75)
     blocked[bz - O - 9:bz - O + 10, bx - O - 7:bx - O + 8] = np.maximum(blocked[bz - O - 9:bz - O + 10, bx - O - 7:bx - O + 8], 0)
@@ -537,6 +625,7 @@ for i, (x, z) in enumerate(FARMS):
 builtup = np.minimum(rect(*TOWN), rect(*BASE))
 for n, (cx, cz) in VILLAGES.items():
     builtup = np.minimum(builtup, np.hypot(X - cx, Z - cz) - 24)
+builtup = np.minimum(np.minimum(builtup, rect(FORT[0] - 17, FORT[1] - 17, FORT[0] + 17, FORT[1] + 17)), np.hypot(X - QUARRY[0], Z - QUARRY[1]) - 23)
 HIGH, DRY, FARM, RIV, SEA = REG
 clear_ = step(6, 26, builtup) * step(0.74, 0.84, up) * step(1.6, 3.2, path_d) * (field == 0)
 groves = step(0.15, 0.9, soft(20, 22))
@@ -594,9 +683,15 @@ def stone(x, z, s, big=False):
 
 
 # Below a rock face lies what has fallen from it.
+# Nothing grows in the yard of the fort, on the floor of the quarry, before the cave and round the huts.
+SHUT = (rect(FORT[0] - 17, FORT[1] - 17, FORT[0] + 17, FORT[1] + 17) < 1) | (np.hypot(X - QUARRY[0], Z - QUARRY[1]) < 23) | ((np.abs(X - CAVE[0]) < 8) & (Z > CAVE[1] - 9) & (Z < CAVE[1] + 11)) | (np.hypot(X - MILL[0], Z - MILL[1]) < 7)
+for x, z in HUTS + KILNS + HIVES + [(LIGHT[0], LIGHT[1] - 2)]:
+    SHUT |= np.hypot(X - x, Z - z) < 6.5
 foot = gaussian_filter((up < 0.72).astype(np.float32), 3.0) * (up > 0.80)
 for x, z in zip(R.uniform(-500, 500, 90000), R.uniform(-500, 460, 90000)):
     i, j = int(round(z - O)), int(round(x - O))
+    if SHUT[i, j]:
+        continue
     if blocked[i, j] or road_d[i, j] < 1.8 or path_d[i, j] < 1.6 or house_d[i, j] < 4.5 or off[i, j] < 6.0 or field[i, j] or h[i, j] < 1.2 or pave[i, j] > 0.1 or up[i, j] < 0.78 or IN_TOWN[i, j] <= 0 and R.random() < 0.6:
         continue
     w = wood[i, j]
@@ -881,6 +976,14 @@ for n, (cx, cz) in VILLAGES.items():
 ZONES["harbour"]["spots"] = [spot(-330 + a, 384 + b) for a, b in ((4, -9), (-9, 6), (12, 4))]
 ZONES["town"] = {"kind": "town", "at": [60, 330], "r": 82, "spots": [spot(*p) for p in ((60, 256), (57, 280), (63, 300), (30, 285), (100, 285), (52, 330), (68, 326), (60, 340), (20, 330), (100, 330), (124, 330), (60, 366), (30, 385), (90, 385), (60, 390), (120, 386))]}
 ZONES["base"] = {"kind": "base", "at": [255, -304], "r": 150, "spots": [spot(*p) for p in ((250, -275), (260, -275), (268, -280), (230, -290), (204, -286), (176, -286), (190, -312), (150, -326), (294, -294), (310, -294), (284, -312), (330, -290), (350, -290), (372, -290), (340, -322), (380, -338), (230, -340), (300, -340))]}
+ZONES["fort"] = {"kind": "fort", "at": list(FORT), "r": 26, "spots": [spot(FORT[0] + a, FORT[1] + b) for a, b in ((-3, 18), (4, 19), (0, 5), (-7, 4), (-1, -5), (8, 7), (-11, -9), (6, -4), (-4, 12), (-20, -7))]}
+ZONES["quarry"] = {"kind": "quarry", "at": list(QUARRY), "r": 25, "spots": [spot(QUARRY[0] + a, QUARRY[1] + b) for a, b in ((-18, 1), (-6, -9), (3, 7), (10, -2), (-8, -14))]}
+ZONES["mill"] = {"kind": "mill", "at": list(MILL), "r": 13, "spots": [spot(MILL[0] + 2, MILL[1] + 5)]}
+ZONES["cave"] = {"kind": "cave", "at": list(CAVE), "r": 7, "spots": [spot(CAVE[0], CAVE[1] + 8)]}
+ZONES["light"] = {"kind": "light", "at": list(LIGHT), "r": 14, "spots": [spot(LIGHT[0] - 5, LIGHT[1] - 5)]}
+ZONES["fall"] = {"kind": "fall", "at": [round(float(RIVER(FALL))), FALL + 3], "r": 12, "spots": [spot(float(RIVER(FALL)) + 8, FALL + 9)]}
+for i, (x, z) in enumerate(HUTS):
+    ZONES["hut%d" % i] = {"kind": "hut", "at": [x, z], "r": 9, "spots": [spot(x, z + 4)]}
 for i, (x, z, d) in enumerate(POSTS):
     a, b = turned(0, 4, d)
     ZONES["post%d" % i] = {"kind": "post", "at": [x, z], "r": 18, "spots": [spot(x + a, z + b), spot(x + a * 1.8 + 2, z + b * 1.8), spot(x - a, z - b)]}
@@ -892,7 +995,7 @@ VEHICLES = [["jeep", *spot(70, 372)], ["jeep", *spot(244, -278)], ["jeep", *spot
             ["mule", *spot(-322, 372)], ["mule", *spot(-292, -8)], ["mule", *spot(-262, -326)], ["mule", *spot(-52, 208)], ["mule", *spot(118, 158)], ["mule", *spot(-222, 258)], ["mule", *spot(248, 28)]]
 # What can be looked through under the open sky: [what, x, y, z, turn, half its width, half its depth]. Only where a man can get to it.
 OUTSIDE = {"well": "well", "boat_a": "boat", "boat_b": "boat", "haystack": "haystack", "house_ruin_a": "ruin", "house_ruin_b": "ruin", "house_ruin_c": "ruin", "cart": "cart", "stall_a": "stall", "stall_b": "stall",
-           "tent_a": "tent", "tent_b": "tent", "wreck_a": "wreck", "wreck_b": "wreck", "barrel": "barrel", "crate_ammo": "crate_ammo"}
+           "tent_a": "tent", "tent_b": "tent", "wreck_a": "wreck", "wreck_b": "wreck", "barrel": "barrel", "crate_ammo": "crate_ammo", "minecart": "cart", "granary": "granary", "kiln": "ruin"}
 lab, cnt = label(blocked != 1)
 home = np.bincount(lab[lab > 0]).argmax()
 OUTDOOR = []
@@ -913,7 +1016,10 @@ for t in THINGS:
         OUTDOOR.append([OUTSIDE[t[0]], t[1], t[2], t[3], t[4], round(a + lean, 2), round(b + lean, 2)])
     else:
         print("NOT REACHED OUTSIDE", t[:4])
+# Behind the falling water is a hollow. Whoever wades through it finds what somebody has hidden there.
+OUTDOOR.append(["hollow", round(float(RIVER(FALL)), 2), round(float(lvl[FALL + 2 - O]) + 0.1, 2), FALL + 1.3, 0.0, 2.0, 1.0])
 json.dump({
+    "fall": [round(float(RIVER(FALL)), 2), round(float(lvl[FALL - 3 - O]), 2), FALL, round(float(lvl[FALL + 3 - O]), 2)], "fords": [[round(float(RIVER(z)), 1), z] for z in FORDS],
     "outdoor": OUTDOOR,
     "origin": [O, O], "size": [N, N], "things": THINGS, "wire": WIRE, "index": index, "trunks": trunks, "cover": COVER, "hides": HIDES, "zones": ZONES, "vehicles": VEHICLES,
     "houses": [[n, x, round(y, 3), z, d, zone] for (n, x, z, d, zone), y in zip(HOUSES, FLOOR)], "buildings": B, "roads": {k: np.round(v[::4], 1).tolist() for k, v in LINES.items() if k not in ("quay", "back", "runway")},

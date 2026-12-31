@@ -16,7 +16,9 @@ PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "bandaids-fil
       "back": "caret-left-bold", "forth": "caret-right-bold", "more": "plus-bold", "less": "minus-bold", "check": "check-bold", "roll": "person-simple-run-bold", "steps": "footprints-fill", "coat": "coat-hanger-fill",
       "shore": "waves-bold", "medic": "first-aid-kit-fill", "bad": "warning-fill", "star": "star-fill", "unseen": "eye-slash-fill",
       "pencil": "pencil-simple-fill", "rubber": "eraser-fill", "pin": "map-pin-fill", "layers": "stack-fill", "tasks": "list-checks-bold", "me": "gps-fix-bold", "eye": "eye-fill", "men": "users-three-fill",
-      "clock": "clock-counter-clockwise-bold", "route": "path-bold", "camera": "binoculars-fill", "mast": "broadcast-fill", "plane": "airplane-tilt-fill", "axe": "tree-fill", "lock": "lock-simple-fill", "dig": "shovel-fill"}
+      "clock": "clock-counter-clockwise-bold", "route": "path-bold", "camera": "binoculars-fill", "mast": "broadcast-fill", "plane": "airplane-tilt-fill", "axe": "tree-fill", "lock": "lock-simple-fill", "dig": "shovel-fill",
+      "light": "lighthouse-fill", "fort": "castle-turret-fill", "cave": "mountains-fill", "mill": "windmill-fill", "quarry": "hammer-fill", "fall": "waves-fill", "unlock": "lock-key-open-fill", "fish": "fish-fill", "hare": "rabbit-fill", "bird": "bird-fill", "meat": "bone-fill", "cook": "cooking-pot-fill",
+      "paw": "paw-print-fill", "boss": "crown-fill", "cover": "shield-plus-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
     # A helmet, and nothing of the face under it.

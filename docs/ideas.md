@@ -45,9 +45,11 @@ Left out on purpose: broken bones, sickness, more hunger. He chose medium surviv
 
 ## Terrain and land of the open mode: he said "go ahead" on 31 Dec 2026
 DONE in 0.22: shape (cliffs, ridges, gullies, terraces), five regions with their own ground, plants and light, better ground, the paper map follows.
-NEXT, 0.23, agreed as the second half:
-1. Landmarks: an old fort, a lighthouse (the headland in the south-east is made for it), a cave, a quarry, a watermill, a waterfall.
-2. A better river: fords, a gorge, reeds.
-3. Fill the empty stretches: huts, groves, stone walls.
-4. Villages that differ.
-Not larger than 1 x 1 km yet.
+DONE in 0.23: landmarks, a better river, fuller empty stretches, villages that differ.
+
+## The order he chose on 31 Dec 2026, late ("Do 1 2 3 4 and we will have big discussion about 5")
+1. 0.23 places worth finding, the fort as a prison. DONE
+2. 0.24 his men: recruits from free villages, roles (medic, scout, gunner), "Attack together", "Cover me".
+3. 0.25 three officers with a name who come back, and road surprises.
+4. 0.26 hunting, fishing, cooking.
+5. Playing with a friend and a microphone: only after a long talk with him. Do not start it.

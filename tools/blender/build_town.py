@@ -227,23 +227,62 @@ SAFE = (0.31, 0.26, 0.8)
 DRESS, DRAW, NIGHT, LOCK, FOOT = (0.42, 0.28, 2.0), (0.58, 0.32, 0.8), (0.24, 0.24, 0.6), (0.47, 0.25, 1.9), (0.41, 0.26, 0.4)
 
 
-def home_a():
-    b = House("home_a", 6, 6, 1, LIME, CREAM, foot=True, floor="earth")
-    b.shut = (0.26, 0.44, 0.62)
+# The houses of each village: what the walls are made of, their colour, their shutters, and the roof.
+STYLES = {
+    "": None,
+    "_s": {"m": "stone", "out": (0.98, 0.95, 0.90), "shut": (0.34, 0.24, 0.16), "roof": "gable", "of": "tiles"},
+    "_m": {"m": "roof_clay", "out": (0.98, 0.74, 0.52), "shut": (0.30, 0.46, 0.44), "roof": "mud"},
+    "_b": {"m": "lime", "out": LIME, "shut": (0.09, 0.26, 0.62), "roof": "blue"},
+}
+
+
+def _style(b, how, rise):
+    """The roof, by the ways of the village."""
+    q = STYLES[how]
+    if q is None:
+        b.beams(); b.flat()
+    elif q["roof"] == "gable":
+        b.gable(m=q["of"], rise=rise, over=0.5)
+        # A chimney.
+        b.top.box((0.6, 0.6, 1.5), (b.w * 0.28, b.d * 0.18, b.h + rise + 0.1), "stone", shade=0.9); b.top.box((0.76, 0.76, 0.12), (b.w * 0.28, b.d * 0.18, b.h + rise + 0.88), "stone")
+    elif q["roof"] == "mud":
+        b.beams(); b.flat(rim=0.22, m="roof_clay", tint=tone(q["out"], 0.95))
+        for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            b.top.tube([(x * b.w / 2, y * b.d / 2, b.h - 0.1), (x * b.w / 2, y * b.d / 2, b.h + 0.75)], [0.30, 0.10], "roof_clay", 6, True, q["out"])
+    else:
+        b.flat(rim=0.5, tint=LIME)
+        # A blue band under the roof and one along the ground.
+        for z, t in ((b.h + 0.30, 0.22), (0.24, 0.44)):
+            for a in range(4):
+                w = b.w if a % 2 == 0 else b.d
+                o = (b.d if a % 2 == 0 else b.w) / 2 + (0.25 if z > 1 else 0.158)
+                r = a * math.pi / 2
+                if z > 1:
+                    b.top.box((w + 0.55, 0.05, t), (math.sin(r) * o, -math.cos(r) * o, z), "painted", (0, 0, r), shade=(0.30, 0.52, 0.92))
+                elif a:
+                    b.k.box((w + 0.30, 0.02, t), (math.sin(r) * o, -math.cos(r) * o, z), "painted", (0, 0, r), shade=(0.30, 0.52, 0.92))
+    b.done()
+
+
+def home_a(how=""):
+    q = STYLES[how]
+    b = House("home_a" + how, 6, 6, 1, q["out"] if q else LIME, CREAM, q["m"] if q else "lime", foot=how in ("", "_s"), floor="earth")
+    b.shut = q["shut"] if q else (0.26, 0.44, 0.62)
     b.around([(3, "door")], [(3, "win")], [], [(3, "win")])
     b.put("bed", -2.2, -1.6, 0, solid=BED); b.put("cabinet", 2.0, -2.55, 0, solid=CAB, holds="kitchen"); b.put("nightstand", -1.35, -2.6, 0, solid=NIGHT, holds="bedroom"); b.put("jar", 2.4, 2.4); b.put("basket", -2.3, 2.2, 60, holds="basket")
     b.find(1.75, -2.5, "kitchen", 1.23)
-    b.beams(); b.flat(); b.done()
+    _style(b, how, 1.5)
 
 
-def home_b():
-    b = House("home_b", 10, 8, 2, EARTH, CREAM, foot=True, floor="earth")
-    b.shut = (0.42, 0.52, 0.34)
+def home_b(how=""):
+    q = STYLES[how]
+    b = House("home_b" + how, 10, 8, 2, q["out"] if q else EARTH, CREAM, q["m"] if q else "lime", foot=how in ("", "_s"), floor="earth")
+    b.shut = q["shut"] if q else (0.42, 0.52, 0.34)
     b.around([(3, "door"), (8, "win")], [(4, "win")], [(2, "win"), (7, "win")], [(4, "win")])
     b.wall((1, -4), (1, 4), [(4, "door")], both=True, thick=0.22)
     b.put("bed", 4.2, -2.4, 0, solid=BED); b.put("drawers", 2.2, -3.5, 0, solid=DRAW, holds="bedroom"); b.put("stove", -4.2, -3.2, 0, solid=(0.3, 0.3)); b.put("table", -2.0, -2.2, 0, solid=(0.8, 0.8)); b.put("dresser", 0.3, -3.52, 0, solid=DRESS, holds="kitchen"); b.put("suitcase", 4.55, 0.4, -90, holds="suitcase"); b.put("jar", -4.4, 3.2); b.put("sack_bag", 4.3, 2.8, 30); b.put("sack_bag", 3.9, 3.2, 80); b.put("bench", -4.4, 0.6, 90)
     b.find(-2.1, -1.8, "kitchen", 0.80)
-    b.beams(); b.flat(); b.done()
+    _style(b, how, 1.9)
 
 
 def townhouse(name, out, shut, seed, roof):
@@ -717,7 +756,7 @@ def small():
 
 
 ALL = {
-    "home_a": home_a, "home_b": home_b,
+    "home_a": home_a, "home_b": home_b, "home_a_s": lambda: home_a("_s"), "home_b_s": lambda: home_b("_s"), "home_a_m": lambda: home_a("_m"), "home_b_m": lambda: home_b("_m"), "home_a_b": lambda: home_a("_b"), "home_b_b": lambda: home_b("_b"),
     "town_a": lambda: townhouse("town_a", CREAM, (0.24, 0.44, 0.36), 3, "tiles"), "town_b": lambda: townhouse("town_b", LIME, (0.22, 0.42, 0.68), 4, "flat"), "town_c": lambda: townhouse("town_c", ROSE, (0.42, 0.30, 0.20), 5, "tiles"),
     "shop": shop, "clinic": clinic, "barracks": barracks, "hangar": hangar, "warehouse": warehouse, "control": control, "post": post,
     "fountain": fountain, "stall_a": lambda: stall("stall_a", "cloth_red", 1), "stall_b": lambda: stall("stall_b", "cloth_blue", 2), "palm_a": lambda: palm("palm_a", 6.5, 1), "palm_b": lambda: palm("palm_b", 5.0, 5),
@@ -727,5 +766,7 @@ ALL = {
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    from build_sites import SITES
+    ALL.update(SITES)
     for n in sys.argv[1:] or ALL:
         ALL[n]()

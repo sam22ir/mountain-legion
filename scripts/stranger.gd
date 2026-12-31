@@ -12,6 +12,10 @@ var land: Land:
 var called := ""
 ## So many cigarettes win a careful man over.
 const SMOKES := 4
+## So many walk with the hero.
+const MOST := 3
+## What he can do better than others: "", "medic", "scout" or "gunner".
+var trade := ""
 var temper := Temper.KIND
 ## "new", "calm" (they let each other be), "ally", "foe", "beaten" (gave up).
 var bond := "new"
@@ -99,7 +103,7 @@ func hear_words(key: String) -> void:
 			elif temper == Temper.KILLER:
 				mask = randf_range(4.0, 9.0)
 				_calm("r_lie")
-			elif land.team().size() + land.away().size() >= 3:
+			elif land.team().size() + land.away().size() >= MOST:
 				say("r_many")
 			elif temper == Temper.KIND or trust >= 1 or land.front.fame >= Front.FAME_JOIN:
 				# The careful ones come too once they have heard of him.
@@ -588,4 +592,4 @@ func _war(delta: float) -> void:
 
 
 func keep() -> Dictionary:
-	return {"id": id, "called": called, "who": who, "temper": temper, "bond": bond if bond != "beaten" else "calm", "trust": trust, "bag": bag.keep(), "gun": gun, "hp": hp, "met": met, "at": global_position, "trail": trail, "trail_i": trail_i, "stay": hold_at if bond == "ally" else Vector3.INF}
+	return {"id": id, "called": called, "who": who, "temper": temper, "bond": bond if bond != "beaten" else "calm", "trust": trust, "trade": trade, "bag": bag.keep(), "gun": gun, "hp": hp, "met": met, "at": global_position, "trail": trail, "trail_i": trail_i, "stay": hold_at if bond == "ally" else Vector3.INF}
