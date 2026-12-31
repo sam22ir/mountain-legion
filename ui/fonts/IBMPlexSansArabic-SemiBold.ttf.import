@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c4onmse77pflb"
-path="res://.godot/imported/IBMPlexSansArabic-Bold.ttf-2c477c7f1e0d7d13fc353ad8f42e2b44.fontdata"
+uid="uid://bd51qnh7l0cb1"
+path="res://.godot/imported/IBMPlexSansArabic-SemiBold.ttf-b6935a2616b8cf216ef3e45687f107bc.fontdata"
 
 [deps]
 
-source_file="res://ui/IBMPlexSansArabic-Bold.ttf"
-dest_files=["res://.godot/imported/IBMPlexSansArabic-Bold.ttf-2c477c7f1e0d7d13fc353ad8f42e2b44.fontdata"]
+source_file="res://ui/fonts/IBMPlexSansArabic-SemiBold.ttf"
+dest_files=["res://.godot/imported/IBMPlexSansArabic-SemiBold.ttf-b6935a2616b8cf216ef3e45687f107bc.fontdata"]
 
 [params]
 

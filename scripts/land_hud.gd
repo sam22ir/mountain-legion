@@ -162,6 +162,10 @@ func _input(event: InputEvent) -> void:
 	super(event)
 
 
+func _busy_top() -> bool:
+	return _wheel or _title_t > 0.0
+
+
 func _say(key: String) -> void:
 	_wheel = false
 	if game.hero.alive and not game.talking:
@@ -180,6 +184,8 @@ func _controls(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	for n: String in _parts:
+		_parts[n].node.visible = not bag_open()
 	_title_t = maxf(_title_t - delta, 0.0)
 	_where_t = maxf(_where_t - delta, 0.0)
 	_wheel_t += delta
@@ -203,32 +209,32 @@ func _draw() -> void:
 		_on.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, _dark))
 
 
-## Three small rings beside the health: they fill from below and turn red when it is time.
+## Three small places beside the panel: hunger, thirst and cold, red when it is time.
 func _needs() -> void:
-	var mid := Vector2(size.x * 0.5, _safe.end.y)
-	var list := [["food", land.food], ["drink", land.water], ["cold", land.warm]]
+	var p := _panel()
+	var list := [["cold", land.warm], ["drink", land.water], ["food", land.food]]
 	for i in 3:
 		var v: float = list[i][1]
-		var at := Vector2(mid.x - 139.0 - i * 40.0, mid.y - 9.0)
+		var r := Rect2(p.position.x - 50.0 - i * 47.0, p.position.y, 44.0, p.size.y)
 		var bad := v < 26.0
-		var c := BLOOD.lightened(0.12) if bad else (SAND if v < 50.0 else PAPER)
-		var beat := 0.75 + 0.25 * sin(_time * 6.0) if bad else 1.0
-		_on.draw_circle(at, 16.0, Color(GLASS, 0.62), true, -1.0, true)
-		_on.draw_arc(at, 15.0, PI * 0.5, PI * 0.5 + TAU * v / 100.0, 36, Color(c, 0.95 * beat), 2.4, true)
-		_icon(list[i][0], at, 17.0, Color(c, 0.95 * beat))
+		var beat := 0.7 + 0.3 * sin(_time * 6.0) if bad else 1.0
+		var c := Color(Look.SIGNAL.lightened(0.1), beat) if bad else Look.BONE
+		_plate(r, DEEP)
+		_icon(list[i][0], Vector2(r.get_center().x, r.position.y + 25.0), 23.0, c)
+		Look.gauge(_on, Rect2(r.position.x + 7.0, r.end.y - 16.0, r.size.x - 14.0, 6.0), v / 100.0, c, 0, 0.0)
 	if game.bleeding:
-		var at := Vector2(mid.x + 139.0 + (40.0 if game.light_sign() >= 0 else 0.0), mid.y - 9.0)
+		var r := Rect2(p.position.x - 50.0 - 3 * 47.0, p.position.y, 44.0, p.size.y)
 		var beat := 0.6 + 0.4 * sin(_time * 8.0)
-		_on.draw_circle(at, 17.0, Color(BLOOD, 0.35 + 0.35 * beat), true, -1.0, true)
-		_icon("bleed", at, 19.0)
+		_plate(r, DEEP)
+		_on.draw_rect(r, Color(Look.SIGNAL, 0.35 + 0.45 * beat))
+		_icon("bleed", r.get_center(), 26.0)
 	# The hour, under the small map.
 	var h := int(fposmod(land.clock, 24.0))
 	var m := int(fposmod(land.clock, 1.0) * 6.0) * 10
 	var small: Array = Layout.all(_safe).mini
-	if Quality.mini:
-		_text(small[0] + Vector2(0, small[1] + 19.0), "%02d:%02d" % [h, m], 17, Color(PAPER, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		_text(Vector2(_safe.end.x - 4.0, _safe.position.y + 78.0), "%02d:%02d" % [h, m], 17, Color(PAPER, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	var at: Vector2 = small[0] + Vector2(0, small[1] + 25.0) if Quality.mini else Vector2(_safe.end.x - 30.0, _safe.position.y + 72.0)
+	_plate(Rect2(at - Vector2(31, 12), Vector2(62, 24)), 0.66)
+	Look.say(_on, at, "%02d:%02d" % [h, m], 18, Look.BONE, 0, "num")
 
 
 func _people_marks() -> void:
@@ -238,15 +244,15 @@ func _people_marks() -> void:
 			continue
 		if p is Trader and game.in_view(p.chest(), 0.97):
 			var at := _to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0))
-			_text(at, p.called, 17, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+			_text(at, p.called, 18, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 			if p.words_t > 0.0:
-				_bubble(at + Vector2(0, -24), p.words, minf(p.words_t * 2.0, 1.0), SAND)
+				_bubble(at + Vector2(0, -24), p.words, minf(p.words_t * 2.0, 1.0), PAPER)
 		if p.has_meta("called") and game.in_view(p.chest(), 0.97):
-			_text(_to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0)), str(p.get_meta("called")), 17, Color(0.62, 0.88, 0.50), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+			_text(_to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0)), str(p.get_meta("called")), 17, Look.FRIEND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 		if p is Stranger:
 			var s: Stranger = p
 			var at := _to_screen(s.global_position + Vector3(0, s.tall() + 0.55, 0))
-			var c: Color = {"ally": Color(0.62, 0.88, 0.50), "foe": BLOOD.lightened(0.2), "beaten": Color(0.8, 0.8, 0.8)}.get(s.bond, SAND)
+			var c: Color = {"ally": Look.FRIEND, "foe": BLOOD.lightened(0.2), "beaten": Look.ASH}.get(s.bond, PAPER)
 			if not game.in_view(s.chest(), 0.97):
 				if s.bond == "foe" and s.foe == game.hero and s.lost < 6.0 or s.bond == "ally":
 					var o := s.global_position - game.hero.global_position
@@ -258,25 +264,29 @@ func _people_marks() -> void:
 			if s.bond != "new" or s.met:
 				_text(at, s.called, 17, c, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 			else:
-				_text(at, "?", 20, SAND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+				_text(at, "?", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
 			if s.words_t > 0.0:
 				_bubble(at + Vector2(0, -24), s.words, minf(s.words_t * 2.0, 1.0), c)
 	if land.words_t > 0.0:
 		_bubble(_to_screen(game.hero.global_position + Vector3(0, 2.3, 0)), land.words, minf(land.words_t * 2.0, 1.0), PAPER)
 
 
+## What somebody says: bone, so that it is not taken for a word of the game's.
 func _bubble(at: Vector2, text: String, a: float, c: Color) -> void:
-	var w := _medium.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	var w := Look.wide(text, 19, "strong")
 	at.x = clampf(at.x, _safe.position.x + w * 0.5 + 16.0, _safe.end.x - w * 0.5 - 16.0)
 	at.y = maxf(at.y, 96.0)
-	_bar(Rect2(at.x - w * 0.5 - 14.0, at.y - 23.0, w + 28.0, 33.0), Color(GLASS, 0.80 * a), 11.0)
-	_on.draw_colored_polygon([at + Vector2(-7, 9), at + Vector2(7, 9), at + Vector2(0, 17)], Color(GLASS, 0.80 * a))
-	_on.draw_string(_medium, Vector2(at.x - w * 0.5, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(c.lerp(PAPER, 0.5), a))
+	var r := Rect2(at.x - w * 0.5 - 13.0, at.y - 23.0, w + 26.0, 32.0)
+	_on.draw_rect(r, Color(Look.BONE, 0.95 * a))
+	_on.draw_colored_polygon([at + Vector2(-8, 9), at + Vector2(8, 9), at + Vector2(0, 18)], Color(Look.BONE, 0.95 * a))
+	if c != Look.BONE:
+		_on.draw_rect(Rect2(r.position, Vector2(4, r.size.y)), Color(c, a))
+	Look.say(_on, r.get_center(), text, 19, Color(Look.CARBON, a), 0, "strong")
 
 
 func _mini_more(at: Vector2, r: float, k: float) -> void:
 	for z: String in land._flags:
-		var c: Color = {"free": Color(0.35, 0.62, 0.30), "other": Color(0.55, 0.32, 0.60)}.get(land.states[z].own, BLOOD)
+		var c: Color = {"free": MapView.LEAF, "other": MapView.OTHER}.get(land.states[z].own, BLOOD)
 		var p := _mini_spot(land._flags[z], at, k)
 		if p.distance_to(at) < r - 5.0:
 			_on.draw_rect(Rect2(p - Vector2(1, 9), Vector2(2, 11)), INK)
@@ -317,47 +327,52 @@ func _mini_far() -> float:
 	return 120.0 if land.riding else 80.0
 
 
-## Speed and fuel.
+## Speed and fuel, where the gun is when he walks.
 func _dial() -> void:
 	var r := land.riding
-	var at := Vector2(size.x * 0.5, _safe.end.y - 34.0)
-	_text(at, "%d" % roundi(absf(r.speed) * 4.2), 34, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, true)
-	_text(at + Vector2(6, 0), "km/h", 16, Color(PAPER, 0.7))
+	var p := _panel()
+	var y := p.position.y + 25.0
+	_plate(p, DEEP)
+	var w := Look.say(_on, Vector2(p.position.x + 16.0, y), "%d" % roundi(absf(r.speed) * 4.2), 42, Look.BONE, -1, "num")
+	Look.say(_on, Vector2(p.position.x + 24.0 + w, y + 6.0), "km/h", 18, Look.ASH, -1, "strong")
 	var tank: float = Ride.KINDS[r.kind].tank
 	if tank > 0.0:
 		var k := r.fuel / tank
-		var c := BLOOD.lightened(0.15) if k < 0.15 else SAND
-		_icon("fuel", at + Vector2(66, -10), 20.0, c)
-		_bar(Rect2(at.x + 82.0, at.y - 13.0, 70.0, 6.0), Color(1, 1, 1, 0.18))
-		_bar(Rect2(at.x + 82.0, at.y - 13.0, maxf(70.0 * k, 4.0), 6.0), c)
+		var c := Look.SIGNAL.lightened(0.1) if k < 0.15 else Look.BONE
+		_icon("fuel", Vector2(p.end.x - 116.0, y), 24.0, c)
+		Look.gauge(_on, Rect2(p.end.x - 96.0, y - 3.0, 82.0, 6.0), k, c, 4, 0.0)
 
 
-## The ready phrases, two rows of five over the lower half.
+## The ready phrases, two rows of five over the upper half. Green ones make friends, red ones threaten.
 func _draw_wheel() -> void:
 	_chips.clear()
-	var k := 1.0 - pow(1.0 - clampf(_wheel_t * 5.0, 0.0, 1.0), 3.0)
+	var k := 1.0 - pow(1.0 - clampf(_wheel_t * 6.0, 0.0, 1.0), 3.0)
 	var w := minf(300.0, (size.x - 460.0) * 0.5)
-	var x := size.x * 0.5 - w - 5.0
-	var y := 118.0
+	var x := size.x * 0.5 - w - 4.0
+	var y := 112.0
 	for i in Land.PHRASES.size():
 		var key: String = Land.PHRASES[i]
-		var r := Rect2(x + (i % 2) * (w + 10.0), y + (i / 2) * 52.0 + (1.0 - k) * 14.0, w, 46.0)
-		_bar(r, Color(GLASS, 0.82 * k), 13.0)
-		_on.draw_rect(Rect2(r.position + Vector2(0, 9), Vector2(3, 28)), Color(SAND if i < 2 else (BLOOD.lightened(0.1) if i < 4 else PAPER), 0.9 * k))
-		_text(r.get_center() + Vector2(0, 7), Tr.t(key), 20, Color(PAPER, k), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+		var r := Rect2(x + (i % 2) * (w + 8.0), y + (i / 2) * 54.0 + (1.0 - k) * 10.0, w, 48.0)
+		_plate(r, 0.88 * k)
+		_on.draw_rect(Rect2(r.position if not Tr.rtl() else Vector2(r.end.x - 5.0, r.position.y), Vector2(5, r.size.y)), Color(Look.FRIEND if i < 2 else (Look.SIGNAL if i < 4 else Look.ASH), k))
+		Look.say(_on, Vector2(r.position.x + 22.0 if not Tr.rtl() else r.end.x - 22.0, r.get_center().y), Tr.t(key), 21, Color(Look.BONE, k), -1 if not Tr.rtl() else 1, "strong", w - 36.0)
 		_chips.append({"r": r, "key": key})
 
 
 func _big_words() -> void:
 	if _title_t > 0.0:
 		var a := clampf(_title_t * 1.5, 0.0, 1.0) * clampf((5.5 - _title_t) * 3.0, 0.0, 1.0)
-		var y := size.y * 0.30
-		var w := maxf(_bold.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x, _medium.get_string_size(_title_low, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x) + 90.0
-		_bar(Rect2(size.x * 0.5 - w * 0.5, y - 46.0, w, 100.0 if _title_low != "" else 66.0), Color(GLASS, 0.66 * a), 16.0)
-		_text(Vector2(size.x * 0.5, y), _title, 38, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
-		if _title_low != "":
-			_text(Vector2(size.x * 0.5, y + 34.0), _title_low, 21, Color(SAND, a), HORIZONTAL_ALIGNMENT_CENTER)
+		_words_band(_title, _title_low, 46, a)
 	elif _where_t > 0.0:
 		var a := clampf(_where_t * 1.5, 0.0, 1.0) * clampf((4.5 - _where_t) * 2.0, 0.0, 1.0)
-		_text(Vector2(size.x * 0.5, size.y * 0.27), _where, 36, Color(PAPER, a), HORIZONTAL_ALIGNMENT_CENTER, -1, true)
-		_text(Vector2(size.x * 0.5, size.y * 0.27 + 30.0), _where_low, 19, Color(SAND, a), HORIZONTAL_ALIGNMENT_CENTER)
+		_words_band(_where, _where_low, 40, a)
+
+
+func _words_band(text: String, low: String, px: int, a: float) -> void:
+	var mid := Vector2(size.x * 0.5, size.y * 0.30)
+	var w := maxf(Look.wide(text, px, "head"), Look.wide(low, 21)) + 620.0
+	var high := 112.0 if low != "" else 78.0
+	_band(mid, w, high, a)
+	Look.say(_on, mid - Vector2(0, 17 if low != "" else 0), text, px, Color(Look.BONE, a), 0, "head")
+	if low != "":
+		Look.say(_on, mid + Vector2(0, 29), low, 21, Color(Look.ASH.lightened(0.3), a), 0)

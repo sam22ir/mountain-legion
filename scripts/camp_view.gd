@@ -13,78 +13,79 @@ func _process(delta: float) -> void:
 		queue_free()
 
 
+## What it takes: green where there is enough. at: where the last number ends.
 func _cost(at: Vector2, cost: Dictionary) -> void:
 	var x := at.x
-	for w: String in cost:
+	var list := cost.keys()
+	list.reverse()
+	for w: String in list:
 		var got := game.camping.have(w)
 		var good: bool = got >= int(cost[w])
+		var text := "%d/%d" % [mini(got, 99), cost[w]]
+		_word(Vector2(x, at.y), text, 20, Look.FRIEND if good else Look.SIGNAL.lightened(0.25), "num", 1)
+		x -= Look.wide(text, 20, "num") + 8.0
 		var pic: Texture2D = _pics.get(w)
 		if pic:
-			var s := Vector2(pic.get_width(), pic.get_height()) * 28.0 / maxf(pic.get_height(), pic.get_width() * 0.8)
-			draw_texture_rect(pic, Rect2(Vector2(x, at.y - 21.0), s), false)
-			x += s.x + 5.0
-		var text := "%d/%d" % [mini(got, 99), cost[w]]
-		_word(Vector2(x, at.y), text, 17, Color(0.62, 0.86, 0.52) if good else Hud.BLOOD.lightened(0.25), true)
-		x += _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 16.0
+			var s := Vector2(pic.get_width(), pic.get_height()) * 34.0 / maxf(pic.get_height(), pic.get_width() * 0.8)
+			draw_texture_rect(pic, _r(Rect2(Vector2(x - s.x, at.y - s.y * 0.5), s)), false)
+			x -= s.x + 18.0
 
 
 func _draw() -> void:
 	_keys.clear()
 	if game.camp.is_empty():
 		return
-	var k := 1.0 - pow(1.0 - _open_t, 3.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.03, 0.92 * k))
+	_sheet_top(Tr.t("camp_up"))
 	var c := game.camping
-	var wide := minf((size.x - 170.0) * 0.5, 640.0)
-	var x0 := size.x * 0.5 - wide - 24.0
-	var x1 := size.x * 0.5 + 24.0
-	_word(Vector2(x0, 50), Tr.t("camp_up"), 28, Hud.PAPER, true)
-	var y := 72.0
+	var wide := (size.x - _side * 2.0 - 48.0) * 0.5
+	var x0 := _side
+	var x1 := x0 + wide + 48.0
+	_word(Vector2(x0, 128), Tr.t("c_builds"), 21, Look.ASH, "strong")
+	var y := 150.0
 	for b: String in Camp.ORDER:
 		var r := Rect2(x0, y, wide, ROW - 8.0)
 		var done := c.built(b)
-		draw_rect(r, Color(1, 1, 1, 0.035 if done else 0.075))
-		_word(r.position + Vector2(16, 27), Tr.t("c_" + b), 20, Hud.SAND if done else Hud.PAPER, true)
-		_word(r.position + Vector2(16, 51), Tr.t("c_%s_do" % b), 15, Color(Hud.PAPER, 0.68), false)
+		draw_rect(_r(r), Color(Look.RAISED, 0.35 if done else 0.92))
+		_word(r.position + Vector2(18, 24), Tr.t("c_" + b), 22, Look.ASH if done else Look.BONE, "strong")
+		_word(r.position + Vector2(18, 51), Tr.t("c_%s_do" % b), 17, Look.ASH, "body", -1, wide - 366.0 if not done else wide - 90.0)
 		if done:
-			_word(Vector2(r.end.x - 20, r.position.y + 44), "✓", 26, Color(0.62, 0.86, 0.52), true, HORIZONTAL_ALIGNMENT_RIGHT)
+			Look.icon(self, "check", _p(Vector2(r.end.x - 34, r.get_center().y)), 26.0, Look.FRIEND)
 		else:
-			_cost(r.position + Vector2(wide - 300.0, 45), Camp.BUILDS[b].cost)
 			var can := c.enough(Camp.BUILDS[b].cost)
-			_key(Rect2(r.end.x - 116, r.position.y + 13, 104, 48), Tr.t("c_build"), "build:" + b if can else "poor", can)
+			_cost(Vector2(r.end.x - 138, r.get_center().y), Camp.BUILDS[b].cost)
+			_key(Rect2(r.end.x - 122, r.position.y + 11, 110, 52), Tr.t("c_build"), "build:" + b if can else "poor", false, "", not can)
 		y += ROW
 	# The bench.
-	_word(Vector2(x1, 50), Tr.t("c_makes"), 24, Hud.SAND if c.built("bench") else Color(Hud.PAPER, 0.45), true)
-	y = 72.0
+	_word(Vector2(x1, 128), Tr.t("c_makes"), 21, Look.ASH, "strong")
+	y = 150.0
 	if c.built("bench"):
 		for i in Camp.MAKES.size():
 			var m: Array = Camp.MAKES[i]
-			var r := Rect2(x1, y, wide, 54)
-			draw_rect(r, Color(1, 1, 1, 0.075))
-			_word(r.position + Vector2(16, 34), Items.label(m[0], m[1]), 19, Hud.PAPER, true)
-			_cost(r.position + Vector2(wide - 300.0, 34), m[2])
+			var r := Rect2(x1, y, wide, 58)
+			draw_rect(_r(r), Color(Look.RAISED, 0.92))
+			_word(r.position + Vector2(18, 29), Items.label(m[0], m[1]), 21, Look.BONE, "strong", -1, wide * 0.46)
 			var can := c.enough(m[2])
-			_key(Rect2(r.end.x - 116, r.position.y + 5, 104, 44), Tr.t("c_make"), "make:%d" % i if can else "poor", can)
-			y += 60.0
+			_cost(Vector2(r.end.x - 138, r.get_center().y), m[2])
+			_key(Rect2(r.end.x - 122, r.position.y + 6, 110, 46), Tr.t("c_make"), "make:%d" % i if can else "poor", false, "", not can)
+			y += 64.0
 	else:
-		_word(Vector2(x1, y + 24), Tr.t("c_no_bench"), 17, Color(Hud.PAPER, 0.5), false)
-		y += 52.0
+		_word(Vector2(x1, y + 14), Tr.t("c_no_bench"), 18, Look.ASH)
+		y += 50.0
 	# The men.
-	y = maxf(y + 20.0, 72.0 + ROW * 4.0 - 26.0)
-	_word(Vector2(x1, y + 16), Tr.t("c_guards") % [c.guards().size(), Camp.MOST if c.built("post") else 0], 20, Hud.SAND if c.built("post") else Color(Hud.PAPER, 0.45), true)
-	var who := ""
+	y += 22.0
+	_word(Vector2(x1, y), Tr.t("c_guards") % [c.guards().size(), Camp.MOST if c.built("post") else 0], 21, Look.BONE if c.built("post") else Look.ASH, "strong")
+	var names := ""
 	for q: Dictionary in c.guards():
-		who += ("" if who == "" else ", ") + str(q.called)
+		names += ("" if names == "" else ", ") + str(q.called)
+	_word(Vector2(x1, y + 28), names if names != "" else Tr.t("c_guards_how"), 17, Look.ASH, "body", -1, wide - (270.0 if c.built("post") else 0.0))
 	var man := c.willing()
 	if c.built("post") and man and c.guards().size() < Camp.MOST:
-		_key(Rect2(x1 + wide - 250, y - 12, 250, 48), Tr.t("c_stay") % man.called, "guard", true)
-	_word(Vector2(x1, y + 42), who if who != "" else Tr.t("c_guards_how"), 15, Color(Hud.PAPER, 0.68), false)
+		_key(Rect2(x1 + wide - 250, y - 12, 250, 52), Tr.t("c_stay") % man.called, "guard")
 	# Below: the night, and leaving.
-	var foot := size.y - 66.0
-	if game.land.gloom > 0.35:
-		_key(Rect2(size.x * 0.5 - 100, foot, 200, 52), Tr.t("do_sleep"), "sleep", true)
+	var foot := size.y - 82.0
 	_key(Rect2(x0, foot, 220, 52), Tr.t("do_pack"), "strike")
-	_key(Rect2(size.x - 74, 18, 52, 52), "×", "close")
+	if game.land.gloom > 0.35:
+		_key(Rect2(x1 + wide - 250, foot, 250, 52), Tr.t("do_sleep"), "sleep", true, "sleep")
 
 
 func tap(at: Vector2) -> void:

@@ -53,6 +53,7 @@ func _ready() -> void:
 		main._title()
 		await _wait(0.4)
 		await _snap("title_" + l)
+	await _menus()
 	Quality.aim = "free"
 	main.play({"step": 1, "at": Vector3(-15, 0, 80), "guns": {"rifle": {"mag": 5, "spare": 5}, "smg": {"mag": 32, "spare": 32}}, "gun": "rifle", "grenades": 2, "bandages": 1, "hp": 70.0})
 	await _wait(1.0)
@@ -164,6 +165,14 @@ func _ready() -> void:
 	await _wait(0.12)
 	_ok("one tap takes hold of him", h.locked == one)
 	await _wait(0.5)
+	# A quick shot may go wide, one in four does: three are enough.
+	for i in 2:
+		if one.alive and one.hp >= 100.0:
+			await _wait(0.9)
+			_touch(1, fire, true)
+			await _wait(0.15)
+			_touch(1, fire, false)
+			await _wait(0.5)
 	_ok("and the round finds him (%.0f)" % one.hp, not one.alive or one.hp < 100.0)
 	await _wait(0.6)
 	_ok("a dead man is let go", h.locked != one)
@@ -230,6 +239,18 @@ func _ready() -> void:
 	_touch(2, mb, false)
 	await _wait(0.4)
 	_ok("the map opens and the game waits", get_tree().paused)
+	var sheet: MapView = main.menu.find_children("*", "MapView", true, false)[0]
+	var mid := sheet.mid
+	var on := sheet.get_global_rect().get_center()
+	_touch(2, on, true)
+	for i in 5:
+		_drag(2, on + Vector2(30 * i, 40 * i))
+		await get_tree().process_frame
+	_touch(2, on + Vector2(120, 160), false)
+	await _wait(0.1)
+	_ok("a finger pushes the sheet", sheet.mid != mid)
+	await _tap(sheet._key.get_global_rect().get_center())
+	_ok("and the key shows all of it", sheet.zoom < 1.05)
 	await _snap("map")
 	Gear.set_block_signals(true)
 	var keep := [Gear.points, Gear.have.duplicate()]
@@ -358,3 +379,52 @@ func _film(g: Game) -> void:
 	_touch(4, at, false)
 	await _wait(0.8)
 	_ok("film: Skip ends it and the game goes on", not g.film.on and not g.talking and g.hud.visible and g.camera.current)
+
+
+func _tap(at: Vector2) -> void:
+	_touch(5, at, true)
+	await _wait(0.06)
+	_touch(5, at, false)
+	await _wait(0.3)
+
+
+## Taps what carries these words.
+func _press(words: String) -> bool:
+	for c in main.menu.find_children("*", "Button", true, false):
+		if c.get("words") == words and c.is_visible_in_tree():
+			await _tap(c.get_global_rect().get_center())
+			return true
+	return false
+
+
+## Every sheet of the menu is reached with a finger, and left again.
+func _menus() -> void:
+	main._title()
+	await _wait(0.3)
+	for n: String in ["story_mode", "land_mode", "gear", "options"]:
+		var there: bool = await _press(Tr.t(n))
+		_ok("menu: " + n, there and main._up.is_valid())
+		var back: Button = main.menu.find_children("*", "Button", true, false)[0]
+		await _tap(back.get_global_rect().get_center())
+		_ok("and back to the title", main._screen == "title" and not main._up.is_valid())
+	await _press(Tr.t("options"))
+	var was := Quality.mini
+	for c in main.menu.find_children("*", "Control", true, false):
+		if c is Parts.Choice and c.all == [Tr.t("off"), Tr.t("on")]:
+			# The second one with yes and no on the right: the small map.
+			var r: Rect2 = c.get_global_rect()
+			if r.position.x > main.menu.size.x * 0.5 and r.position.y > 180.0:
+				await _tap(r.position + r.size * Vector2(0.25 if was else 0.75, 0.5))
+				break
+	_ok("a choice is made with one touch", Quality.mini != was)
+	Quality.set_mini(was)
+	for c in main.menu.find_children("*", "Control", true, false):
+		if c is Parts.Choice and "العربية" in c.all:
+			var r: Rect2 = c.get_global_rect()
+			await _tap(r.position + r.size * Vector2(0.5, 0.5))
+			break
+	_ok("the language too, and the sheet turns round", Tr.lang == "ar" and main.menu.is_layout_rtl())
+	Tr.set_lang("en")
+	main._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.2)
+	_ok("the phone's own way back leads one step back", main._screen == "title")

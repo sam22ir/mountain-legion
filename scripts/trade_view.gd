@@ -38,49 +38,53 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_keys.clear()
-	var k := 1.0 - pow(1.0 - _open_t, 3.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.03, 0.92 * k))
+	var called: String = who.man.called if is_instance_valid(who.man) else ""
+	_sheet_top(called)
 	var wide := ACROSS * CELL + (ACROSS - 1) * GAP
-	var gap := clampf(size.x - 2.0 * wide - 80.0, 40.0, 110.0)
-	var x0 := (size.x - wide * 2.0 - gap) * 0.5
-	var x1 := x0 + wide + gap
-	_word(Vector2(x0, 52), Tr.t("trade_give"), 26, Hud.PAPER, true)
-	_word(Vector2(x1, 52), Tr.t("trade_want") % who.man.called if is_instance_valid(who.man) else "", 26, Hud.SAND, true)
-	var mine := _cells(Vector2(x0, 70), game.pack.room)
+	var x0 := _side
+	var x1 := size.x - _side - wide
+	var y0 := 156.0
+	_word(Vector2(x0, 130), Tr.t("trade_give"), 21, Look.ASH, "strong")
+	_word(Vector2(x1, 130), Tr.t("trade_want") % called, 21, Look.ASH, "strong")
+	var mine := _cells(Vector2(x0, y0), game.pack.room)
 	for i in mine.size():
 		_ware(mine[i], game.pack.slots[i] if i < game.pack.slots.size() else [], ["give", i], int(give.get(i, 0)))
-	var his := _cells(Vector2(x1, 70), maxi(10, ceili(who.stock.slots.size() / float(ACROSS)) * ACROSS))
+	var his := _cells(Vector2(x1, y0), maxi(10, ceili(who.stock.slots.size() / float(ACROSS)) * ACROSS))
 	for i in his.size():
 		_ware(his[i], who.stock.slots[i] if i < who.stock.slots.size() else [], ["want", i], int(want.get(i, 0)))
 	# What he has seen.
-	var y := his[-1].end.y + 16.0
-	for n: String in game.market.news():
-		var r := Rect2(x1, y, wide, 46)
+	var y := his[-1].end.y + 24.0
+	var news := game.market.news()
+	if news.size():
+		_word(Vector2(x1, y), Tr.t("trade_news"), 19, Look.ASH, "strong")
+		y += 20.0
+	for n: String in news:
+		var r := Rect2(x1, y, wide, 50)
 		var on := told.has(n)
-		draw_rect(r, Color(1, 1, 1, 0.15 if on else 0.07))
-		draw_rect(r, Color(Hud.SAND, 0.95) if on else Color(1, 1, 1, 0.12), false, 2.0 if on else 1.0)
-		_word(r.position + Vector2(14, 30), Tr.t("news_" + n), 19, Hud.PAPER, on)
-		_word(Vector2(r.end.x - 14, r.position.y + 30), str(Market.NEWS[n]), 19, Hud.SAND, true, HORIZONTAL_ALIGNMENT_RIGHT)
-		_keys.append({"r": r, "do": ["told", n]})
-		y += 52.0
-	# The scales.
-	var foot := size.y - 74.0
-	draw_rect(Rect2(0, foot - 10, size.x, 84), Color(0.02, 0.025, 0.03, 0.86))
+		draw_rect(_r(r), Look.BONE if on else Color(Look.RAISED, 0.9))
+		Look.frame(self, _r(r))
+		_word(r.position + Vector2(16, 25), Tr.t("news_" + n), 18, Look.CARBON if on else Look.BONE, "strong", -1, wide - 70.0)
+		_word(Vector2(r.end.x - 16, r.position.y + 25), str(Market.NEWS[n]), 21, Look.CARBON if on else Look.ASH, "num", 1)
+		_keys.append({"r": _r(r), "do": ["told", n]})
+		y += 56.0
+	# The scales, between them.
+	var m := Rect2(x0 + wide + 36.0, 156.0, x1 - x0 - wide - 72.0, 0.0)
 	var o := offered()
 	var a := asked()
 	var ready := a > 0 and o >= a
+	var c := m.position.x + m.size.x * 0.5
 	if a == 0 and o == 0:
-		_word(Vector2(x0, foot + 34), Tr.t("trade_how"), 19, Color(Hud.PAPER, 0.65), false)
+		var l := Tr.t("trade_how").split(". ", false)
+		for i in l.size():
+			Look.say(self, _p(Vector2(c, 330.0 + i * 30.0)), l[i] if l[i].ends_with(".") else l[i] + ".", 19, Look.ASH, 0, "body", m.size.x)
 	else:
-		_word(Vector2(x0, foot + 20), Tr.t("trade_sum") % [o, a], 22, Hud.PAPER, true)
-		var bar := Rect2(x0, foot + 32, 420, 8)
-		draw_rect(bar, Color(1, 1, 1, 0.14))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(o / maxf(a, 1.0), 0.0, 1.0), 8)), Color(0.45, 0.70, 0.38) if ready else Hud.SAND)
-	if ready:
-		_key(Rect2(size.x - 40.0 - 190.0, foot, 190, 54), Tr.t("trade_do"), "swap", true)
-	else:
-		_word(Vector2(size.x - 48.0, foot + 34), Tr.t("trade_low" if a > 0 else "trade_pick"), 18, Color(Hud.PAPER, 0.55), false, HORIZONTAL_ALIGNMENT_RIGHT)
-	_key(Rect2(size.x - 74, 18, 52, 52), "×", "close")
+		for q: Array in [[Tr.t("trade_you"), o, 0.25], [Tr.t("trade_he"), a, 0.75]]:
+			var at := Vector2(m.position.x + m.size.x * float(q[2]), 0)
+			_word(at + Vector2(0, 250), q[0], 19, Look.ASH, "strong", 0, m.size.x * 0.48)
+			_word(at + Vector2(0, 304), str(q[1]), 64, Look.FRIEND if ready and q[2] < 0.5 else Look.BONE, "num", 0)
+		_level(Rect2(m.position.x, 356.0, m.size.x, 8.0), o / maxf(a, 1.0) if a > 0 else 0.0, Look.FRIEND if ready else Look.BONE)
+		_word(Vector2(c, 392.0), Tr.t("trade_ok" if ready else ("trade_low" if a > 0 else "trade_pick")), 19, Look.FRIEND if ready else Look.ASH, "body", 0, m.size.x)
+		_key(Rect2(m.position.x, 424.0, m.size.x, 58.0), Tr.t("trade_do"), "swap" if ready else "", ready, "", not ready)
 
 
 ## A thing with its number, how many of it are on the scales, and what one of them is worth.
@@ -90,13 +94,14 @@ func _ware(r: Rect2, what: Array, id: Array, n: int) -> void:
 	_chosen = []
 	if what.is_empty():
 		return
+	r = _r(r)
 	var lot: int = mini(LOT.get(what[0], 1), what[1])
 	var each := Market.worth([[what[0], lot]], 1.0 if id[0] == "give" else Market.GAIN)
-	_word(r.position + Vector2(6, 18), str(floori(each) if id[0] == "give" else ceili(each - 0.001)), 14, Color(Hud.SAND, 0.9), true)
+	Look.say(self, r.position + Vector2(7, 13), str(floori(each) if id[0] == "give" else ceili(each - 0.001)), 16, Look.CARBON if n > 0 else Look.ASH, -1, "num")
 	if n > 0:
-		var c := r.position + Vector2(r.size.x - 15, 15)
-		draw_circle(c, 14.0, Hud.SAND)
-		_word(c + Vector2(0, 6), str(n), 15, Hud.INK, true, HORIZONTAL_ALIGNMENT_CENTER)
+		var t := Rect2(r.end.x - 30.0, r.position.y, 30.0, 25.0)
+		draw_rect(t, Look.CARBON)
+		Look.say(self, t.get_center(), str(n), 17, Look.BONE, 0, "num")
 
 
 func tap(at: Vector2) -> void:
@@ -123,7 +128,9 @@ func tap(at: Vector2) -> void:
 
 
 func do(what: String) -> void:
-	if what == "close":
+	if what == "":
+		Sfx.ui("dry")
+	elif what == "close":
 		Sfx.ui("tap")
 		queue_free()
 	elif what == "swap":

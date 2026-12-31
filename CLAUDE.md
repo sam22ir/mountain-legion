@@ -3,7 +3,7 @@
 - Samir's choices (29 Dec 2026): fictional colony, never named as a real country; Android first; real-time 3D; tilted camera;
   stealth, tactical and deadly, comrades only in some places; story missions in an open map. The title is not decided.
   The hero is Mourad (was Idir; he renamed him on 30 Dec 2026 and kept the rest: young shepherd, burned village Tala, brother Yanis).
-- The font is IBM Plex Sans Arabic. All text lives in `scripts/tr.gd` in English, Arabic and French.
+- The font is IBM Plex (his choice: Sans Arabic; since 0.17 Latin headings and numbers in Sans Condensed, letters in Serif Italic), in `ui/fonts/`. All text lives in `scripts/tr.gd` in English, Arabic and French.
 - Every new person must keep the body settings in `tools/blender/build_characters.py`: all share one skeleton and `art/people/moves.res`.
 - Long-gun poses are not clips: `weapon_hold.gd` turns the chest and bends both arms to the gun every frame.
 - After changing a model used in the valley, delete `world/mesh/` and bake again.
@@ -65,7 +65,7 @@
   crouched behind cover the hero rises to shoot (`Hero.over`, `Person.up`); the dead stay dead (`Game.fallen`); one enemy grenade at a time, with its ring shown.
   Use `ducked()`, not `low`, wherever being hit or seen is meant. New enemy kinds: `Soldier.be()`; the dog is a `Soldier` without bones (`dog_figure.gd`).
 - `Gear` (user://gear.dat) stays when he dies or starts over; each find counts once (`Gear.claim`). `Game.DIFFICULTY` holds the three levels.
-- The map picture: `tools/godot/draw_map.tscn` in a window, then `python3 tools/make_map.py` (both take `mountain`); draw it again after moving places.
+- The three maps are drawn sheets, not photographs: `godot --headless -s tools/godot/dump_maps.gd && python3 tools/make_maps.py [valley|mountain|land]`; draw them again after moving places.
 - Every picture used in the world must be packed (ETC2) with mipmaps: `python3 tools/fix_textures.py --check` must say 0. Missing this cost 22 fps on his phone in 0.1 and 0.2,
   and nothing on a computer shows it.
 - Speed on the phone: `scripts/quality.gd` picks how many lines the 3D picture gets and lowers it by itself. Samir's phone: Snapdragon 6 Gen 1, 12 GB.
@@ -97,6 +97,14 @@
   `land_bot.tscn -- last=0|2 seed=N` plays only the last battle: without guns in the villages the bot wins about half, with them nearly always. Keep that gap.
 - `weather.gd`: rain and mist from one number (`sky`) and the hour; `hush()` for ears, `dim()` for eyes. `LandStage.set_hour` sets the light, `Weather._paint` changes it after that, each half second. The rain sound is `tools/audio/make_rain.py`.
 
+- The UI was made new from nothing in 0.17 (31 Dec 2026; he said the old one felt "cheap and slop"). The idea: a survey sheet. `look.gd` holds colours, letters, shapes; `parts.gd` the pieces of the menus (Row, Key, Choice, Paper, Plate);
+  `main.gd` the screens: `_rail()` = a strip beside the living picture, `_full()` = a whole sheet. Rules: carbon blue paper with the real contour lines (`ui/contours.png`), square edges, no rounded boxes, no glow; the main or chosen thing is bone
+  with dark letters, one of them to a screen; red (`SIGNAL`) only for danger and the trigger, yellow (`GOAL`) only for the task, supplies and the steady aim, green (`FRIEND`) only for friends and "enough". Nothing below 16 px. Words go through `Look.say` / `Look.label`,
+  never a font of their own. The game's glass is hidden behind every menu. `_up` is where the phone's way back leads.
+  Arabic turns everything round: containers do it by themselves (never flip an anchor by hand), the pack's sheets through `_r()`, `_p()`, `_word()`. The glass itself (sticks, buttons, small map) stays.
+  Look at every screen after a change, in all three languages and at 1280x720 too: `tests/ui.tscn` (below). Fonts, contours, gun outlines, letter paper: `tools/make_ui.py`; the menu's pictures: `tools/godot/draw_plates.tscn`, then `tools/make_plates.py`.
+- Ideas he asked to keep: `docs/ideas.md`.
+
 ## Check
 
 ```
@@ -120,8 +128,10 @@ xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-
 
 ```
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$PWD/tools/android/debug.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
-godot --headless --export-release Android build/mountain-legion.apk      # raise version/code in export_presets.cfg first
+godot --headless --export-release Android build/mountain-legion.apk      # raise version/code in export_presets.cfg and config/version in project.godot first
 ```
+
+`xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 60 res://tests/ui.tscn -- out=/tmp/u lang=ar [only=title,bag]` photographs every screen.
 
 `touch.tscn` needs a window (`-- only=buttons` tests the button editor alone). The bot takes `step=N`, `at=x,z`, `seed=N`, `quiet`, `shots=folder every=seconds`.
 

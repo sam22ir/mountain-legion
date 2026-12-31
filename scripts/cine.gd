@@ -3,7 +3,7 @@ extends Node3D
 ## Film scenes inside the game: a camera of its own, actors (Extra) in place of the people, light for the mood,
 ## black bars, words, and a way to skip. The scenes themselves are in scenes.gd.
 
-const INK := Color(0.03, 0.035, 0.04)
+const INK := Color(0.040, 0.062, 0.082)
 
 ## Light and air. sun: height and turn in degrees, colour, strength. air: fog colour, where it begins and ends. grade: contrast, saturation.
 const MOODS := {
@@ -92,25 +92,25 @@ func _ready() -> void:
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.draw.connect(_paint)
 	_layer.add_child(_screen)
-	_who = _label(20, Hud.SAND, true)
+	_who = _label(21, Look.ASH, true)
 	_words = _label(25, Hud.PAPER, false)
-	_card = _label(54, Hud.PAPER, true)
-	_card_low = _label(25, Hud.SAND, false)
+	_card = _label(60, Hud.PAPER, true)
+	_card_low = _label(25, Look.ASH.lightened(0.3), false)
 	_skip = _label(20, Hud.PAPER, true)
 
 
 func _label(px: int, c: Color, bold: bool) -> Label:
-	var l := Label.new()
-	l.add_theme_font_override("font", load("res://ui/IBMPlexSansArabic-%s.ttf" % ("Bold" if bold else "Medium")))
-	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", c)
+	var l := Look.label("", px, c, "head" if px > 40 else ("strong" if bold else "body"))
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.add_theme_color_override("font_outline_color", Color(INK, 0.85))
 	l.add_theme_constant_override("outline_size", 5)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.add_child(l)
 	return l
+
+
+# ---------------------------------------------------------------- opening and closing
 
 
 # ---------------------------------------------------------------- opening and closing

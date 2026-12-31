@@ -6,13 +6,15 @@ import sys
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "icons")
 os.makedirs(OUT, exist_ok=True)
-PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "first-aid-fill", "stay": "hand-palm-fill", "go": "person-simple-walk-bold", "knife": "knife-fill",
+PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "bandaids-fill", "stay": "hand-palm-fill", "go": "person-simple-walk-bold", "knife": "knife-fill",
       "talk": "chat-circle-text-fill", "read": "envelope-open-fill", "free": "lock-key-open-fill", "hit": "crosshair-bold", "swap": "arrows-left-right-bold", "take": "hand-grabbing-fill",
       "sound_on": "speaker-high-fill", "sound_off": "speaker-slash-fill", "words": "translate-bold", "aim": "crosshair-simple-bold", "picture": "sun-horizon-fill", "speed": "gauge-fill",
       "hard": "skull-fill", "gear": "wrench-fill", "play": "play-fill", "engine": "cpu-fill", "tap": "hand-tap-fill",
       "bag": "backpack-fill", "phrase": "megaphone-simple-fill", "food": "fork-knife-fill", "drink": "drop-fill", "cold": "thermometer-cold-fill", "bleed": "drop-half-bottom-fill", "jeep": "jeep-fill", "motorbike": "motorcycle-fill",
       "truck": "truck-fill", "mule": "horse-fill", "fuel": "gas-pump-fill", "tent": "tent-fill", "flag": "flag-fill", "chest": "treasure-chest-fill", "sleep": "moon-stars-fill", "house": "house-line-fill", "out": "sign-out-bold", "eat": "bread-fill", "close": "x-bold", "wear": "coat-hanger-fill",
-      "butt": "hand-fist-fill", "ask": "question-fill", "build": "hammer-fill", "job": "handshake-fill", "guard": "shield-fill", "rain": "cloud-rain-fill", "pinned": "arrow-fat-lines-down-fill", "camp": "campfire-fill"}
+      "butt": "hand-fist-fill", "ask": "question-fill", "build": "hammer-fill", "job": "handshake-fill", "guard": "shield-fill", "rain": "cloud-rain-fill", "pinned": "arrow-fat-lines-down-fill", "camp": "campfire-fill",
+      "back": "caret-left-bold", "forth": "caret-right-bold", "more": "plus-bold", "less": "minus-bold", "check": "check-bold", "roll": "person-simple-run-bold", "steps": "footprints-fill", "coat": "coat-hanger-fill",
+      "shore": "waves-bold", "medic": "first-aid-kit-fill", "bad": "warning-fill", "star": "star-fill", "unseen": "eye-slash-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
     # A round, leaning forward.
@@ -20,8 +22,8 @@ OWN = {
     # Three rounds and the arrow of the bolt going round.
     "load": '<g fill="currentColor"><path d="M70 92c8 9 13 20 13 33v3H57v-3c0-13 5-24 13-33zM128 72c8 9 13 20 13 33v3h-26v-3c0-13 5-24 13-33zM186 92c8 9 13 20 13 33v3h-26v-3c0-13 5-24 13-33z"/><rect x="57" y="136" width="26" height="52" rx="4"/><rect x="115" y="116" width="26" height="72" rx="4"/><rect x="173" y="136" width="26" height="52" rx="4"/><rect x="44" y="198" width="168" height="16" rx="8"/></g>',
     "grenade": '<g fill="currentColor"><path d="M118 92c42 0 70 30 70 68s-30 70-70 70-70-32-70-70 28-68 70-68z"/><rect x="92" y="52" width="52" height="34" rx="8"/></g><path d="M146 58h30c18 0 30 12 30 30v44" ' + ROUND + ' stroke-width="16"/><circle cx="70" cy="50" r="18" ' + ROUND + ' stroke-width="12"/><path d="M118 104v112M64 160h108" stroke="#000" stroke-opacity=".28" stroke-width="10" fill="none"/>',
-    "low": '<circle cx="146" cy="52" r="26" fill="currentColor"/><g ' + ROUND + ' stroke-width="30"><path d="M138 100l-26 62h58v56"/><path d="M112 162l-6 54H60"/></g><path d="M140 104l22 34h40" ' + ROUND + ' stroke-width="22"/>',
-    "roll": '<circle cx="112" cy="108" r="24" fill="currentColor"/><path d="M96 152c22 24 60 20 74-10 10-22 4-46-14-60" ' + ROUND + ' stroke-width="30"/><path d="M50 176c26 44 84 58 128 32 20-12 34-30 41-50" ' + ROUND + ' stroke-width="14"/><path d="M196 164l24-8 10 25" ' + ROUND + ' stroke-width="14"/>',
+    # Down on one knee, drawn the way Phosphor draws its people.
+    "low": '<circle cx="150" cy="58" r="26" fill="currentColor"/><path d="M142 100l-30 52h62l10 64" ' + ROUND + ' stroke-width="26"/><path d="M112 152l-22 64H52" ' + ROUND + ' stroke-width="26"/><path d="M142 104l26 26h38" ' + ROUND + ' stroke-width="20"/>',
     "charge": '<g fill="currentColor"><rect x="40" y="96" width="50" height="124" rx="10"/><rect x="100" y="96" width="50" height="124" rx="10"/><rect x="160" y="96" width="50" height="124" rx="10"/></g><path d="M34 150h182" stroke="#000" stroke-opacity=".35" stroke-width="16"/><path d="M125 92c0-34 18-48 48-48" ' + ROUND + ' stroke-width="12"/><path d="M190 22v14M210 30l-9 11M216 50h-14" ' + ROUND + ' stroke-width="10"/>',
     # A pebble and the sound it makes.
     "stone": '<path d="M60 150c4-34 34-54 66-52 36 2 64 24 66 54 2 34-28 52-68 52-38 0-68-18-64-54z" fill="currentColor"/><path d="M96 66a62 62 0 0 1 64 0M74 34a104 104 0 0 1 108 0" ' + ROUND + ' stroke-width="15"/>',

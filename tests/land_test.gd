@@ -199,7 +199,10 @@ func _finger() -> void:
 	ok("a finger opens the pack", gl.bag_open())
 	await wait(0.4)
 	var v := gl.view
-	await _tap(v._keys[0].r.get_center())
+	for k in v._keys:
+		if k.do is Array and k.do == ["pack", 0]:
+			await _tap(k.r.get_center())
+			break
 	ok("chooses a thing", v._chosen == ["pack", 0], v._chosen)
 	await wait(0.6)
 	for k in v._keys:

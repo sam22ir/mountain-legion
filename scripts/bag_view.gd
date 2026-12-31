@@ -1,10 +1,10 @@
 class_name BagView
 extends Control
-## The pack on the left, the nearest thing with a lid on the right. Touch a thing to choose it, touch it again to send it across.
+## The pack on one side, the nearest thing with a lid on the other, and between them the chosen thing with all that can be done with it. Touch a thing to choose it, touch it again to send it across.
 ## The world does not wait while he looks.
 
-const CELL := 82.0
-const GAP := 8.0
+const CELL := 78.0
+const GAP := 6.0
 const ACROSS := 5
 
 var game: Land
@@ -13,8 +13,12 @@ var _right := []
 ## [side, index] of what is chosen: "pack", "gun" or "box".
 var _chosen := []
 var _keys: Array[Dictionary] = []
-var _font: Font = preload("res://ui/IBMPlexSansArabic-Medium.ttf")
-var _bold: Font = preload("res://ui/IBMPlexSansArabic-Bold.ttf")
+## Laid out for Arabic: everything on its other side.
+var _back := false
+## Free glass at both sides.
+var _side := 56.0
+## The key under the finger.
+var _down := ""
 var _pics := {}
 var _box: Bag
 var _open_t := 0.0
@@ -29,6 +33,40 @@ func _ready() -> void:
 		var f := "res://ui/items/%s.png" % w
 		if ResourceLoader.exists(f):
 			_pics[w] = load(f)
+	resized.connect(_turn)
+	_turn()
+
+
+## In Arabic the whole sheet is turned round: everything is laid out for reading from the left and then changes sides.
+func _turn() -> void:
+	_back = Tr.rtl()
+
+
+func _r(r: Rect2) -> Rect2:
+	return Rect2(size.x - r.end.x, r.position.y, r.size.x, r.size.y) if _back else r
+
+
+func _p(at: Vector2) -> Vector2:
+	return Vector2(size.x - at.x, at.y) if _back else at
+
+
+## The sheet, its name, and the way out at the same corner as on every other one.
+func _sheet_top(title: String) -> void:
+	var k := 1.0 - pow(1.0 - _open_t, 3.0)
+	modulate.a = k
+	Look.sheet(self, Rect2(Vector2.ZERO, size), 0.95, 0.11, Vector2(120, 380))
+	_side = maxf(Hud.safe_glass(self).position.x + 10.0, 56.0)
+	_key(Rect2(_side, 30, 52, 52), "", "close", false, "forth" if _back else "back")
+	_word(Vector2(_side + 72, 56), title, Look.HEAD, Look.BONE, "head")
+	Look.rule(self, Vector2(_side, 100), Vector2(size.x - _side, 100))
+	if game.hunted():
+		# The world does not wait: he has to know.
+		draw_rect(Rect2(0, 0, size.x, 6), Color(Look.SIGNAL, 0.65 + 0.35 * sin(_time * 7.0)))
+		var t := Tr.t("hunted")
+		var r := Rect2(size.x - _side - Look.wide(t, 20, "strong") - 60.0, 36, Look.wide(t, 20, "strong") + 60.0, 40)
+		draw_rect(_r(r), Look.SIGNAL)
+		Look.icon(self, "bad", _p(r.position + Vector2(24, 20)), 22.0, Look.BONE)
+		_word(r.position + Vector2(44, 20), t, 20, Look.BONE, "strong")
 
 
 func _process(delta: float) -> void:
@@ -57,55 +95,64 @@ func _cells(at: Vector2, n: int) -> Array[Rect2]:
 
 func _draw() -> void:
 	_keys.clear()
-	var k := 1.0 - pow(1.0 - _open_t, 3.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.03, 0.90 * k))
-	var wide := ACROSS * CELL + (ACROSS - 1) * GAP
-	var gap := clampf(size.x - 2.0 * wide - 80.0, 40.0, 110.0)
-	var x0 := (size.x - wide * 2.0 - gap) * 0.5
-	var x1 := x0 + wide + gap
-	# Smaller where the glass is low.
-	var y0 := 92.0
 	var box := game.near_box()
 	_box = box[1] if box.size() else null
 	if _chosen.size() and not _there(_chosen):
 		_chosen = []
-	_word(Vector2(x0, 52), Tr.t("pack"), 26, Hud.PAPER, true)
-	_word(Vector2(x0 + wide, 52), "%d / %d" % [game.pack.slots.size(), game.pack.room], 19, Color(Hud.PAPER, 0.6), false, HORIZONTAL_ALIGNMENT_RIGHT)
-	var rows := ceili(game.pack.room / float(ACROSS))
-	var all := _cells(Vector2(x0, y0 - 22), game.pack.room)
+	_sheet_top(Tr.t("pack"))
+	var y0 := 156.0
+	var wide := ACROSS * CELL + (ACROSS - 1) * GAP
+	var x0 := _side
+	var x1 := size.x - _side - wide
+	# Left: what he carries.
+	_word(Vector2(x0, 130), Tr.t("carried"), 21, Look.ASH, "strong")
+	_word(Vector2(x0 + wide, 130), "%d / %d" % [game.pack.slots.size(), game.pack.room], 21, Look.BONE if game.pack.slots.size() < game.pack.room else Look.SIGNAL.lightened(0.2), "num", 1)
+	var all := _cells(Vector2(x0, y0), game.pack.room)
 	for i in all.size():
 		_place(all[i], game.pack.slots[i] if i < game.pack.slots.size() else [], ["pack", i])
-	var y := y0 - 22 + rows * (CELL + GAP) + 6
 	var guns := _guns()
+	var y := all[-1].end.y + 18.0
 	var many := maxi(2, guns.size())
+	var gw := (wide + 8.0) / many - 8.0
 	for i in many:
-		var r := Rect2(Vector2(x0 + i * (wide + 8.0) / many, y), Vector2((wide + 8.0) / many - 8.0, 70))
-		_place(r, [guns[i], 1] if i < guns.size() else [], ["gun", i], i < guns.size() and guns[i] == game.hero.gun)
+		_place(Rect2(Vector2(x0 + i * (gw + 8.0), y), Vector2(gw, 74)), [guns[i], 1] if i < guns.size() else [], ["gun", i], i < guns.size() and guns[i] == game.hero.gun)
 	# The pocket nobody finds.
-	var hid := Rect2(Vector2(x0, y + 78), Vector2(CELL, 60))
+	var hid := Rect2(Vector2(x0, y + 92), Vector2(74, 62))
 	_place(hid, game.pocket, ["pocket", 0])
-	_word(hid.position + Vector2(CELL + 12, 26), Tr.t("pocket"), 18, Hud.PAPER, true)
-	_word(hid.position + Vector2(CELL + 12, 48), Tr.t("pocket_sub"), 15, Color(Hud.PAPER, 0.6), false)
+	_word(Vector2(hid.end.x + 14, hid.position.y + 20), Tr.t("pocket"), 19, Look.BONE, "strong")
+	_word(Vector2(hid.end.x + 14, hid.position.y + 43), Tr.t("pocket_sub"), 16, Look.ASH)
+	# Right: the nearest thing with a lid.
 	if box.size():
-		_word(Vector2(x1, 52), box[0], 26, Hud.SAND, true)
+		_word(Vector2(x1, 130), box[0], 21, Look.ASH, "strong")
 		var b: Bag = box[1]
 		var room := mini(maxi(b.room, b.slots.size()), 56)
-		var cells := _cells(Vector2(x1, y0 - 22), room)
+		var cells := _cells(Vector2(x1, y0), room)
 		for i in cells.size():
 			_place(cells[i], b.slots[i] if i < b.slots.size() else [], ["box", i])
 		if not b.empty():
-			_key(Rect2(x1 + wide - 150, 28, 150, 34), Tr.t("take_all"), "all")
+			_key(Rect2(x1, size.y - 84, wide, 54), Tr.t("take_all"), "all")
 	else:
-		_word(Vector2(x1, 52), Tr.t("box_none"), 22, Color(Hud.PAPER, 0.5), false)
-		var need := [["food", game.food, Tr.t("n_food")], ["drink", game.water, Tr.t("n_water")], ["cold", game.warm, Tr.t("n_warm")]]
-		for i in 3:
-			var at := Vector2(x1, 96 + i * 58)
-			_word(at + Vector2(0, 14), need[i][2], 20, Hud.PAPER, false)
-			var bar := Rect2(at + Vector2(0, 24), Vector2(wide * 0.8, 8))
-			draw_rect(bar, Color(1, 1, 1, 0.14))
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * need[i][1] / 100.0, 8)), Hud.SAND if need[i][1] > 26.0 else Hud.BLOOD)
-	_foot()
-	_key(Rect2(size.x - 74, 18, 52, 52), "×", "close")
+		_word(Vector2(x1, 130), Tr.t("how_you_are"), 21, Look.ASH, "strong")
+		var need := [["food", game.food, Tr.t("n_food")], ["drink", game.water, Tr.t("n_water")], ["cold", game.warm, Tr.t("n_warm")], ["medic", 100.0 * game.hero.hp / game.hero.max_hp, Tr.t("n_life")]]
+		for i in 4:
+			var r := Rect2(x1, y0 + i * 72.0, wide, 64)
+			var bad: bool = need[i][1] < 26.0
+			var c := Look.SIGNAL.lightened(0.12) if bad else Look.BONE
+			draw_rect(_r(r), Color(Look.RAISED, 0.7))
+			Look.icon(self, need[i][0], _p(r.position + Vector2(32, 32)), 28.0, c)
+			_word(r.position + Vector2(64, 21), need[i][2], 20, Look.BONE, "strong")
+			_word(Vector2(r.end.x - 16, r.position.y + 21), str(roundi(need[i][1])), 21, c, "num", 1)
+			_level(Rect2(r.position + Vector2(64, 42), Vector2(wide - 80, 7)), need[i][1] / 100.0, c)
+		_word(Vector2(x1, y0 + 4 * 72.0 + 20.0), Tr.t("box_none"), 18, Look.ASH)
+	_middle(Rect2(x0 + wide + 36.0, 118.0, x1 - x0 - wide - 72.0, size.y - 148.0))
+
+
+## A gauge that fills from the side one reads from.
+func _level(r: Rect2, part: float, c: Color) -> void:
+	r = _r(r)
+	draw_rect(r, Color(Look.BONE, 0.14))
+	var w := r.size.x * clampf(part, 0.0, 1.0)
+	draw_rect(Rect2(r.end.x - w if _back else r.position.x, r.position.y, w, r.size.y), c)
 
 
 func _there(c: Array) -> bool:
@@ -125,36 +172,48 @@ func _thing(c: Array) -> Array:
 
 
 func _place(r: Rect2, what: Array, id: Array, held := false) -> void:
+	r = _r(r)
 	var on: bool = _chosen == id
-	draw_rect(r, Color(1, 1, 1, 0.15 if on else (0.085 if what.size() else 0.04)))
-	draw_rect(r, Color(Hud.SAND, 0.95) if on else Color(1, 1, 1, 0.22 if held else 0.10), false, 2.0 if on or held else 1.0)
+	draw_rect(r, Look.BONE if on else Color(Look.RAISED, 0.95 if what.size() else 0.40))
+	Look.frame(self, r, Look.BONE if held or on else Color(Look.LINE, 0.95 if what.size() else 0.45), 2.0 if held else 1.0)
 	_keys.append({"r": r, "do": id if what.size() else null})
 	if what.is_empty():
 		return
 	var pic: Texture2D = _pics.get(what[0])
 	if pic:
 		if Items.GUNS.has(what[0]):
-			# Dark steel on dark glass is hard to see.
-			draw_rect(r.grow(-2.0), Color(0.80, 0.78, 0.72, 0.26))
-		var side := minf(r.size.x, r.size.y) * (0.92 if r.size.x < 100 else 1.0)
-		var s := Vector2(pic.get_width(), pic.get_height()) * side / pic.get_height()
-		s *= minf(1.0, (r.size.x - 6.0) / s.x)
-		draw_texture_rect(pic, Rect2(r.get_center() - s * 0.5, s), false)
+			# Dark steel on dark paper is hard to see: a gun is drawn by its outline.
+			var line := Look.pic("items/%s_line.png" % what[0])
+			var g := Vector2(line.get_width(), line.get_height())
+			g *= minf((r.size.x - 18.0) / g.x, (r.size.y - 18.0) / g.y)
+			draw_texture_rect(line, Rect2(r.get_center() - g * 0.5, g), false, Look.CARBON if on else Look.BONE)
+		else:
+			var side := minf(r.size.x, r.size.y) * 0.90
+			var s := Vector2(pic.get_width(), pic.get_height()) * side / pic.get_height()
+			s *= minf(1.0, (r.size.x - 8.0) / s.x)
+			draw_texture_rect(pic, Rect2(r.get_center() - s * 0.5, s), false)
 	if what[1] > 1:
-		_word(r.end - Vector2(7, 8), str(what[1]), 17, Hud.PAPER, true, HORIZONTAL_ALIGNMENT_RIGHT)
+		var t := str(what[1])
+		var px := 19 if r.size.x > 66.0 else 16
+		var w := Look.wide(t, px, "num") + 10.0
+		var tag := Rect2(r.end - Vector2(w + 1.0, px + 5.0), Vector2(w, px + 4.0))
+		draw_rect(tag, Look.CARBON if on else Color(Look.CARBON, 0.82))
+		Look.say(self, tag.get_center(), t, px, Look.BONE, 0, "num")
 
 
-## What can be done with the chosen thing.
-func _foot() -> void:
-	var y := size.y - 74.0
+## The chosen thing, large, and all that can be done with it.
+func _middle(r: Rect2) -> void:
+	if r.size.x < 180.0:
+		return
 	if _chosen.is_empty():
-		_word(Vector2(size.x * 0.5, y + 34), Tr.t("bag_how"), 19, Color(Hud.PAPER, 0.65), false, HORIZONTAL_ALIGNMENT_CENTER)
+		var l := Tr.t("bag_how").split(". ", false)
+		for i in l.size():
+			var t := l[i] if l[i].ends_with(".") else l[i] + "."
+			Look.say(self, _r(r).get_center() + Vector2(0, (i - (l.size() - 1) * 0.5) * 30.0), t, 19, Look.ASH, 0, "body", r.size.x)
 		return
 	var t := _thing(_chosen)
-	draw_rect(Rect2(0, y - 10, size.x, 84), Color(0.02, 0.025, 0.03, 0.78))
-	_word(Vector2(46, y + 20), Items.label(t[0], t[1]), 23, Hud.PAPER, true)
-	_word(Vector2(46, y + 46), Tr.t("d_" + t[0]), 16, Color(Hud.PAPER, 0.7), false)
-	var x := size.x - 40.0
+	draw_rect(_r(r), Color(Look.RAISED, 0.80))
+	Look.frame(self, _r(r))
 	var acts := []
 	if _chosen[0] == "box":
 		acts = [[Tr.t("take"), "over"]]
@@ -169,12 +228,19 @@ func _foot() -> void:
 		var u := _use_word(t[0])
 		if u != "" and not (_chosen[0] == "gun" and t[0] == game.hero.gun):
 			acts.push_front([u, "use"])
-	acts.reverse()
+	var y := r.end.y - 20.0 - acts.size() * 60.0
+	var pic: Texture2D = _pics.get(t[0])
+	var top := Rect2(r.position + Vector2(20, 18), Vector2(r.size.x - 40.0, maxf(y - r.position.y - 118.0, 40.0)))
+	if pic:
+		var line := Look.pic("items/%s_line.png" % t[0]) if Items.GUNS.has(t[0]) else pic
+		var s := Vector2(line.get_width(), line.get_height())
+		s *= minf(minf(top.size.x / s.x, top.size.y / s.y), 1.5)
+		draw_texture_rect(line, Rect2(_r(top).get_center() - s * 0.5, s), false, Look.BONE if Items.GUNS.has(t[0]) else Color.WHITE)
+	_word(Vector2(r.position.x + 22, y - 74.0), Items.label(t[0], t[1]), 28, Look.BONE, "head", -1, r.size.x - 44.0)
+	_word(Vector2(r.position.x + 22, y - 40.0), Tr.t("d_" + t[0]), 18, Look.ASH, "body", -1, r.size.x - 44.0)
 	for a: Array in acts:
-		var w := maxf(_bold.get_string_size(a[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 44.0, 120.0)
-		x -= w
-		_key(Rect2(x, y, w, 54), a[0], a[1], a[1] == "use" or (a[1] == "over" and _chosen[0] == "box"))
-		x -= 12.0
+		_key(Rect2(r.position.x + 20.0, y, r.size.x - 40.0, 52), a[0], a[1], a == acts[0] and a[1] != "drop")
+		y += 60.0
 
 
 func _use_word(w: String) -> String:
@@ -183,27 +249,26 @@ func _use_word(w: String) -> String:
 	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "fuel": "pour", "rifle": "hold_it", "pistol": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "pistol", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "big_bag", "fuel", "rifle", "smg"] else ""
 
 
-func _key(r: Rect2, text: String, what: String, loud := false) -> void:
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(Hud.SAND, 0.95) if loud else Color(1, 1, 1, 0.13)
-	s.set_corner_radius_all(12)
-	draw_style_box(s, r)
-	var px := 20 if text.length() > 1 else 30
-	var f := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-	draw_string(_bold, Vector2(r.get_center().x - f.x * 0.5, r.get_center().y + px * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Hud.INK if loud else Hud.PAPER)
+func _key(r: Rect2, text: String, what: String, loud := false, pic := "", off := false) -> void:
+	r = _r(r)
+	Look.key(self, r, text, loud, _down == what, pic, off)
 	_keys.append({"r": r.grow(4.0), "do": what})
 
 
-func _word(at: Vector2, text: String, px: int, c: Color, bold: bool, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var f := _bold if bold else _font
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	draw_string(f, at - Vector2(w * (0.0 if align == HORIZONTAL_ALIGNMENT_LEFT else (0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else 1.0)), 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+## at: the middle of the line in height. side: -1 begins there, 0 centred, 1 ends there, as one reads.
+func _word(at: Vector2, text: String, px: int, c: Color, kind := "body", side := -1, most := -1.0) -> void:
+	Look.say(self, _p(at), text, px, c, -side if _back else side, kind, most)
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		tap(e.position)
+		_down = ""
+		if e.pressed:
+			for q in _keys:
+				if q.do is String and q.r.has_point(e.position):
+					_down = q.do
+			tap(e.position)
 
 
 ## The last drawn thing under the finger is on top.
@@ -221,8 +286,7 @@ func tap(at: Vector2) -> void:
 					_tap_t = 0.45
 					Sfx.ui("tap")
 			return
-	if at.y < size.y - 90.0:
-		_chosen = []
+	_chosen = []
 
 
 func do(what: String) -> void:

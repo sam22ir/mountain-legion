@@ -1,0 +1,213 @@
+extends Node
+## A picture of every screen of the game, one run for each language.
+##   xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/ui.tscn -- out=/tmp/u [lang=ar] [only=title,bag]
+var main: Node
+var o := {"out": "/tmp/u", "lang": "en", "only": ""}
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func _snap(n: String) -> void:
+	# Drawing is off while the game plays on: many times as fast. It needs --fixed-fps.
+	RenderingServer.render_loop_enabled = true
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [o.out, n, o.lang], 0.93)
+	RenderingServer.render_loop_enabled = false
+	print("LOG ", n)
+
+
+func want(list: Array) -> bool:
+	return o.only == "" or list.any(func(n: String) -> bool: return n in o.only.split(","))
+
+
+## Calls a screen and takes its picture, if that screen is wanted.
+func _screen(n: String, f: Callable, t := 0.6) -> void:
+	if want([n]):
+		f.call()
+		await _wait(t)
+		await _snap(n)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in OS.get_cmdline_user_args():
+		o[a.get_slice("=", 0)] = a.get_slice("=", 1) if a.contains("=") else "1"
+	DirAccess.make_dir_recursive_absolute(o.out)
+	Tr.lang = o.lang
+	seed(4)
+	Keep.drop(Game.SAVE)
+	Keep.drop(Land.FILE)
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await main.open()
+	RenderingServer.render_loop_enabled = false
+	Gear.set_block_signals(true)
+	Gear.points = 6
+	Gear.have = {"steady": 1, "coat": 2}
+	await _screen("title_new", main._title)
+	Keep.write(Game.SAVE, {"chapter": 2, "step": 3})
+	Keep.write(Land.FILE, {"mode": "land", "clock": 81.0, "states": {"harbour": {"own": "free"}, "west": {"own": "free"}}, "front": {"season": 1}, "camp": {"at": Vector3.ZERO}})
+	await _screen("title", main._title)
+	await _more()
+	await _screen("gear", main._gear.bind(main._title))
+	await _screen("sure", main._sure.bind(main._title))
+	await _screen("fallen", main._beds.bind({"dead": true, "camp": {"at": Vector3.ZERO}, "states": {"harbour": {"own": "free"}, "west": {"own": "free"}}, "stats": {"killer": "Slimane", "thief": "Slimane"}}))
+	if want(["loading"]):
+		var cover: Control = main._cover("mountain") if main.has_method("_story") else main._cover()
+		await _wait(0.6)
+		await _snap("loading")
+		cover.queue_free()
+	Keep.drop(Game.SAVE)
+	Keep.drop(Land.FILE)
+	if want(["hud", "fight", "talk", "letter", "pause", "map", "won", "lost", "buttons", "film"]):
+		await _story()
+	if want(["land", "banner", "place", "wheel", "bag", "chest", "trade", "camp", "warmap", "ride", "season"]):
+		await _open_land()
+	Keep.drop(Game.SAVE)
+	Keep.drop(Land.FILE)
+	get_tree().quit()
+
+
+## Screens that are there only since the glass was made new.
+func _more() -> void:
+	for n: String in ["story", "land_menu", "options"]:
+		if main.has_method("_" + n):
+			await _screen(n, Callable(main, "_" + n).bind(main._title))
+
+
+func _story() -> void:
+	main.play({"step": 1, "at": Vector3(-15, 0, 80), "guns": {"rifle": {"mag": 5, "spare": 18}, "smg": {"mag": 32, "spare": 32}}, "gun": "rifle", "grenades": 2, "bandages": 1, "hp": 70.0})
+	await _wait(2.6)
+	var g: Game = main.game
+	var h := g.hero
+	h.armour = 0.0
+	g.hud.touch = true
+	g.hud.set_meta("bot", true)
+	await _screen("hud", func() -> void: g.hint("h_aim"), 1.0)
+	if want(["fight"]):
+		var s := g._soldier(h.global_position * Vector3(1, 0, 1) + Vector3(6, 0, -3), [] as Array[Vector3], 0.0)
+		var b := g._soldier(h.global_position * Vector3(1, 0, 1) + Vector3(-7, 0, -2.4), [] as Array[Vector3], 0.0)
+		s.alert(h.global_position, h)
+		b.notice = 0.55
+		var c := g._soldier(h.global_position * Vector3(1, 0, 1) + Vector3(-24, 0, 4), [] as Array[Vector3], 0.0)
+		c.alert(h.global_position, h)
+		h.aim_stick = Vector2(0.9, -0.4)
+		await _wait(1.3)
+		g.hud.toast(Tr.t("got_gear") % 1)
+		g.hud.hurt(h.global_position + Vector3(4, 0, -4))
+		await _wait(0.3)
+		await _snap("fight")
+		h.aim_stick = Vector2.ZERO
+		for p: Soldier in [s, b, c]:
+			g.people.erase(p)
+			p.queue_free()
+		await _wait(0.4)
+	await _screen("letter", func() -> void: g.hud.letter("letter_1"), 0.8)
+	g.hud._letter = ""
+	await _screen("pause", main._pause)
+	await _screen("map", main._map)
+	if want(["buttons"]):
+		main._pause()
+		main._arrange(main._pause)
+		await _wait(0.4)
+		await _snap("buttons")
+		main._arranged()
+	if main.menu:
+		main._resume()
+	if want(["talk"]):
+		g.say([["lakhdar", "t_l_3"]])
+		await _wait(4.0)
+		await _snap("talk")
+		await _wait(6.0)
+	if want(["film"]):
+		g.film.ambush()
+		await _wait(3.6)
+		await _snap("film")
+		g.film.skip() if g.film.has_method("skip") else null
+	g.stats = {"time": 754.0, "kills": 17, "seen": 0, "shots": 23, "letters": ["letter_1", "letter_2"]}
+	g.over = true
+	g.why = "dead"
+	await _screen("lost", main._end.bind(false, g.stats))
+	await _screen("won", main._end.bind(true, g.stats))
+
+
+func _open_land() -> void:
+	Keep.drop(Land.FILE)
+	await main.play({"mode": "land", "at": Vector3(-60, 0, 60), "clock": 10.0, "pack": [12, [["bread", 2], ["flask", 1], ["rags", 3], ["rounds", 22], ["grenade", 2], ["fuel", 1], ["can", 2], ["dates", 1], ["coat", 1]]],
+		"food": 72.0, "water": 41.0, "warm": 20.0, "hp": 86.0, "guns": {"rifle": 5, "smg": 20}, "gun": "rifle"})
+	var g: Land = main.game
+	g.hud.touch = true
+	g.hud.set_meta("bot", true)
+	g.weather.forced = 0
+	var glass: LandHud = g.hud
+	await _wait(1.6)
+	if want(["land"]):
+		var q := g._newcomer(3, Vector3.ZERO)
+		q.at = g.hero.global_position + Vector3(3.5, 0, -4.0)
+		q.temper = 1
+		g.crowd[3] = q
+		q["man"] = g._stranger(q)
+		await _wait(1.6)
+		g.say_phrase(g.hero, "p_calm")
+		await _wait(0.5)
+		await _snap("land")
+	await _screen("place", func() -> void: glass.place_name(Tr.t("z_west"), Tr.t("own_army")), 1.0)
+	await _screen("banner", func() -> void: glass.banner(Tr.t("t_mast_down"), Tr.t("t_mast_sub")), 1.0)
+	glass._title_t = 0.0
+	glass._where_t = 0.0
+	await _screen("wheel", glass._do.bind("phrase"))
+	glass._wheel = false
+	if want(["bag", "chest"]):
+		await _screen("bag", glass.open_bag)
+		if glass.bag_open():
+			glass.view.do("close")
+		await _wait(0.2)
+		g.leave_pile(g.hero.global_position + Vector3(0.6, 0, 0.6), Bag.make(8, [["rifle", 1], ["rounds", 9], ["bread", 1], ["rags", 2]]))
+		glass.open_bag()
+		await _wait(0.4)
+		glass.view._chosen = ["pack", 0]
+		await _screen("chest", func() -> void: pass)
+		glass.view.do("close")
+	if want(["camp"]):
+		g.camp = {"at": g.open_spot(g.hero.global_position + Vector3(-1, 0, -5)), "yaw": 0.3, "chest": Bag.make(48, [["wood", 14], ["scrap", 7], ["rags", 5], ["can", 3], ["fuel", 2]]), "built": ["store", "bench", "post"],
+			"guards": [{"called": "Rabah", "who": "drifter_a", "gun": "rifle", "hungry": 0}]}
+		g._raise_camp()
+		await _wait(0.6)
+		glass.open_camp()
+		await _screen("camp", func() -> void: pass)
+		glass.view.do("close")
+	if want(["trade"]):
+		var q: Dictionary = g.market.all[0]
+		g.hero.global_position = g.market.place(q) + Vector3(0.6, 0.1, 2.2)
+		g.land.settle(g.hero.global_position)
+		await _wait(2.5)
+		g.pack = Bag.make(20, [["can", 3], ["rags", 4], ["rounds", 40], ["medkit", 1], ["fuel", 1], ["smg", 1]])
+		glass.open_trade(q)
+		await _wait(0.4)
+		var v: TradeView = glass.view
+		v.give = {0: 2, 5: 1}
+		v.want = {0: q.stock.slots[0][1], 2: 1}
+		v.told = {"stash": true}
+		await _screen("trade", func() -> void: pass)
+		v.do("close")
+	if want(["warmap"]):
+		g.states.harbour.own = "free"
+		g.states.west.own = "free"
+		g.front.broken = {"mast": g.clock - 20.0}
+		g.front.learnt.night = 11.0
+		g.front.jobs["west"] = {"what": "hunt", "day": 0, "state": "on", "got": 2}
+		g.camp = {"at": Vector3(-396, 4, 296), "yaw": 0.0, "chest": Bag.make(28)}
+		await _screen("warmap", main._map)
+		main._resume()
+	if want(["ride"]):
+		g._parked.append({"kind": "jeep", "at": g.data.on_ground(g.hero.global_position + Vector3(2.2, 0, 0)) + Vector3(0, 0.2, 0), "yaw": 0.6, "fuel": 9.0, "id": g._parked.size()})
+		g._wheels(true)
+		await _wait(0.4)
+		g._get_on(g.rides[-1])
+		g.hero.stick = Vector2(0.75, -0.6)
+		await _screen("ride", func() -> void: pass, 1.6)
+	g.over = true
+	await _screen("season", main._end.bind(true, {"season": 1, "days": 9, "kills": 87, "spared": 4, "convoys": 3, "jobs": 6, "blown": 5, "falls": 2}))

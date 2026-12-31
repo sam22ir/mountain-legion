@@ -9,8 +9,11 @@ for f in subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard"
     if not re.search(r"\.(png|jpg|webp|svg)$", name):
         continue
     s = old = open(f).read()
-    if name.endswith(".svg"):
+    if name.endswith(".svg") or name.endswith("_line.png"):
         PLAIN[name] = True
+    elif name.startswith("ui/") and not name.startswith("ui/items/"):
+        # Thin lines and paper: packing would smear them. Shown one at a time, at their own size.
+        PLAIN.setdefault(name, False)
     normal = bool(re.search(r"_n\.jpg$|_nor_", name))
     want = {"compress/mode": "0" if name in PLAIN else "2", "mipmaps/generate": "true" if PLAIN.get(name, True) else "false",
             "compress/normal_map": "1" if normal else ("0" if name in PLAIN else "2"), "detect_3d/compress_to": "0"}
