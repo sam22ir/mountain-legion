@@ -16,7 +16,20 @@ He asked on 31 Dec 2026 whether men can be recruited, and wants to think about i
 ## 0.21: more ways to win a fight: DONE (31 Dec 2026)
 
 Uniform, wire, road charge, binoculars, scoped rifle, silent pistol. He chose it ("do A for now and we will discuss a few things about B and C").
-Next: talk about B and C with him before building either.
+
+## Kept for later: B and C (he said on 31 Dec 2026: "keep those features for future, remember them")
+The details are Claude's proposals; he has not answered them one by one. Ask before building.
+
+B. A road that surprises
+1. False call for help: an ambush, with a small sign that gives it away to a careful player.
+2. Wounded stranger: when saved he joins, pays or tells a secret, different each time.
+3. Broken-down truck by the road.
+4. Named officers: one who gets away comes back stronger and looks for the hero. Start with three.
+
+C. Food he makes himself
+1. Hunting: rabbits, partridges, wild boar. Shots still bring soldiers.
+2. Fishing from the piers: a short game of timing.
+3. Cooking at the camp fire: cooked food fills more and also helps (warm through the night).
 
 ## 0.22: a world with faces
 1. Named officers: each village has a commander with a habit. One who escapes comes back with a grudge.
@@ -29,3 +42,8 @@ Next: talk about B and C with him before building either.
 - Short missions of 5 to 10 minutes.
 
 Left out on purpose: broken bones, sickness, more hunger. He chose medium survival.
+
+## Terrain and land of the open mode: suggested to him on 31 Dec 2026, waiting for his choice
+Measured first: 89% of the walkable land is flatter than 15 degrees and 0.4% steeper than 30; 84% lies more than 60 m from any house; eight pictures from eight places look alike; patches of grass and stone have square edges.
+1. Shape: cliffs, ridges, gullies, terraces. 2. Five regions with their own ground, plants and light. 3. Better ground: no square edges, thicker grass, paths. 4. Landmarks. 5. A river with fords, a gorge, a waterfall, reeds.
+6. Fill the empty stretches: mule paths, stone walls, groves, huts. 7. Villages that differ. 8. The paper map follows (names of hills, paths, shading). Not larger yet.
