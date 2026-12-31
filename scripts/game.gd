@@ -85,6 +85,8 @@ var _look := Vector3.ZERO
 var _look_to := Vector3.ZERO
 var _dist_to := 17.0
 var _aim_hold := 0.0
+## 0 to 1: how far the eye has gone out through the glass of the rifle.
+var _scope := 0.0
 var _aim_at := Vector3.ZERO
 var _dist := 17.0
 var _cam_at := Vector3.ZERO
@@ -451,7 +453,9 @@ func _process(delta: float) -> void:
 		return
 	_camera(delta)
 	if not filming:
-		RenderingServer.global_shader_parameter_set("hero_at", hero.get_global_transform_interpolated().origin)
+		var open := _open_at()
+		RenderingServer.global_shader_parameter_set("hero_at", open[0])
+		RenderingServer.global_shader_parameter_set("hole", open[1])
 
 
 func _physics_process(delta: float) -> void:
@@ -1366,9 +1370,16 @@ func footstep(p: Person, loud: float) -> void:
 
 
 func muzzle(p: Person, at: Vector3, dir: Vector3, g: Dictionary) -> void:
+	if g.has("hush"):
+		# No light, a cough and a click.
+		_push_v -= dir * Vector3(1, 0, 1) * 2.0
+		fx.puff("smoke", at, dir)
+		Sfx.at("silent", at, -4.0)
+		noise(p.global_position, g.noise, p, false)
+		return
 	fx.muzzle(at, dir)
 	if p == hero:
-		_push_v -= dir * Vector3(1, 0, 1) * {"rifle": 9.0, "smg": 2.2, "lmg": 2.8}.get(p.gun, 3.0)
+		_push_v -= dir * Vector3(1, 0, 1) * {"rifle": 9.0, "scoped": 9.0, "smg": 2.2, "lmg": 2.8}.get(p.gun, 3.0)
 	var d := at.distance_to(_cam_at)
 	Sfx.at("far" if d > 34.0 and p.gun != "lmg" else ("rifle" if g.bolt else ("mg" if p.gun == "lmg" else ("pistol" if p.gun == "pistol" else "smg"))), at, 2.0 if g.bolt else -2.0)
 	noise(p.global_position, g.noise, p, true)
@@ -1538,6 +1549,43 @@ func pass_word(s: Soldier, at: Vector3, by: Person) -> void:
 			p._shouted = true
 
 
+## How much of a soldier's look goes through to the hero: the open land knows a way of hiding in plain sight.
+func guise(_s: Soldier, _p: Person, _d: float) -> float:
+	return 1.0
+
+
+## The hero has just done something no friend of theirs would do.
+func deed() -> void:
+	pass
+
+
+## The text of the sign over his health, and whether it is good (0), doubtful (1) or bad (2). Empty: none.
+func guise_sign() -> Array:
+	return []
+
+
+## Somebody the hero has marked: he stays on the small map.
+func marked(_p: Person) -> bool:
+	return false
+
+
+## Where the trees must not be in the way, and how wide.
+func _open_at() -> Array:
+	if _scope > 0.45 and hero.aiming:
+		return [hero.target.global_position if hero.target else _aim_at - Vector3(0, 1.0, 0), 1.5]
+	return [hero.get_global_transform_interpolated().origin, 1.0]
+
+
+## He has the binoculars before his eyes.
+func looking_far() -> bool:
+	return false
+
+
+## How far off something is, for what must be drawn: from the hero, or from where he looks.
+func far_from_eye(at: Vector3) -> float:
+	return at.distance_to(hero.global_position)
+
+
 func on_spotted(s: Soldier) -> void:
 	if s.foe == hero:
 		stats.seen += 1
@@ -1604,11 +1652,10 @@ func _loot() -> void:
 ## People far from the hero stand still and cost nothing.
 func _sleepers() -> void:
 	_loot()
-	var h := hero.global_position
 	for p in people:
 		if p == hero or p.seated:
 			continue
-		var d := p.global_position.distance_to(h)
+		var d := far_from_eye(p.global_position)
 		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Stranger and (p.foe != null or p.on_the_way())) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
 		p.set_physics_process(awake)
 		p.figure.visible = d < 48.0
@@ -1616,7 +1663,7 @@ func _sleepers() -> void:
 		p.figure.set_process(d < 48.0)
 	for b in bodies:
 		if is_instance_valid(b.who):
-			b.who.visible = b.at.distance_to(h) < 48.0
+			b.who.visible = far_from_eye(b.at) < 48.0
 
 
 ## Whoever is on the screen moves at full rate; the others only as often as their aim needs.
@@ -1726,7 +1773,16 @@ func _camera(delta: float) -> void:
 	if other.is_empty():
 		lead += _ahead
 	# No further than leaves the hero himself in the open part of the glass, clear of the thumbs.
-	lead /= maxf(Vector2(lead.x / 8.4, lead.z / (6.0 if lead.z < 0.0 else 10.2)).length(), 1.0)
+	if other.size() < 3:
+		lead /= maxf(Vector2(lead.x / 8.4, lead.z / (6.0 if lead.z < 0.0 else 10.2)).length(), 1.0)
+	# Through the glass of the rifle, standing still, the eye leaves him and goes out to where the round would go.
+	var still := hero.aiming and hero.gun == "scoped" and hero.speed_flat() < 0.6 and (hero.target != null or not pressed())
+	_scope = move_toward(_scope, 1.0 if still else 0.0, delta * (1.6 if still else 3.0))
+	if _scope > 0.0:
+		var d := (_aim_at - at) * Vector3(1, 0, 1)
+		var k := smoothstep(0.0, 1.0, _scope)
+		lead = lead.lerp(d.normalized() * (clampf(d.length() * 0.85, 9.0, 27.0) if hero.target else 23.0), k)
+		far = lerpf(far, 23.0, k)
 	if talking and not filming:
 		far = 10.5
 	# Smoothed twice: it sets off as gently as it arrives.

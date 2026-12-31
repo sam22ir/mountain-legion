@@ -43,6 +43,16 @@ func add(what: String, n: int) -> int:
 	return n
 
 
+## How many more of it would go in.
+func space(what: String) -> int:
+	var most: int = Items.LIST[what].stack
+	var n := (room - slots.size()) * most
+	for s: Array in slots:
+		if s[0] == what:
+			n += maxi(most - int(s[1]), 0)
+	return maxi(n, 0)
+
+
 ## Takes out up to n. Returns how many there were.
 func take(what: String, n: int) -> int:
 	var got := 0

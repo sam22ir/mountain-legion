@@ -362,6 +362,8 @@ func _land_signs() -> void:
 		if g.stash.size():
 			_add("stash", g.stash.at)
 	if sees("ours"):
+		for q in g.traps.all:
+			_add("trap", q.at, {"trap": q})
 		for q in g._parked:
 			if q.has("seen") and not q.has("gone"):
 				var r: Variant = q.get("node")
@@ -550,6 +552,8 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 			house_sign(self, at, s.state, clampf(metre() * 2.7, 4.0, 9.0))
 		"well":
 			_mark(at, "drink", WATER, 9.5)
+		"trap":
+			_mark(at, "trap", LEAF.darkened(0.1), 11.0)
 		"place":
 			_draw_place(s.id, at)
 		"trader":

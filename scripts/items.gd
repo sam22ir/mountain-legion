@@ -35,17 +35,24 @@ const LIST := {
 	"pistol": {"model": "pistol", "size": 1.35, "stack": 1},
 	"smg": {"model": "smg", "size": 1.0, "stack": 1},
 	"lmg": {"model": "lmg", "size": 1.0, "stack": 1},
+	"scoped": {"model": "scoped", "size": 1.0, "stack": 1},
+	"silent": {"model": "silent", "size": 1.25, "stack": 1},
+	"uniform": {"model": "it_uniform", "size": 1.0, "stack": 1},
+	"binoculars": {"model": "it_binoculars", "size": 1.5, "stack": 1},
+	"tripwire": {"model": "it_tripwire", "size": 1.1, "stack": 2},
+	"road_mine": {"model": "it_road_mine", "size": 1.0, "stack": 1},
 }
 ## What he puts on as soon as he finds it, if he has none yet.
 const WEAR := ["coat", "coat_thick", "boots", "knife"]
-const GUNS := ["rifle", "pistol", "smg", "lmg"]
+const GUNS := ["rifle", "pistol", "smg", "lmg", "scoped", "silent"]
 ## What one of it is worth in a swap: a loaf is three.
 const WORTH := {"bread": 3.0, "can": 5.0, "dates": 3.0, "flask": 4.0, "flask_empty": 1.0, "rags": 2.0, "medkit": 14.0, "rounds": 0.5, "rounds_smg": 0.2, "grenade": 6.0, "fuel": 9.0, "wood": 1.0, "scrap": 2.0, "charge": 16.0, "army_map": 6.0, "tent": 8.0, "coat": 8.0,
-	"big_bag": 14.0, "rifle": 12.0, "pistol": 6.0, "smg": 22.0, "lmg": 45.0, "coat_thick": 18.0, "boots": 12.0, "knife": 10.0, "keys": 8.0, "crowbar": 9.0, "gun_parts": 18.0, "cigarettes": 1.5, "gold": 14.0, "letter": 6.0}
+	"big_bag": 14.0, "rifle": 12.0, "pistol": 6.0, "smg": 22.0, "lmg": 45.0, "coat_thick": 18.0, "boots": 12.0, "knife": 10.0, "keys": 8.0, "crowbar": 9.0, "gun_parts": 18.0, "cigarettes": 1.5, "gold": 14.0, "letter": 6.0,
+	"uniform": 14.0, "binoculars": 15.0, "tripwire": 9.0, "road_mine": 20.0, "scoped": 55.0, "silent": 40.0}
 ## What goes into the hidden pocket, and how much of it.
 const SMALL := {"bread": 1, "dates": 1, "rags": 2, "medkit": 1, "grenade": 1, "rounds": 10, "rounds_smg": 32, "gold": 10, "keys": 5, "cigarettes": 10, "gun_parts": 1, "letter": 1}
 ## Which rounds go in which gun.
-const FEEDS := {"rifle": "rounds", "pistol": "rounds_smg", "smg": "rounds_smg", "lmg": "rounds"}
+const FEEDS := {"rifle": "rounds", "pistol": "rounds_smg", "smg": "rounds_smg", "lmg": "rounds", "scoped": "rounds", "silent": "rounds_smg"}
 
 static func of(what: String, key: String, other: Variant = 0) -> Variant:
 	return LIST[what].get(key, other)

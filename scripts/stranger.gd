@@ -437,6 +437,17 @@ func _stand_guard(delta: float) -> void:
 func _meet() -> void:
 	met = true
 	_watch = 0.0
+	if land.ruse.on:
+		# To him that is a man of the army.
+		say("r_uniform")
+		game.hint("h_uniform_folk")
+		if temper == Temper.KIND or gun == "":
+			_flee = 9.0
+			_from = game.hero.global_position
+			met = false
+		else:
+			turn_on(game.hero)
+		return
 	match temper:
 		Temper.KIND: say("r_hello")
 		Temper.WARY: say("r_who")

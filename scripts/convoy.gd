@@ -198,7 +198,8 @@ func _fill() -> Bag:
 	var r := g._rng
 	var b := Bag.make(Ride.KINDS.truck.room, [["rounds", r.randi_range(40, 70)], ["rounds_smg", r.randi_range(96, 150)], ["grenade", r.randi_range(2, 4)], ["medkit", 2], ["fuel", 2], ["can", r.randi_range(4, 7)], ["rags", 5], ["scrap", r.randi_range(3, 6)], ["charge", 1]])
 	# One thing that is found nowhere else, or nearly.
-	b.add("lmg" if r.randf() < 0.5 else "smg", 1)
+	var luck := r.randf()
+	b.add("lmg" if luck < 0.42 else ("scoped" if luck < 0.68 else "smg"), 1)
 	if r.randf() < 0.4:
 		b.add("big_bag", 1)
 	if r.randf() < 0.4:
@@ -509,6 +510,15 @@ func _won(his: bool) -> void:
 		g.stats["convoys"] = int(g.stats.get("convoys", 0)) + 1
 	_end()
 	g._goal_now()
+
+
+## A charge under the road: whoever still can gets out and looks for the one who laid it.
+func struck(where: Vector3) -> void:
+	if phase == FIGHT:
+		return
+	_last = where
+	phase = HALT
+	_off = 0.5
 
 
 ## Nobody found: they go back to their seats, and push away what stood across the road.

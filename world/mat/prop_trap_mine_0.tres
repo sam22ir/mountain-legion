@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_cktgy"]
+[ext_resource type="Texture2D" path="res://art/props/trap_mine_trap_mine_1.jpg" id="2_f4ngo"]
+[ext_resource type="Texture2D" path="res://art/props/trap_mine_trap_mine.jpg" id="3_pqnik"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_cktgy")
+shader_parameter/albedo_tex = ExtResource("2_f4ngo")
+shader_parameter/normal_tex = ExtResource("3_pqnik")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.25

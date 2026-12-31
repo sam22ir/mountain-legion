@@ -20,6 +20,8 @@ var _where_t := 0.0
 var _dark := 0.0
 var _bag_t := -9.0
 var _dark_to := 0.0
+var _glass: ColorRect
+var _glass_k := 0.0
 
 
 func open_bag() -> void:
@@ -95,6 +97,11 @@ func _buttons() -> Dictionary:
 	var own := Layout.all(_safe)
 	b["bag"] = own.bag
 	b["phrase"] = own.phrase
+	if land and land.scout.on:
+		# Both hands are on the glass.
+		return {"pause": b.pause, "glass": own.glass if touch else [Vector2(size.x * 0.5, _safe.end.y - 60.0), 34.0, 1.0]}
+	if land and land.scout.may():
+		b["glass"] = own.glass if touch else [Vector2(_safe.position.x + 60.0, _safe.end.y - 170.0), 30.0, 1.0]
 	if land and land.riding:
 		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "stone", "swap"]:
 			b.erase(n)
@@ -102,7 +109,7 @@ func _buttons() -> Dictionary:
 
 
 func _shown_button(n: String) -> bool:
-	if n == "bag" or n == "phrase":
+	if n in ["bag", "phrase", "glass"]:
 		return true
 	return super(n)
 
@@ -111,6 +118,11 @@ func _do(n: String) -> void:
 	if n == "bag":
 		_press[n] = 1.0
 		open_bag()
+		return
+	if n == "glass":
+		_press[n] = 1.0
+		_let_go()
+		land.scout.toggle()
 		return
 	if n == "phrase":
 		_press[n] = 1.0
@@ -168,6 +180,10 @@ func _input(event: InputEvent) -> void:
 			touch = false
 			_do("bag")
 			return
+		if k == KEY_N and (land.scout.on or land.scout.may()):
+			touch = false
+			_do("glass")
+			return
 		if k == KEY_Y:
 			touch = false
 			_do("phrase")
@@ -204,10 +220,26 @@ func _controls(delta: float) -> void:
 		game.hero.mouse_point = Vector3.INF
 		return
 	super(delta)
+	var h := game.hero
+	h.look_stick = Vector2.ZERO
+	if land.scout.on:
+		if touch:
+			var d := (_right_now - _right_at) / RING if _right >= 0 else Vector2.ZERO
+			h.look_stick = d.limit_length(1.0)
+		elif h.mouse_point != Vector3.INF:
+			var to := h.mouse_point - land.scout.at
+			h.look_stick = Vector2(to.x, to.z).limit_length(8.0) / 8.0
+			h.trigger = false
+		_aim_keep = 0.0
+		h.aim_stick = Vector2.ZERO
+		h.mouse_point = Vector3.INF
 
 
 func _process(delta: float) -> void:
 	super(delta)
+	_glass_k = move_toward(_glass_k, 1.0 if land and land.scout.on else 0.0, delta * 4.0)
+	if _glass_k > 0.0 or _glass and _glass.visible:
+		_through_glass()
 	for n: String in _parts:
 		_parts[n].node.visible = not bag_open()
 	_title_t = maxf(_title_t - delta, 0.0)
@@ -222,8 +254,13 @@ func _draw() -> void:
 		return
 	_on = self
 	if game.hero.alive and not bag_open():
-		_needs()
-		_box_marks()
+		_marked()
+		if land.scout.on:
+			_glass_words()
+		else:
+			_needs()
+			_box_marks()
+			_trap_marks()
 		_people_marks()
 		if land.riding:
 			_dial()
@@ -232,6 +269,71 @@ func _draw() -> void:
 	_big_words()
 	if _dark > 0.01:
 		_on.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, _dark))
+
+
+## The dark round the two openings lies under everything else that is drawn.
+func _through_glass() -> void:
+	if _glass == null:
+		_glass = ColorRect.new()
+		_glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_glass.show_behind_parent = true
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/glass.gdshader")
+		_glass.material = m
+		add_child(_glass)
+		move_child(_glass, 0)
+	_glass.visible = _glass_k > 0.0
+	_glass.position = Vector2.ZERO
+	_glass.size = size
+	_glass.material.set_shader_parameter("size", size)
+	_glass.material.set_shader_parameter("open", _glass_k)
+
+
+## How far he looks, how far he could, and how many he has found.
+func _glass_words() -> void:
+	var s := land.scout
+	var c := size * 0.5
+	for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_on.draw_line(c + v * 10.0, c + v * 30.0, Color(Look.BONE, 0.55), 2.0, true)
+	var d := Vector2(s.at.x - game.hero.global_position.x, s.at.z - game.hero.global_position.z).length()
+	var r := Rect2(c.x - 90.0, _safe.end.y - 152.0, 180.0, 30.0)
+	if not touch:
+		r.position.y -= 10.0
+	_plate(r, 0.7)
+	_text(Vector2(r.position.x + 48.0, r.get_center().y + 6.0), "%d m" % roundi(d), 19, Look.BONE, HORIZONTAL_ALIGNMENT_CENTER)
+	Look.gauge(_on, Rect2(r.position + Vector2(92, 13), Vector2(74, 4)), inverse_lerp(Scout.NEAR, s.reach, d), Look.BONE)
+
+
+## A small sign over whoever he has marked, seen through walls.
+func _marked() -> void:
+	var s := land.scout
+	for k: int in s.marks:
+		var p: Person = s.marks[k].who
+		if not is_instance_valid(p) or not p.alive:
+			continue
+		var at := _to_screen(p.global_position + Vector3(0, p.tall() + 0.42, 0))
+		if not game.in_view(p.chest(), 0.99):
+			continue
+		var a := clampf(s.marks[k].left / 6.0, 0.25, 1.0)
+		var what: String = {"officer": "star", "grenadier": "grenade", "gunner": "load"}.get(p.kind if p is Soldier else "", "")
+		if p is Soldier and (p.notice >= 0.06 or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH):
+			# His own sign stands there already.
+			at.y -= 30.0
+		_on.draw_colored_polygon([at + Vector2(-9, -8), at + Vector2(9, -8), at + Vector2(0, 5)], Color(INK, 0.8 * a))
+		_on.draw_colored_polygon([at + Vector2(-6, -6), at + Vector2(6, -6), at + Vector2(0, 2.5)], Color(Look.SIGNAL.lightened(0.12), a))
+		if what != "":
+			_icon(what, at + Vector2(0, -20), 17.0, Color(Look.BONE, a))
+
+
+## His own traps, so that he finds them again.
+func _trap_marks() -> void:
+	for q in land.traps.all:
+		var d: float = q.at.distance_to(game.hero.global_position)
+		if d > 26.0 or d < 1.6 or not game.in_view(q.at, 0.97):
+			continue
+		var at := _to_screen(q.at + Vector3(0, 0.75, 0))
+		_on.draw_circle(at, 13.0, Color(INK, 0.62), true, -1.0, true)
+		_icon("trap", at, 17.0, Look.FRIEND)
 
 
 ## Three small places beside the panel: hunger, thirst and cold, red when it is time.
@@ -347,6 +449,11 @@ func _mini_more(at: Vector2, r: float, k: float) -> void:
 		var p := _mini_spot(q.global_position, at, k)
 		if q != land.riding and p.distance_to(at) < r - 5.0 and (land._parked[q.id].has("seen") or game.in_view(q.global_position + Vector3.UP)):
 			_on.draw_rect(Rect2(p - Vector2(3.5, 2.5), Vector2(7, 5)), INK)
+	for q in land.traps.all:
+		var p := _mini_spot(q.at, at, k)
+		if p.distance_to(at) < r - 6.0:
+			_gem(p, 4.6, INK)
+			_gem(p, 2.9, Look.FRIEND)
 	if land.stash.size():
 		_gem(at + (_mini_spot(land.stash.at, at, k) - at).limit_length(r - 7.0), 5.0, SAND)
 	for q in land.market.all:

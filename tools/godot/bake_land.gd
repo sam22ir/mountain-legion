@@ -58,7 +58,7 @@ func _initialize() -> void:
 	for f: String in DirAccess.get_files_at("res://art/props"):
 		if f.begins_with("it_") and f.ends_with(".glb"):
 			models[f.get_basename()] = true
-	for n: String in ["mound", "jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
+	for n: String in ["mound", "trap_wire", "trap_mine", "jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
 		models[n] = true
 	for n: String in models:
 		_mesh(_model(n))

@@ -13,12 +13,10 @@ C. food he makes himself (fishing from the piers, hunting, cooking at the fire);
 He asked on 31 Dec 2026 whether men can be recruited, and wants to think about it after 0.20. Told to him:
 1. Recruits from a free village. 2. Prisoners to rescue who then join. 3. A bigger group, up to 5, if the phone can. 4. Roles: medic, scout, gunner. 5. "Attack together" and "Cover me".
 
-## 0.21: more ways to win a fight
-1. Stolen uniform: taken from a prisoner, works at a distance. Officers and dogs see through it, everybody does once he runs or shoots. Needs a new outfit for Mourad.
-2. Traps: a tripwire with a grenade, a charge buried in the road for convoys.
-3. Binoculars: mark soldiers from a hill; the map can already keep them (`Chart.note`).
-4. Scoped rifle and silenced pistol, rare finds. The army already learns from long shots.
-5. Orders for his men: attack together, cover me (wait, watch and attack from the map came with 0.18).
+## 0.21: more ways to win a fight: DONE (31 Dec 2026)
+
+Uniform, wire, road charge, binoculars, scoped rifle, silent pistol. He chose it ("do A for now and we will discuss a few things about B and C").
+Next: talk about B and C with him before building either.
 
 ## 0.22: a world with faces
 1. Named officers: each village has a commander with a habit. One who escapes comes back with a grudge.

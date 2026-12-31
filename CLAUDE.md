@@ -124,6 +124,13 @@
   An imported model brings its own "dark" with it: rename old materials before making one the bake must know by name.
 - After 0.20 (31 Dec 2026): Samir could not get onto a bridge "because it is high". The three bridges of the open land had a hole of 70 cm before their planks, and no test saw it, because the bot is set down further on when it is stuck.
   `tests/bridge.tscn` now walks with real feet over every bridge (and drives), along every road, onto the piers, through all 191 doors, and asks for every way of a convoy: run it after every `make_land.py`. Roads bend round houses by `round_houses()`.
+- 0.21 (31 Dec 2026, his "A": more ways to win a fight; open land only): `ruse.gd` (`Land.ruse`) = the uniform. The thing stays in the pack while he wears it; `dress()` swaps only the mesh (`art/people/mourad_army.glb`, made by
+  `tools/blender/dress_hero.py` out of soldier + mourad, needs only bpy). `Soldier._sight` is multiplied by `Game.guise()`: 0 beyond `Ruse.NEAR` (plain, sergeant, officer), more while `odd` (run, low, gun, body, loot), all of it after `deed()` or while `blown`.
+  Dogs go by `Dog._nose`. Clothes come from a man who gave up or fell to the knife (`clean`), or from lockers. A stranger who does not know him takes him for a soldier.
+  `traps.gd`: `wire` (feet of the army and of foes; from wall to wall, `half`) and `mine` (their cars; `Convoy.struck`). He and his friends never set them off. `scout.gd`: binoculars; while `on`, `Land._eye` gives three numbers (no limit for the camera),
+  and everything that asks "how far from the hero" for drawing must ask `far_from_eye()`. Trees open round `Game._open_at()` (shader globals `hero_at`, `hole`). `Game.marked()` keeps a man on the small map.
+  Guns `scoped` (`Game._scope` lets the eye go out when he stands still) and `silent` (`hush`: no flash, not "loud"). Never write `gun == "rifle"` for "has a bolt": ask `GUNS[gun].bolt`. A new gun: `Person.GUNS`, `BLOW`, `Items`, `make_ui.py`.
+  Long texts on the card of a thing wrap (`Look.lines`). No Darija voice yet: `r_uniform`.
 
 ## Check
 
@@ -138,6 +145,7 @@ godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   
 godot --headless --fixed-fps 60 res://tests/bridge.tscn                     # bridges, roads, piers, doors: nothing stands in his way
 godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # each rule of the map (-- only=ink,men,scout,cards)
 godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open,locks,outside,finds,map)
+godot --headless --fixed-fps 60 res://tests/ruse_test.tscn                  # uniform, traps, binoculars, scope, silent pistol (-- only=uniform,traps,road,glass,guns,keep)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
@@ -164,7 +172,7 @@ godot --headless --export-release Android build/mountain-legion.apk      # raise
 python3 tools/blender/build_characters.py     # needs bpy, MPFB2 and the MakeHuman CC0 packs in $PACKS
 godot --headless -s tools/godot/retarget.gd -- <folder with UAL1.glb UAL2.glb>
 python3 tools/blender/fetch_props.py && python3 tools/blender/fetch_textures.py && python3 tools/blender/fetch_ground.py && python3 tools/blender/bake_cards.py
-python3 tools/blender/build_guns.py && python3 tools/blender/build_places.py
+python3 tools/blender/build_guns.py && python3 tools/blender/build_places.py && python3 tools/blender/dress_hero.py
 godot --headless --import && godot --headless -s tools/godot/bake_world.gd
 python3 tools/blender/bake_ground.py && godot --headless --import
 godot --headless -s tools/godot/bake_mountain.gd && python3 tools/blender/bake_ground.py mountain && godot --headless --import

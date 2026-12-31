@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_iv7wt"]
+[ext_resource type="Texture2D" path="res://art/props/trap_wire_trap_wire_1.jpg" id="2_28u21"]
+[ext_resource type="Texture2D" path="res://art/props/trap_wire_trap_wire.jpg" id="3_i3ipu"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_iv7wt")
+shader_parameter/albedo_tex = ExtResource("2_28u21")
+shader_parameter/normal_tex = ExtResource("3_i3ipu")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.25

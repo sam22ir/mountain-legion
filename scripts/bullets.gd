@@ -32,7 +32,7 @@ func fire(by: Person, from: Vector3, dir: Vector3, damage: float) -> void:
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(t)
 	t.visible = false
-	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "short": by.gun in ["smg", "pistol"], "gone": 0.0, "t": t, "near": {}})
+	_live.append({"by": by, "p": from, "d": dir, "dmg": damage, "short": by.gun in ["smg", "pistol", "silent"], "hush": by.gun == "silent", "gone": 0.0, "t": t, "near": {}})
 
 
 ## Draws one round for a moment, so the phone knows how before the first real one.
@@ -80,7 +80,9 @@ func _physics_process(delta: float) -> void:
 			var head: bool = at.y > victim.global_position.y + victim.tall() - 0.2
 			# Pistol rounds lose their strength on the way.
 			var tired := 0.55 if b.short and b.gone > 16.0 else 1.0
-			victim.take_hit(b.dmg * tired * (1.6 if head else 1.0), a, b.by)
+			# The quiet pistol is made for a man who does not know: near him one round is enough.
+			var sure := 2.4 if b.hush and b.gone < 20.0 and victim is Soldier and victim.mood != Soldier.Mood.FIGHT else 1.0
+			victim.take_hit(b.dmg * tired * sure * (1.6 if head else 1.0), a, b.by)
 			if b.by == game.hero:
 				game.hud.strike(victim, at, head)
 			continue

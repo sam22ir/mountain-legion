@@ -177,13 +177,15 @@ func _lay_tiles(p: Vector3) -> void:
 # ---------------------------------------------------------------- squares that come and go
 
 ## Called while playing. where: the hero.
-func follow(where: Vector3, delta: float) -> void:
+## see: the middle of what must be there, when he looks somewhere through his binoculars.
+func follow(body: Vector3, delta: float, see := Vector3.INF) -> void:
+	var where := body if see == Vector3.INF else see
 	_lay_tiles(where)
 	land.look(where)
 	_look -= delta
 	if _look <= 0.0:
 		_look = 0.18
-		_rooms(where)
+		_rooms(body)
 	if _jobs.size():
 		# A little at a time, so nothing jerks.
 		var t := Time.get_ticks_usec()

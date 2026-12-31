@@ -37,7 +37,7 @@ if len(sys.argv) > 2:
     out.save(f"{UI}/contours.png")
 
 # The guns as outlines, all to one scale.
-for w in ["rifle", "smg", "lmg", "pistol"]:
+for w in ["rifle", "smg", "lmg", "pistol", "scoped", "silent"]:
     a = Image.open(f"{UI}/items/{w}.png").convert("RGBA").getchannel("A").point(lambda v: min(255, int(v * 1.25)))
     a = a.crop(a.getbbox())
     a = a.resize((256, round(a.height * 256 / a.width)), Image.LANCZOS)

@@ -30,7 +30,7 @@ static func home(s: Rect2) -> Dictionary:
 		"act": [Vector2(e.x - 290, e.y - 270), 44.0],
 		"mini": [Vector2(e.x - 62, a.y + 126), 60.0],
 		"bag": [Vector2(e.x - 146, a.y + 28), 27.0], "phrase": [Vector2(a.x + 50, e.y - 390), 31.0],
-		"body": [Vector2(e.x - 394, e.y - 232), 31.0],
+		"body": [Vector2(e.x - 394, e.y - 232), 31.0], "glass": [Vector2(a.x + 162, e.y - 390), 31.0],
 		"ord_go": [Vector2(a.x + 30, a.y + 162), 28.0], "ord_hit": [Vector2(a.x + 104, a.y + 162), 28.0],
 	}
 	if mirror:

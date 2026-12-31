@@ -70,6 +70,22 @@ static func say(c: CanvasItem, at: Vector2, text: String, px: int, colour: Color
 	return w
 
 
+## The same text in lines no wider than this.
+static func lines(text: String, px: int, most: float, kind := "body") -> PackedStringArray:
+	var out := PackedStringArray()
+	var row := ""
+	for w in text.split(" ", false):
+		var more := w if row == "" else row + " " + w
+		if row != "" and wide(more, px, kind) > most:
+			out.append(row)
+			row = w
+		else:
+			row = more
+	if row != "":
+		out.append(row)
+	return out
+
+
 ## Where the feet of the letters stand when they are to be centred on y.
 static func base(y: float, px: int, kind := "body") -> float:
 	# Capitals are about 0.70 of the size; Arabic letters sit a little lower.

@@ -2,7 +2,7 @@ extends Node
 ## Sounds in the world and on the screen. Sfx.at("rifle", where, louder_by)
 
 const SETS := {"rifle": 3, "pistol": 2, "smg": 3, "far": 2, "bolt": 2, "step": 6, "step_wood": 5, "bush": 4, "dirt": 3, "stone": 3, "whiz": 3, "flesh": 2, "cloth": 2, "fall": 2, "blast": 2,
-	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3, "bark": 3, "mg": 2, "splash": 4, "hoof": 3, "open_wood": 2, "open_drawer": 2, "open_metal": 2, "rummage": 3, "pry": 2, "rubble": 2, "dig": 2}
+	"shout": 4, "huh": 3, "pain": 3, "death": 4, "crow": 3, "goat": 3, "bark": 3, "mg": 2, "splash": 4, "hoof": 3, "open_wood": 2, "open_drawer": 2, "open_metal": 2, "rummage": 3, "pry": 2, "rubble": 2, "dig": 2, "silent": 2}
 const VOICES := 24
 
 var on := true

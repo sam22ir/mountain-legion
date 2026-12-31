@@ -12,7 +12,8 @@ const BUILDS := {
 	"net": {"cost": {"wood": 3, "rags": 4}, "at": Vector3(0.0, 0, -3.0), "look": [["bush_a", -1.8, 0.2, 0.0], ["bush_b", 0.4, -0.5, 1.0], ["bush_a", 2.1, 0.4, 2.0]]},
 }
 ## What the bench turns into what: [thing, how many, what it takes].
-const MAKES := [["rounds", 10, {"scrap": 1}], ["rounds_smg", 18, {"scrap": 1}], ["medkit", 1, {"rags": 5}], ["grenade", 1, {"scrap": 2}], ["charge", 1, {"scrap": 3, "grenade": 1}]]
+const MAKES := [["rounds", 10, {"scrap": 1}], ["rounds_smg", 18, {"scrap": 1}], ["medkit", 1, {"rags": 5}], ["grenade", 1, {"scrap": 2}], ["charge", 1, {"scrap": 3, "grenade": 1}],
+	["tripwire", 1, {"scrap": 1, "grenade": 1}], ["road_mine", 1, {"scrap": 2, "charge": 1}]]
 ## A better gun, step by step: first it shoots straighter, then it loads faster.
 const TUNE := [{"gun_parts": 1, "scrap": 2}, {"gun_parts": 2, "scrap": 3}]
 const STORE := 28

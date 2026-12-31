@@ -61,13 +61,13 @@ func _draw() -> void:
 	if c.built("bench"):
 		for i in Camp.MAKES.size():
 			var m: Array = Camp.MAKES[i]
-			var r := Rect2(x1, y, wide, 58)
+			var r := Rect2(x1, y, wide, 46)
 			draw_rect(_r(r), Color(Look.RAISED, 0.92))
-			_word(r.position + Vector2(18, 29), Items.label(m[0], m[1]), 21, Look.BONE, "strong", -1, wide * 0.46)
+			_word(r.position + Vector2(18, 23), Items.label(m[0], m[1]), 20, Look.BONE, "strong", -1, wide * 0.46)
 			var can := c.enough(m[2])
 			_cost(Vector2(r.end.x - 138, r.get_center().y), m[2])
-			_key(Rect2(r.end.x - 122, r.position.y + 6, 110, 46), Tr.t("c_make"), "make:%d" % i if can else "poor", false, "", not can)
-			y += 64.0
+			_key(Rect2(r.end.x - 122, r.position.y + 3, 116, 40), Tr.t("c_make"), "make:%d" % i if can else "poor", false, "", not can)
+			y += 50.0
 		# The gun in his hands can be made better.
 		var gun := game.hero.gun
 		if gun != "":

@@ -17,6 +17,12 @@ const GUNS := {
 		"muzzle": Vector3(0, 0.045, -0.24), "left": Vector3(0.012, -0.055, 0.03), "right": Vector3(0, -0.04, 0.036), "butt": Vector3(0, -0.02, 0.50), "bolt_at": Vector3(0.0, 0.03, -0.06)},
 	"lmg": {"mag": 60, "cycle": 0.10, "bolt": false, "reload": 4.6, "damage": 27.0, "spread": 1.7, "loose": 7.0, "focus": 0.9, "noise": 46.0, "kick": 0.24,
 		"muzzle": Vector3(0, 0.045, -0.85), "left": Vector3(0, 0.0, -0.32), "right": Vector3(0, -0.05, 0.05), "butt": Vector3(0, 0.0, 0.33), "bolt_at": Vector3(0.03, 0.12, -0.16)},
+	# The army's rifle with a glass on it: slow, and true at any distance the player can see.
+	"scoped": {"mag": 5, "cycle": 1.5, "bolt": true, "reload": 2.9, "damage": 135.0, "spread": 0.10, "loose": 8.5, "focus": 1.0, "noise": 38.0, "kick": 1.05,
+		"muzzle": Vector3(0, 0.045, -0.88), "left": Vector3(0, -0.005, -0.38), "right": Vector3(0, -0.035, 0.03), "butt": Vector3(0, -0.045, 0.345), "bolt_at": Vector3(0.05, 0.05, -0.02)},
+	# Worked by hand after every shot. "hush": no flash, and only those beside him hear it.
+	"silent": {"mag": 6, "cycle": 0.95, "bolt": false, "reload": 2.5, "damage": 62.0, "spread": 0.9, "loose": 6.0, "focus": 0.5, "noise": 6.5, "kick": 0.36, "hush": true,
+		"muzzle": Vector3(0, 0.04, -0.27), "left": Vector3(0.012, -0.055, 0.03), "right": Vector3(0, -0.04, 0.036), "butt": Vector3(0, -0.02, 0.50), "bolt_at": Vector3(0.0, 0.04, 0.08)},
 }
 const TURN := 11.0
 
@@ -278,7 +284,7 @@ func reload() -> void:
 	_bolt_t = -1.0
 	figure.hold.bolt = -1.0
 	reloading = GUNS[gun].reload * pace_of("load")
-	Sfx.at("reload" if gun == "rifle" else "reload_smg", global_position, -4.0)
+	Sfx.at("reload" if GUNS[gun].bolt else "reload_smg", global_position, -4.0)
 
 
 func spread_now() -> float:
@@ -315,7 +321,7 @@ func shoot_at(point: Vector3, extra_spread := 0.0) -> bool:
 	if g.bolt and in_mag > 0:
 		_bolt_t = 0.0
 		get_tree().create_timer(0.3, false).timeout.connect(func() -> void:
-			if alive and gun == "rifle":
+			if alive and gun != "" and GUNS[gun].bolt:
 				Sfx.at("bolt", global_position, -6.0))
 	game.muzzle(self, from, dir, g)
 	return true
@@ -334,7 +340,7 @@ func take_hit(damage: float, from: Vector3, by: Person) -> void:
 
 
 ## What a round does to a man who stays on his feet: metres a second he is thrown back, and how long he needs to find himself.
-const BLOW := {"rifle": [4.0, 0.75], "pistol": [1.8, 0.35], "smg": [2.0, 0.35], "lmg": [2.6, 0.40]}
+const BLOW := {"rifle": [4.0, 0.75], "pistol": [1.8, 0.35], "smg": [2.0, 0.35], "lmg": [2.6, 0.40], "scoped": [4.4, 0.9], "silent": [1.8, 0.4]}
 func stumble(from: Vector3, by: Person) -> float:
 	var b: Array = BLOW.get(by.gun if by else "", [1.2, 0.3])
 	var away := (global_position - from) * Vector3(1, 0, 1)

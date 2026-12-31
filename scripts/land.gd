@@ -93,6 +93,10 @@ var camping: Camp
 var search: Search
 var front: Front
 var weather: Weather
+## The stolen uniform, what lies hidden in the ground, and the binoculars.
+var ruse: Ruse
+var traps: Traps
+var scout: Scout
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
 var _woods: Array[Dictionary] = []
 var _wood := {}
@@ -148,6 +152,15 @@ func _people(saved: Dictionary) -> void:
 	for z: String in ground.zones:
 		if not states.has(z):
 			states[z] = {"own": "army" if ground.zones[z].kind in ["village", "town", "base", "post"] else "none", "dead": {}, "gift": -9}
+	ruse = Ruse.new()
+	ruse.g = self
+	add_child(ruse)
+	traps = Traps.new()
+	traps.g = self
+	add_child(traps)
+	scout = Scout.new()
+	scout.g = self
+	add_child(scout)
 	weather = Weather.new()
 	weather.g = self
 	weather.seed_ = int(saved.get("sky", _rng.randi() % 100000))
@@ -242,6 +255,7 @@ func _people(saved: Dictionary) -> void:
 	else:
 		pack = Bag.back(saved.pack)
 		worn = saved.get("worn", {})
+		ruse.back(saved.get("guise", {}))
 		fine = saved.get("fine", {})
 		food = saved.food
 		water = saved.water
@@ -272,6 +286,7 @@ func _people(saved: Dictionary) -> void:
 		_raise_camp()
 	for q in piles:
 		_show_pile(q)
+	traps.back(saved.get("traps", []))
 	convoy = Convoy.new()
 	convoy.g = self
 	add_child(convoy)
@@ -414,9 +429,11 @@ func _garrisons() -> void:
 	for s in _spots:
 		var st: Dictionary = states[s.zone]
 		var d := Vector2(h.x - s.at.x, h.z - s.at.z).length()
+		if scout.on:
+			d = minf(d, Vector2(scout.at.x - s.at.x, scout.at.z - s.at.z).length() + 8.0)
 		var man: Variant = s.man
 		if man != null and is_instance_valid(man):
-			if d > 84.0 and man.global_position.distance_to(h) > 70.0 and not (man.mood == Soldier.Mood.FIGHT if man is Soldier else man.foe != null):
+			if d > 84.0 and far_from_eye(man.global_position) > 70.0 and not marked(man) and not (man.mood == Soldier.Mood.FIGHT if man is Soldier else man.foe != null):
 				_put_away(man)
 				if s.dog and is_instance_valid(s.dog):
 					_put_away(s.dog)
@@ -1256,9 +1273,9 @@ func _shelves() -> void:
 			if r.randf() > 0.55:
 				continue
 			var q := Loot.one(l[2], search.tier(home.at), r)
-			if q.is_empty() or q[0] in ["coat", "coat_thick", "boots", "tent", "wood", "rifle", "army_map", "crowbar", "gun_parts"]:
+			if q.is_empty() or q[0] in ["coat", "coat_thick", "boots", "tent", "wood", "rifle", "army_map", "crowbar", "gun_parts", "uniform", "scoped", "tripwire", "road_mine"]:
 				continue
-			_drop(q[0], q[1], home.at + turn * Vector3(l[0], l[3], l[1]), id, r.randf() * TAU, {"pistol": 4}.get(q[0], 12))
+			_drop(q[0], q[1], home.at + turn * Vector3(l[0], l[3], l[1]), id, r.randf() * TAU, {"pistol": 4, "silent": 6, "scoped": 5}.get(q[0], 12))
 
 
 func _drop(what: String, n: int, at: Vector3, id: String, yaw: float, mag := 0) -> Dictionary:
@@ -1508,6 +1525,13 @@ func use(what: String) -> bool:
 			return true
 		"tent":
 			return _place_camp()
+		"uniform":
+			return ruse.change()
+		"tripwire", "road_mine":
+			return traps.lay(what)
+		"binoculars":
+			scout.toggle()
+			return scout.on
 		"coat", "coat_thick", "boots", "knife":
 			if worn.has(what) or what == "coat" and worn.has("coat_thick"):
 				hud.toast(Tr.t("has_one"))
@@ -1538,7 +1562,7 @@ func use(what: String) -> bool:
 			Sfx.at("pour", r.global_position, 0.0)
 			hud.toast(Tr.t("fuel_in") % [r.fuel, Ride.KINDS[r.kind].tank])
 			return true
-		"rifle", "pistol", "smg", "lmg":
+		"rifle", "pistol", "smg", "lmg", "scoped", "silent":
 			if hero.guns.has(what):
 				if hero.gun != what:
 					hero.equip(what)
@@ -1855,7 +1879,9 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if hero == null or over:
 		return
-	land.follow(hero.global_position + (hero.velocity if riding == null else riding.velocity) * 0.8, delta)
+	land.follow(hero.global_position + (hero.velocity if riding == null else riding.velocity) * 0.8, delta, hero.global_position.lerp(scout.at, 0.55) if scout.on else Vector3.INF)
+	ruse.tick(delta)
+	scout.tick(delta)
 	if riding:
 		_drive(delta)
 	_queue_t -= delta
@@ -2116,6 +2142,12 @@ func _story_action(h: Vector3) -> Dictionary:
 			out = {"key": "do_take", "text": Items.label(d.what, d.n), "do": _pick_up.bind(d)}
 	if out.size():
 		return out
+	var bare := ruse.spare(h) if not hunted() else {}
+	if bare.size():
+		return {"key": "do_strip", "do": ruse.strip.bind(bare)}
+	var trap := traps.near(h)
+	if trap.size() and not hunted():
+		return {"key": "do_trap", "do": traps.lift.bind(trap)}
 	for q in piles:
 		if q.get("buried", false):
 			if q.at.distance_to(h) < 2.0:
@@ -2231,12 +2263,49 @@ func reach(base: float, p: Person, by: Soldier) -> float:
 
 
 func _eye() -> Array:
+	if scout.on:
+		return [scout.at - hero.global_position, 15.0, true]
 	if riding:
 		var v := riding.velocity * Vector3(1, 0, 1)
 		return [v * 0.55, lerpf(19.0, 30.0, clampf(v.length() / 13.0, 0.0, 1.0))]
 	if land.home.size() and _aim_hold <= 0.0 and _heat < 0.3:
 		return [Vector3.ZERO, 14.0]
 	return []
+
+
+func far_from_eye(at: Vector3) -> float:
+	var d := at.distance_to(hero.global_position)
+	return minf(d, at.distance_to(scout.at)) if scout.on else d
+
+
+func _open_at() -> Array:
+	return [scout.at, 2.6] if scout.on else super()
+
+
+func looking_far() -> bool:
+	return scout.on
+
+
+func marked(p: Person) -> bool:
+	return scout.has(p)
+
+
+func guise(s: Soldier, p: Person, d: float) -> float:
+	return ruse.look(s, d) if p == hero else 1.0
+
+
+func guise_sign() -> Array:
+	return ruse.sign_()
+
+
+func deed() -> void:
+	ruse.deed()
+
+
+func on_spotted(s: Soldier) -> void:
+	super(s)
+	if s.foe == hero:
+		ruse.spotted()
 
 
 func alarm(by: Soldier) -> void:
@@ -2306,7 +2375,10 @@ func _on_died(p: Person) -> void:
 		_fell(at)
 		return
 	stats.kills += 1
-	bodies.append({"at": p.global_position, "gun": "", "ammo": "rifle", "rounds": 0, "who": p, "bomb": false})
+	var b := {"at": p.global_position, "gun": "", "ammo": "rifle", "rounds": 0, "who": p, "bomb": false}
+	if p is Soldier and not (p is Dog) and p.has_meta("clean"):
+		b["clean"] = true
+	bodies.append(b)
 	people.erase(p)
 	chart.strike(p)
 	if p is Stranger:
@@ -2395,6 +2467,8 @@ func _carried(p: Soldier) -> Bag:
 	if p.kind == "officer":
 		b.add("army_map", 1)
 		b.add("keys", 1)
+		if _rng.randf() < 0.45:
+			b.add("binoculars", 1)
 	if p.kind == "grenadier" and p.bombs > 0:
 		b.add("grenade", mini(p.bombs, 2))
 	for q: Array in [["bread", 0.28], ["can", 0.22], ["rags", 0.34], ["flask", 0.16], ["cigarettes", 0.30], ["medkit", 0.05]]:
@@ -2444,7 +2518,10 @@ func hide_stash(word := "stash_told") -> void:
 		at = open_spot(Vector3(ground.zones.ruin1.at[0] + 9.0, 0, ground.zones.ruin1.at[1]))
 	var b := Bag.make(12, [["rounds", _rng.randi_range(20, 40)], ["medkit", 1], ["can", 2], ["fuel", 1], ["grenade", _rng.randi_range(1, 3)]])
 	b.add("gold", _rng.randi_range(1, 3))
-	b.add(["smg", "big_bag", "coat_thick", "gun_parts", "boots"][_rng.randi() % 5], 1)
+	var best: String = ["smg", "big_bag", "coat_thick", "gun_parts", "boots", "scoped", "silent"][_rng.randi() % 7]
+	b.add(best, 1)
+	if best == "silent":
+		b.add("rounds_smg", 18)
 	var q := {"at": at, "bag": b, "t": 0.0, "mine": false, "stash": true, "buried": true}
 	piles.append(q)
 	_show_pile(q)
@@ -2518,6 +2595,7 @@ func _fell(at: Vector3) -> void:
 		b.add("big_bag", 1)
 	worn = {}
 	fine = {}
+	scout.put_away()
 	pack = Bag.make(12)
 	var thief: Stranger = null
 	for p in people:
@@ -2590,6 +2668,8 @@ func _store(dead: bool, won := false) -> void:
 	if camp.size():
 		d["camp"] = {"at": camp.at, "yaw": camp.yaw, "chest": camp.chest.keep(), "built": camp.get("built", []), "guards": camp.get("guards", [])}
 	d["convoy"] = convoy.keep()
+	d["guise"] = ruse.keep()
+	d["traps"] = traps.keep()
 	d["market"] = market.keep()
 	d["pocket"] = pocket
 	d["spies"] = spies
@@ -2623,7 +2703,7 @@ static func beds(saved: Dictionary) -> Array[String]:
 
 func _warm_more(at: Vector3) -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for f: String in ["drifter_a", "drifter_b", "drifter_c"]:
+	for f: String in ["drifter_a", "drifter_b", "drifter_c", "mourad_army"]:
 		var b: Node3D = load("res://art/people/%s.glb" % f).instantiate()
 		out.append(b)
 		Figure.dress(b.find_children("*", "MeshInstance3D", true, false)[0])
@@ -2634,7 +2714,7 @@ func _warm_more(at: Vector3) -> Array[Node3D]:
 			var m := MeshInstance3D.new()
 			m.mesh = LandStage.mesh_of(n)
 			out.append(m)
-	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike", "fire_pit", "crate_wood", "crate_ammo", "sack_bag", "lantern"]:
+	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike", "fire_pit", "crate_wood", "crate_ammo", "sack_bag", "lantern", "trap_wire", "trap_mine"]:
 		var m := MeshInstance3D.new()
 		m.mesh = LandStage.mesh_of(w)
 		out.append(m)

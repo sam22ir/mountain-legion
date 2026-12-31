@@ -244,15 +244,19 @@ func _middle(r: Rect2) -> void:
 		if u != "" and not (_chosen[0] == "gun" and t[0] == game.hero.gun):
 			acts.push_front([u, "use"])
 	var y := r.end.y - 20.0 - acts.size() * 60.0
+	# What it does, in as many lines as it needs.
+	var about := Look.lines(Tr.t("d_" + t[0]), 18, r.size.x - 44.0)
+	var text := y - 17.0 - about.size() * 23.0
 	var pic: Texture2D = _pics.get(t[0])
-	var top := Rect2(r.position + Vector2(20, 18), Vector2(r.size.x - 40.0, maxf(y - r.position.y - 118.0, 40.0)))
+	var top := Rect2(r.position + Vector2(20, 18), Vector2(r.size.x - 40.0, maxf(text - r.position.y - 78.0, 40.0)))
 	if pic:
 		var line := Look.pic("items/%s_line.png" % t[0]) if Items.GUNS.has(t[0]) else pic
 		var s := Vector2(line.get_width(), line.get_height())
 		s *= minf(minf(top.size.x / s.x, top.size.y / s.y), 1.5)
 		draw_texture_rect(line, Rect2(_r(top).get_center() - s * 0.5, s), false, Look.BONE if Items.GUNS.has(t[0]) else Color.WHITE)
-	_word(Vector2(r.position.x + 22, y - 74.0), Items.label(t[0], t[1]), 28, Look.BONE, "head", -1, r.size.x - 44.0)
-	_word(Vector2(r.position.x + 22, y - 40.0), Tr.t("d_" + t[0]), 18, Look.ASH, "body", -1, r.size.x - 44.0)
+	_word(Vector2(r.position.x + 22, text - 24.0), Items.label(t[0], t[1]), 28, Look.BONE, "head", -1, r.size.x - 44.0)
+	for i in about.size():
+		_word(Vector2(r.position.x + 22, text + 11.5 + i * 23.0), about[i], 18, Look.ASH)
 	for a: Array in acts:
 		_key(Rect2(r.position.x + 20.0, y, r.size.x - 40.0, 52), a[0], a[1], a == acts[0] and a[1] != "drop")
 		y += 60.0
@@ -261,7 +265,11 @@ func _middle(r: Rect2) -> void:
 func _use_word(w: String) -> String:
 	if int(Items.of(w, "food")) > 0:
 		return Tr.t("eat")
-	return Tr.t({"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "coat": "wear", "big_bag": "wear", "coat_thick": "wear", "boots": "wear", "knife": "wear", "letter": "read_it", "fuel": "pour", "rifle": "hold_it", "pistol": "hold_it", "smg": "hold_it", "lmg": "hold_it"}[w]) if w in ["lmg", "pistol", "flask", "flask_empty", "rags", "medkit", "tent", "coat", "coat_thick", "boots", "knife", "letter", "big_bag", "fuel", "rifle", "smg"] else ""
+	if w == "uniform":
+		return Tr.t("take_off" if game.ruse.on else "wear")
+	var word: String = "hold_it" if Items.GUNS.has(w) else ("wear" if Items.WEAR.has(w) or w == "big_bag" else {"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "letter": "read_it", "fuel": "pour",
+		"tripwire": "lay_it", "road_mine": "lay_it", "binoculars": "look_it"}.get(w, ""))
+	return Tr.t(word) if word != "" else ""
 
 
 func _key(r: Rect2, text: String, what: String, loud := false, pic := "", off := false) -> void:
@@ -333,7 +341,7 @@ func do(what: String) -> void:
 		"use":
 			if game.use(t[0]):
 				Sfx.ui("take")
-				if t[0] == "tent":
+				if t[0] in ["tent", "tripwire", "road_mine", "binoculars", "uniform"]:
 					queue_free()
 		"over":
 			if _box == null:

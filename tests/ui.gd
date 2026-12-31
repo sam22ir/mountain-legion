@@ -64,7 +64,7 @@ func _ready() -> void:
 	Keep.drop(Land.FILE)
 	if want(["hud", "fight", "talk", "letter", "pause", "map", "map_side", "won", "lost", "buttons", "film"]):
 		await _story()
-	if want(["land", "banner", "place", "wheel", "bag", "chest", "loot", "loot_full", "lock", "map_house", "worn", "bench", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season"]):
+	if want(["land", "banner", "place", "wheel", "bag", "chest", "loot", "loot_full", "lock", "map_house", "worn", "bench", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season", "guise", "glass", "map_trap", "ruse_bag"]):
 		await _open_land()
 	Keep.drop(Game.SAVE)
 	Keep.drop(Land.FILE)
@@ -247,6 +247,52 @@ func _open_land() -> void:
 		g.hero.global_position = was
 		g.land.settle(was)
 		await _wait(0.5)
+	if want(["guise", "glass", "map_trap", "ruse_bag"]):
+		var kept := g.pack.keep()
+		g.pack = Bag.make(20, [["uniform", 1], ["binoculars", 1], ["tripwire", 2], ["road_mine", 1], ["scoped", 1], ["silent", 1], ["rounds", 12], ["rounds_smg", 20]])
+		await _screen("ruse_bag", glass.open_bag)
+		if glass.bag_open():
+			glass.view._chosen = ["pack", 0]
+			await _wait(0.3)
+			await _snap("ruse_bag2")
+			glass.view.do("close")
+		for p in g.people.duplicate():
+			if p != g.hero and p.alive:
+				g._put_away(p)
+		g.hunt = {}
+		await _wait(0.3)
+		g.use("tripwire")
+		await _wait(2.4)
+		g.ruse.dress(true)
+		var s := g._soldier(g.open_spot(g.hero.global_position + Vector3(4, 0, -6)), [] as Array[Vector3], 0.0)
+		s._yaw = 0.0
+		await _screen("guise", func() -> void: pass, 0.6)
+		var t := g._soldier(g.data.on_ground(g.hero.global_position + Vector3(2, 0, -30)), [] as Array[Vector3], 0.0, "smg", "officer")
+		t._yaw = 0.0
+		glass._do("glass")
+		g.scout.at = t.global_position
+		await _screen("glass", func() -> void: pass, 1.6)
+		g.scout.put_away()
+		g._put_away(s)
+		g._put_away(t)
+		await _wait(0.4)
+		if want(["map_trap"]):
+			main._map()
+			await _wait(0.6)
+			for c in main.find_children("*", "Control", true, false):
+				if c is MapScreen:
+					c.view.closer(1.7)
+					await _wait(0.8)
+					for x: Dictionary in c.view.signs:
+						if x.kind == "trap":
+							c._tapped(x)
+			await _wait(0.3)
+			await _snap("map_trap")
+			main._map_shut()
+			await _wait(0.4)
+		g.ruse.dress(false)
+		g.traps._gone(g.traps.all[0]) if g.traps.all.size() else null
+		g.pack = Bag.back(kept)
 	if want(["lock", "map_house"]):
 		var was: Vector3 = g.hero.global_position
 		var q: Array = g.ground.houses.filter(func(d: Array) -> bool: return d[0] == "barracks")[0]

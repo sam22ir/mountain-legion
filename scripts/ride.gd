@@ -161,6 +161,21 @@ func throw_out(p: Person) -> void:
 	_emptied()
 
 
+## Smoke from under it for a while, and an empty tank.
+func limp(how_long: float) -> void:
+	var p := game.fx.smoulder(Vector3.ZERO, 0.8)
+	p.reparent(self, false)
+	p.position = Vector3(0, 1.0, -KINDS[kind].size.z * 0.32)
+	if _hum:
+		_hum.stop()
+	get_tree().create_timer(how_long, false).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.emitting = false
+			get_tree().create_timer(6.0, false).timeout.connect(func() -> void:
+				if is_instance_valid(p):
+					p.queue_free()))
+
+
 ## Out he goes, on whichever side there is room.
 func leave(p: Person) -> void:
 	var i := riders.find(p)

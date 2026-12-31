@@ -90,6 +90,43 @@ func _ready() -> void:
 			var d := {"at": g.data.on_ground(g.hero.global_position + Vector3(q[0], 0, -0.6)), "bag": Bag.make(6, [["gold", 2]]), "t": 0.0, "mine": false, "stash": true, "buried": q[1]}
 			g.piles.append(d)
 			g._show_pile(d)
+	elif todo.begins_with("guise") or todo.begins_with("trap") or todo.begins_with("glass") or todo.begins_with("scope") or todo.begins_with("silent"):
+		# guise:0|1|2 (theirs, odd, known), trap, glass, scope, silent; somebody stands about.
+		var h := g.hero
+		g.pack = Bag.make(20, [["uniform", 1], ["tripwire", 2], ["road_mine", 1], ["binoculars", 1], ["rounds", 20], ["rounds_smg", 20]])
+		h._yaw = 0.0
+		var spots := [[Vector3(3.5, 0, -7.0), "soldier", "rifle"], [Vector3(-4.5, 0, -6.0), "soldier", "rifle"], [Vector3(0.5, 0, -9.5), "officer", "smg"]]
+		if todo.begins_with("glass") or todo.begins_with("scope"):
+			spots = [[Vector3(-2, 0, -29.0), "soldier", "rifle"], [Vector3(3, 0, -31.0), "officer", "smg"], [Vector3(5, 0, -27.0), "grenadier", "rifle"]]
+		for q: Array in spots:
+			var s := g._soldier(g.data.on_ground(h.global_position + q[0]), [] as Array[Vector3], 0.6, q[2], q[1])
+			s.beat_look = 0.6
+			s._yaw = 0.6
+		if todo.begins_with("guise") or todo == "trap":
+			g.ruse.dress(true)
+		if todo == "guise:1":
+			h.aim_stick = Vector2(0, -1)
+		if todo == "guise:2":
+			g.ruse.blown = 50.0
+		if todo == "trap":
+			g.use("tripwire")
+			await get_tree().create_timer(2.3).timeout
+			h.global_position += Vector3(2.8, 0, 0)
+			g.use("road_mine")
+		if todo.begins_with("glass"):
+			(g.hud as LandHud)._do("glass")
+			g.scout.at = h.global_position + Vector3(1, 0, -29)
+		if todo.begins_with("scope") or todo == "silent":
+			var w := "scoped" if todo.begins_with("scope") else "silent"
+			g.pack.add(w, 1)
+			g.use(w)
+			h.in_mag = 5
+			h.aim_stick = Vector2(0.06, -1)
+	elif todo == "things2":
+		var i := 0
+		for w: String in ["uniform", "binoculars", "tripwire", "road_mine", "scoped", "silent", "pistol", "rifle"]:
+			g._drop(w, 1, g.data.on_ground(g.hero.global_position + Vector3((i % 4) * 1.05 - 1.6, 0, -1.7 + (i / 4) * 1.0)) + Vector3(0, 0.03, 0), "", 0.4)
+			i += 1
 	elif todo == "things":
 		var i := 0
 		for w: String in ["keys", "crowbar", "gun_parts", "coat_thick", "boots", "knife", "cigarettes", "gold", "letter", "smg", "pistol", "lmg"]:

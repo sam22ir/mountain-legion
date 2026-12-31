@@ -27,6 +27,7 @@ a poor and quiet corner for new players; loners live from smuggling.
      and, if he wants it, a land that goes on while he reads.
    - DONE in 0.19: things are inside cupboards, drawers, lockers, suitcases and crates; looking takes time and makes noise; each place has its own things; less food; new models and pictures.
    - DONE in 0.20: locked boxes (key, crowbar, charge), wells, boats, ruins, haystacks and wrecks to look through, buried boxes that letters tell of, boots, knife, padded coat, gun parts, gold and cigarettes, a map that remembers searched houses.
+   - DONE in 0.21: a stolen uniform that works from a few steps away, grenades on a wire and charges under a road, binoculars that mark men, a rifle with a scope and a silent pistol.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

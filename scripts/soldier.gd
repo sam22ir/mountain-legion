@@ -223,7 +223,7 @@ func _sight(p: Person) -> float:
 	if p is Hero and mood != Mood.FIGHT and d > 6.0 and not game.in_view(chest(), 1.0):
 		# The player cannot see him yet: he takes longer to be sure of what he sees.
 		k *= 0.38
-	return k * game.level("eyes")
+	return k * game.level("eyes") * game.guise(self, p, d)
 
 
 func think(delta: float) -> void:

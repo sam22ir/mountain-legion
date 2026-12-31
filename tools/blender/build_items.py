@@ -777,6 +777,117 @@ def strongbox_door():
 
 FURNITURE = {"strongbox__o": (strongbox, 512, 700), "strongbox__a": (strongbox_door, 256, 520), "locker__o": (locker, 512, 900), "locker__a": (lambda: locker_door(1), 256, 260), "locker__b": (lambda: locker_door(-1), 256, 260), "sack_bag": (sack, 256, 620)}
 
+def uniform():
+    """Tunic and trousers folded, the helmet on top, the belt round it."""
+    cl = surface("tunic", (0.27, 0.29, 0.18), (0.37, 0.39, 0.25), 0.95, 0.0, 16, bump=0.45, weave=110, worn=(0.50, 0.50, 0.35))
+    he = surface("helmet", (0.17, 0.20, 0.13), (0.24, 0.27, 0.18), 0.62, 0.1, 40, bump=0.12, worn=(0.36, 0.38, 0.30))
+    web = surface("webbing", (0.50, 0.46, 0.32), (0.62, 0.58, 0.42), 0.95, 0.0, 30, bump=0.5, weave=130)
+    soft((0.42, 0.32, 0.055), cl, (0, 0, 0.028), (0, 0, 0), 0.06, 1, 0.22, 9); soft((0.40, 0.30, 0.050), cl, (0.006, 0.004, 0.074), (0, 0, 0.03), 0.07, 2, 0.24, 9)
+    # Two pockets and the open collar say what it is.
+    for x in (-0.115, 0.115):
+        box((0.105, 0.085, 0.012), cl, (x, -0.075, 0.104), (0.02, 0, 0.03), 0.004); box((0.110, 0.030, 0.012), cl, (x, -0.045, 0.110), (0.02, 0, 0.03), 0.004)
+        lathe([(0, 0), (0.0055, 0), (0.0055, 0.003), (0, 0.004)], BRASS(), 10, (x, -0.053, 0.116))
+    lathe([(0.0, 0.150), (0.030, 0.149), (0.064, 0.140), (0.094, 0.120), (0.112, 0.090), (0.121, 0.050), (0.124, 0.018), (0.138, 0.006), (0.140, 0.000), (0.133, 0.001), (0.118, 0.014), (0.112, 0.05), (0.0, 0.10)], he, 28, (0.020, 0.050, 0.098), (0.10, -0.05, 0))
+    rope([(-0.11, 0.02, 0.118), (-0.17, -0.03, 0.106), (-0.19, -0.10, 0.100), (-0.12, -0.135, 0.103), (-0.03, -0.125, 0.105)], 0.0065, LEATHER(), 6)
+    strap(0, (0.170, 0.066, 0.05), 0.040, web, 0.004).matrix_world = Matrix.Translation((0, -0.01, 0.0)) @ Matrix.Rotation(0, 4, "Z")
+
+
+def _grenade(at, rot=(0, 0, 0), k=1.0):
+    """The one of the game, its head up, standing on the end of its handle."""
+    had = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=f"{OUT}/grenade.glb")
+    bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in had]
+    mine = [o for o in new if o.type == "MESH"]
+    pts = [o.matrix_world @ v.co for o in mine for v in o.data.vertices]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)]); d = hi - lo
+    long = max(range(3), key=lambda i: d[i])
+    end = lambda top: max(max(abs(p[i] - (lo[i] + hi[i]) / 2) for i in range(3) if i != long) for p in pts if (p[long] > hi[long] - d[long] * 0.3) == top)
+    up = {0: Matrix.Rotation(-math.pi / 2, 4, "Y"), 1: Matrix.Rotation(math.pi / 2, 4, "X"), 2: Matrix.Identity(4)}[long]
+    if end(True) < end(False):
+        up = Matrix.Rotation(math.pi, 4, "X") @ up
+    base = up @ Matrix.Translation(-(lo + hi) / 2)
+    m = Matrix.Translation(at) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, d[long] / 2)) @ base
+    for o in mine:
+        w = m @ o.matrix_world; o.parent = None; o.matrix_world = w
+    for o in new:
+        if o not in mine:
+            bpy.data.objects.remove(o)
+    print("GRENADE", [round(x, 2) for x in d], long)
+
+
+def _wire():
+    return surface("wire", (0.42, 0.40, 0.36), (0.66, 0.63, 0.56), 0.5, 0.5, 40, bump=0.1, spots=((0.42, 0.26, 0.16), 30, 0.38))
+
+
+def tripwire():
+    """A grenade tied to a peg and a coil of wire."""
+    w = WOOD(1)
+    o = lathe([(0, -0.15), (0.004, -0.148), (0.0125, -0.105), (0.0135, 0.12), (0.0115, 0.135), (0, 0.136)], w, 9); o.matrix_world = Matrix.Translation((-0.045, 0.02, 0.0135)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(0.2, 4, "Y")
+    _grenade((-0.040, -0.16, 0.052), (-math.pi / 2, 0, 0.05), 0.95)
+    for y in (-0.030, -0.062):
+        rope([(-0.045 + 0.040 * math.cos(t), y, 0.034 + 0.036 * math.sin(t)) for t in [math.tau * i / 9 for i in range(9)]], 0.0034, ROPE(), 5, True)
+    m = _wire()
+    for i in range(9):
+        r = 0.058 + 0.007 * math.sin(i * 2.1)
+        rope([(0.085 + 0.004 * math.sin(i * 1.7) + r * math.cos(math.tau * k / 14), -0.005 + 0.004 * math.cos(i * 2.3) + r * math.sin(math.tau * k / 14), 0.004 + i * 0.0032 + 0.002 * math.sin(k * 1.9 + i)) for k in range(14)], 0.0017, m, 4, True)
+    rope([(0.03, -0.02, 0.034), (0.0, 0.03, 0.06), (-0.02, 0.07, 0.085), (-0.038, 0.09, 0.090)], 0.0016, m, 5)
+
+
+def trap_wire():
+    """As it stands in the ground: 2.2 m of wire a hand above the earth between two pegs, the grenade tied to one."""
+    w, m = WOOD(1), _wire()
+    for x in (-1.1, 1.1):
+        lathe([(0, -0.10), (0.012, -0.06), (0.017, 0.0), (0.016, 0.27), (0.013, 0.285), (0, 0.286)], w, 7, (x, 0, 0), (0, 0.10 * (1 if x > 0 else -1), 0))
+    rope([(-1.1, 0, 0.20), (-0.5, 0.004, 0.188), (0, 0, 0.184), (0.5, -0.004, 0.188), (1.08, 0, 0.20)], 0.0032, m, 4)
+    _grenade((1.050, 0, 0.0), (0, 0, 0), 1.0)
+    for z in (0.10, 0.15):
+        rope([(1.075 + 0.052 * math.cos(t), 0.044 * math.sin(t), z) for t in [math.tau * i / 8 for i in range(8)]], 0.0045, ROPE(), 5, True)
+
+
+def _lid():
+    return surface("lid", (0.30, 0.31, 0.22), (0.40, 0.41, 0.29), 0.7, 0.2, 30, bump=0.2, worn=(0.54, 0.52, 0.42), spots=((0.40, 0.25, 0.15), 18, 0.36))
+
+
+def road_mine():
+    """The charge in a flat tin: a lid that gives under a wheel, and a rope to carry it by."""
+    t = _lid()
+    lathe([(0, 0), (0.150, 0), (0.156, 0.006), (0.156, 0.060), (0.150, 0.066), (0, 0.066)], t, 32)
+    for z in (0.018, 0.046):
+        lathe([(0.1562, z - 0.004), (0.1595, z), (0.1562, z + 0.004)], t, 32)
+    lathe([(0.118, 0.064), (0.118, 0.080), (0.112, 0.086), (0.070, 0.089), (0.066, 0.084), (0.040, 0.084), (0.036, 0.092), (0, 0.093)], t, 28)
+    lathe([(0, 0.092), (0.014, 0.092), (0.014, 0.100), (0.010, 0.103), (0, 0.103)], BRASS(), 12)
+    for i in range(6):
+        a = math.tau * i / 6
+        lathe([(0, 0.064), (0.006, 0.064), (0.005, 0.069), (0, 0.070)], STEEL(), 8, (0.137 * math.cos(a), 0.137 * math.sin(a), 0))
+    rope([(-0.158, -0.05, 0.035), (-0.200, -0.06, 0.030), (-0.215, 0.0, 0.018), (-0.200, 0.06, 0.030), (-0.158, 0.05, 0.035)], 0.007, ROPE(), 6)
+    box((0.12, 0.05, 0.001), surface("mark", (0.60, 0.20, 0.14), (0.70, 0.26, 0.18), 0.8, 0, 40, worn=(0.40, 0.41, 0.29)), (0, -0.092, 0.0665), (0, 0, 0), 0.0003, 1)
+
+
+def trap_mine():
+    """Under the road: loose earth, and the middle of the lid if one knows where to look."""
+    e = surface("earth", (0.20, 0.14, 0.09), (0.34, 0.25, 0.17), 1.0, 0, 22, bump=1.0, worn=(0.46, 0.36, 0.26), spots=((0.16, 0.11, 0.07), 20, 0.4))
+    soft((0.92, 0.80, 0.10), e, (0, 0, -0.012), (0, 0, 0.3), 0.30, 3, 0.95, 9)
+    lathe([(0.118, 0.020), (0.118, 0.040), (0.112, 0.046), (0.070, 0.049), (0.066, 0.044), (0.040, 0.044), (0.036, 0.052), (0, 0.053)], _lid(), 24)
+    for i in range(7):
+        a = i * 2.4; soft((0.09, 0.07, 0.05), e, (0.30 * math.cos(a) + 0.06 * math.sin(i), 0.26 * math.sin(a), 0.028), (0, 0, a), 0.3, i, 0.7, 3)
+
+
+def binoculars():
+    bl = surface("lacquer", (0.05, 0.05, 0.055), (0.10, 0.10, 0.105), 0.4, 0.2, 40, bump=0.08, edge=((0.55, 0.45, 0.26), 0.0022))
+    sk = surface("grainy", (0.055, 0.050, 0.048), (0.11, 0.10, 0.095), 0.85, 0, 140, bump=1.0, worn=(0.24, 0.20, 0.17))
+    gl = surface("lens", (0.10, 0.16, 0.24), (0.24, 0.34, 0.46), 0.08, 0.3, 9, bump=0.0)
+    for s in (-1, 1):
+        x = s * 0.040
+        o = lathe([(0, 0.0), (0.0300, 0.0), (0.0310, 0.004), (0.0310, 0.016), (0.0285, 0.020), (0.0255, 0.060), (0.0245, 0.072), (0, 0.072)], bl, 24); o.matrix_world = Matrix.Translation((x * 1.12, -0.012, 0.034)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+        o = lathe([(0, 0.0725), (0.0215, 0.0725), (0.0225, 0.0735), (0, 0.0765)], gl, 20); o.matrix_world = Matrix.Translation((x * 1.12, -0.012, 0.034)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+        lathe([(0.0225, 0), (0.0262, 0.0), (0.0262, 0.004), (0.0225, 0.004)], bl, 24, (x * 1.12, -0.084, 0.034), (math.pi / 2, 0, 0))
+        plate([(-0.012, 0.004), (0.044, 0.006), (0.050, 0.014), (0.050, 0.054), (0.044, 0.062), (-0.012, 0.064)], 0.046, sk, 0.008, 3, x * 1.02)
+        o = lathe([(0, 0), (0.0130, 0), (0.0130, 0.022), (0.0175, 0.026), (0.0180, 0.034), (0.0140, 0.036), (0, 0.034)], bl, 18); o.matrix_world = Matrix.Translation((x * 0.82, 0.048, 0.040)) @ Matrix.Rotation(-math.pi / 2, 4, "X")
+    along([(0, -0.012), (0.0070, -0.012), (0.0070, 0.048), (0.0110, 0.050), (0.0110, 0.062), (0, 0.063)], bl, 14, 0, 0.040); box((0.050, 0.010, 0.006), bl, (0, 0.040, 0.058), bevel=0.002); box((0.050, 0.010, 0.006), bl, (0, -0.004, 0.058), bevel=0.002)
+    rope([(-0.066, 0.030, 0.045), (-0.100, 0.060, 0.010), (-0.080, 0.125, 0.006), (0.0, 0.150, 0.005), (0.095, 0.130, 0.006), (0.125, 0.060, 0.006), (0.100, 0.0, 0.008), (0.066, 0.030, 0.045)], 0.0042, LEATHER(), 6)
+
+
 THINGS = {
     # name: (how to make it, texture side, most triangles, turn on the picture, height of the eye)
     "bread": (bread, 256, 1500, 0.4, 0.55), "can": (can, 512, 1500, 0.0, 0.42), "dates": (dates, 256, 2600, 0.0, 0.75), "flask": (lambda: canteen(OLIVE(), True), 256, 1400, 0.35, 0.30),
@@ -784,6 +895,7 @@ THINGS = {
     "wood": (wood, 256, 900, 0.85, 0.45), "scrap": (scrap, 512, 2400, 0.2, 0.70), "charge": (charge, 256, 1600, 0.65, 0.55), "tent": (tent, 256, 1600, 0.9, 0.42), "coat": (coat, 512, 1900, 0.35, 0.62), "big_bag": (big_bag, 512, 2600, 0.45, 0.22),
     "keys": (keys, 256, 1500, 0.3, 0.75), "crowbar": (crowbar, 256, 700, 0.5, 0.45), "gun_parts": (gun_parts, 256, 1900, 0.2, 0.70), "coat_thick": (coat_thick, 512, 2100, 0.35, 0.60), "boots": (boots, 512, 2600, -0.75, 0.30),
     "knife": (blade, 256, 1200, 0.9, 0.80), "cigarettes": (cigarettes, 256, 1100, 0.25, 0.62), "gold": (gold, 256, 2200, 0.2, 0.60), "letter": (letter, 256, 700, 0.15, 0.95),
+    "uniform": (uniform, 512, 2600, 0.30, 0.45), "tripwire": (tripwire, 256, 2400, 0.35, 0.60), "road_mine": (road_mine, 256, 1700, 0.35, 0.55), "binoculars": (binoculars, 512, 2800, 0.45, 0.60),
 }
 SCANS = {"medkit": ("medical_box", 0.45, 0.50), "fuel": ("metal_jerrycan_green", 0.55, 0.28), "grenade": ("stick_grenade", 0.0, 0.5)}
 
@@ -1067,6 +1179,47 @@ def lmg():
     box((0.030, 0.013, 0.012), st, (0.030, 0.02, 0.044), bevel=0.003); lathe([(0, 0), (0.0080, 0), (0.0080, 0.016), (0, 0.019)], dk, 12, (0.042, 0.02, 0.044), (0, math.pi / 2, 0))
 
 
+def silent():
+    """A quiet pistol: a long fat tube round a short barrel, worked by hand for every shot."""
+    st, dk, wo = _gun_stuff()
+    along([(0, -0.060), (0.0150, -0.060), (0.0172, -0.055), (0.0172, 0.258), (0.0150, 0.264), (0.0062, 0.265), (0.0055, 0.250), (0, 0.250)], dk, 22, 0, 0.040)
+    for y in (0.070, 0.080, 0.232):
+        along([(0.0170, y), (0.0182, y + 0.001), (0.0182, y + 0.005), (0.0170, y + 0.006)], st, 22, 0, 0.040)
+    # The knob at the back that is turned and drawn for the next round.
+    along([(0, -0.092), (0.0128, -0.092), (0.0150, -0.088), (0.0150, -0.070), (0.0110, -0.066), (0.0110, -0.058), (0, -0.058)], st, 16, 0, 0.040)
+    for k in range(10):
+        a = math.tau * k / 10
+        box((0.0026, 0.016, 0.0026), st, (0.0150 * math.sin(a), -0.079, 0.040 + 0.0150 * math.cos(a)), (0, a, 0), 0.0006, 1)
+    plate([(0.066, 0.028), (0.066, 0.014), (0.020, 0.010), (-0.036, 0.012), (-0.042, 0.028)], 0.0200, st, 0.0028)
+    # The grip is the magazine, in a sleeve of rubber.
+    rub = surface("rubber", (0.055, 0.055, 0.055), (0.11, 0.105, 0.10), 0.95, 0, 90, bump=0.6, worn=(0.20, 0.19, 0.18))
+    plate([(0.008, 0.012), (-0.002, -0.040), (-0.012, -0.088), (-0.044, -0.084), (-0.036, -0.036), (-0.030, 0.012)], 0.0270, rub, 0.0070, 3); plate([(-0.011, -0.086), (-0.013, -0.098), (-0.046, -0.094), (-0.044, -0.082)], 0.0240, st, 0.0020)
+    rope([(0, 0.008, 0.008), (0, 0.018, -0.012), (0, 0.040, -0.014), (0, 0.054, -0.006), (0, 0.056, 0.012)], 0.0024, st, 6); rope([(0, 0.030, 0.012), (0, 0.034, 0.002), (0, 0.028, -0.008)], 0.0024, dk, 6)
+    plate([(0.240, 0.056), (0.252, 0.056), (0.250, 0.0665), (0.246, 0.0665)], 0.0028, st, 0.0005, 1); plate([(-0.050, 0.056), (-0.036, 0.056), (-0.038, 0.066), (-0.048, 0.066)], 0.0110, st, 0.0010, 1)
+
+
+def scoped():
+    """The army's rifle with a glass on it, wrapped in rags so that nothing shines."""
+    bpy.ops.import_scene.gltf(filepath=f"{OUT}/rifle.glb")
+    for x in list(bpy.data.objects):
+        if x.type != "MESH":
+            bpy.data.objects.remove(x)
+    st, dk, wo = _gun_stuff()
+    gl = surface("lens", (0.10, 0.16, 0.24), (0.24, 0.34, 0.46), 0.08, 0.3, 9, bump=0.0)
+    z = 0.094
+    along([(0, -0.055), (0.0165, -0.055), (0.0180, -0.052), (0.0180, -0.022), (0.0130, -0.008), (0.0125, 0.170), (0.0135, 0.176), (0.0205, 0.196), (0.0215, 0.236), (0.0200, 0.238), (0.0185, 0.232), (0, 0.231)], dk, 24, 0, z)
+    along([(0, 0.2315), (0.0184, 0.2318), (0, 0.2345)], gl, 20, 0, z); along([(0, -0.0560), (0.0150, -0.0556), (0.0150, -0.0550), (0, -0.0550)], gl, 20, 0, z)
+    lathe([(0, 0.010), (0.0090, 0.010), (0.0090, 0.022), (0.0075, 0.024), (0, 0.024)], st, 14, (0, 0.075, z)); lathe([(0, 0.010), (0.0090, 0.010), (0.0090, 0.022), (0.0075, 0.024), (0, 0.024)], st, 14, (0, 0.075, z), (0, math.pi / 2, 0))
+    for y in (0.020, 0.140):
+        along([(0.0125, y - 0.008), (0.0160, y - 0.008), (0.0160, y + 0.008), (0.0125, y + 0.008)], st, 20, 0, z); box((0.018, 0.016, 0.040), st, (0, y, z - 0.028), bevel=0.003)
+    rag = surface("wrap", (0.34, 0.31, 0.21), (0.48, 0.44, 0.31), 1.0, 0, 22, bump=0.8, weave=90, worn=(0.60, 0.56, 0.42)); rag2 = surface("wrap2", (0.24, 0.27, 0.17), (0.33, 0.36, 0.24), 1.0, 0, 22, bump=0.8, weave=90)
+    round_ = lambda y: (0.0195, 0.0275, 0.0415)
+    for y, m in ((0.46, rag), (0.485, rag2), (0.51, rag), (0.60, rag), (0.625, rag2)):
+        strap(y, round_(y), 0.032, m, 0.004)
+    a, b, c = round_(0.52)
+    rope([(a, 0.51, c), (a + 0.012, 0.515, c - 0.03), (a + 0.006, 0.505, c - 0.065)], 0.0045, rag, 5); rope([(-a, 0.62, c), (-a - 0.010, 0.63, c - 0.03), (-a - 0.004, 0.62, c - 0.055)], 0.0042, rag2, 5)
+
+
 def gun(name, only_picture=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     side, budget, f = GUNS[name]
@@ -1078,7 +1231,8 @@ def gun(name, only_picture=False):
         export(paint(o, side, budget), name)
 
 
-GUNS = {"smg": (512, 2900, smg), "pistol": (512, 2000, pistol), "lmg": (512, 3000, lmg)}
+GUNS = {"smg": (512, 2900, smg), "pistol": (512, 2000, pistol), "lmg": (512, 3000, lmg), "silent": (512, 1700, silent), "scoped": (512, 3600, scoped)}
+TRAPS = {"trap_wire": (trap_wire, 256, 900), "trap_mine": (trap_mine, 256, 900)}
 
 
 def wreck(name):
@@ -1127,13 +1281,17 @@ WRECKS = ("wreck_a", "wreck_b")
 
 if __name__ == "__main__":
     quick = "pictures" in sys.argv
-    for n in [a for a in sys.argv[1:] if a != "pictures"] or list(THINGS) + list(SCANS) + list(FURNITURE) + list(GUNS) + list(WRECKS):
+    for n in [a for a in sys.argv[1:] if a != "pictures"] or list(THINGS) + list(SCANS) + list(FURNITURE) + list(GUNS) + list(TRAPS) + list(WRECKS):
         if n in FURNITURE:
             furnish(n)
         elif n in GUNS:
             gun(n, quick)
         elif n in WRECKS:
             wreck(n)
+        elif n in TRAPS:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            TRAPS[n][0]()
+            export(paint(join(n), TRAPS[n][1], TRAPS[n][2]), n)
         elif n in THINGS:
             make(n, quick)
         else:

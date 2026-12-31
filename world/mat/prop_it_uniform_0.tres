@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_mk7jt"]
+[ext_resource type="Texture2D" path="res://art/props/it_uniform_it_uniform_1.jpg" id="2_6bv15"]
+[ext_resource type="Texture2D" path="res://art/props/it_uniform_it_uniform.jpg" id="3_r6bqp"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_mk7jt")
+shader_parameter/albedo_tex = ExtResource("2_6bv15")
+shader_parameter/normal_tex = ExtResource("3_r6bqp")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.06

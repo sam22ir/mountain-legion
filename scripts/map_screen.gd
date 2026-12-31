@@ -517,6 +517,9 @@ func _tell(s: Dictionary, box: Control) -> Array:
 				_fact(box, "clock", Tr.t("m_h_again") % maxi(ceili((Loot.REFILL - (game as Land).clock + st.t) / 24.0), 1))
 			_danger_here(s.at, box)
 			return [name_, word, Look.ASH]
+		"trap":
+			_fact(box, "trap", Tr.t("m_trap_" + s.trap.kind))
+			return [Items.label(Traps.THING[s.trap.kind]), Tr.t("legend_trap"), Look.FRIEND]
 		"well":
 			_fact(box, "drink", Tr.t("m_well_sub"))
 			_danger_here(s.at, box)

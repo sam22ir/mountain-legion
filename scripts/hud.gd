@@ -469,7 +469,8 @@ func strike(who: Person, at: Vector3, head: bool) -> void:
 func recoil(gun: String) -> void:
 	if touch:
 		match gun:
-			"rifle": Quality.buzz(26, 0.9)
+			"rifle", "scoped": Quality.buzz(26, 0.9)
+			"silent": Quality.buzz(10, 0.4)
 			"lmg": Quality.buzz(14, 0.55)
 			_: Quality.buzz(11, 0.4)
 
@@ -579,7 +580,7 @@ func _refresh() -> void:
 	var keys := {
 		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
 		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, h._stone > 0.0, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), game.action.get("text", ""), Tr.lang],
-		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, h.seated, roundi(h.reloading * 40.0), h.hidden, game.light_sign(), game.ward_sign(), _goal, game.side_line(), _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
+		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, h.seated, roundi(h.reloading * 40.0), h.hidden, game.light_sign(), game.ward_sign(), game.guise_sign(), _goal, game.side_line(), _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
 		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe, Layout.count],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
@@ -1133,11 +1134,11 @@ func _mini() -> void:
 		if p is Soldier:
 			var s := p as Soldier
 			var after := s.mood == Soldier.Mood.FIGHT and s.foe == game.hero
-			if not after and not game.in_view(p.chest()) and game.told_t <= 0.0:
+			if not after and not game.in_view(p.chest()) and game.told_t <= 0.0 and not game.marked(p):
 				continue
 			c = Look.SIGNAL if after or s.mood == Soldier.Mood.SEARCH else Color(0.62, 0.30, 0.20)
 			if off > r - 5.0:
-				if not after:
+				if not after and not game.marked(p):
 					continue
 				q = at + (q - at) * (r - 5.0) / off
 		elif p is Stranger and p.bond != "ally":
@@ -1195,7 +1196,7 @@ func _status() -> void:
 		var low := h.in_mag <= mag / 5
 		# The gun itself. While he loads it fills up again from its muzzle.
 		var pic := Look.pic("items/%s_line.png" % h.gun)
-		var long := 104.0 if h.gun != "pistol" else 58.0
+		var long := 104.0 if not h.gun in ["pistol", "silent"] else (58.0 if h.gun == "pistol" else 72.0)
 		var g := Rect2(p.position.x + 14.0, y - long * pic.get_height() / pic.get_width() * 0.5, long, long * pic.get_height() / pic.get_width())
 		var full := 1.0
 		if h.reloading > 0.0:
@@ -1228,13 +1229,15 @@ func _status() -> void:
 			Look.say(_on, Vector2(r.end.x - 14.0, r.position.y + 17.0), str(ward[1]), 21, Look.SIGNAL.lightened(0.2), 1, "num")
 		var full: float = ward[1] / Comrade.BLEEDS if down else ward[2] / 100.0
 		Look.gauge(_on, Rect2(r.position + Vector2(18, 32), Vector2(r.size.x - 32.0, 4)), full, Look.SIGNAL if down or full < 0.4 else Look.FRIEND, 0, 0.0)
-	if h.hidden:
-		var t := Tr.t("quiet")
+	var guise := game.guise_sign()
+	if h.hidden or guise.size():
+		var t: String = Tr.t("quiet") if h.hidden else guise[0]
+		var c: Color = Look.FRIEND if h.hidden else [Look.FRIEND, Look.BONE, Look.SIGNAL.lightened(0.2)][guise[1]]
 		var tw := Look.wide(t, 18, "strong") + 48.0
 		var r := Rect2(p.get_center().x - tw * 0.5, p.position.y - 38.0, tw, 30.0)
 		_plate(r, 0.66)
-		_icon("unseen", Vector2(r.position.x + 20.0, r.get_center().y), 19.0, Look.FRIEND)
-		Look.say(_on, Vector2(r.position.x + 36.0, r.get_center().y), t, 18, Look.FRIEND, -1, "strong")
+		_icon("unseen" if h.hidden else ["guise", "eye", "bad"][guise[1]], Vector2(r.position.x + 20.0, r.get_center().y), 19.0, c)
+		Look.say(_on, Vector2(r.position.x + 36.0, r.get_center().y), t, 18, c, -1, "strong")
 
 
 ## Something else stands where the hints are written.
@@ -1297,8 +1300,8 @@ func _knob(held: bool, aim: bool) -> void:
 
 ## The picture on each button, and how much of the button it fills.
 const PICTURE := {"fire": ["fire", 1.05], "fire_l": ["fire", 1.0], "map": ["map", 1.0], "pause": ["pause", 0.86], "low": ["low", 1.16], "roll": ["roll", 1.10], "load": ["load", 1.22],
-	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 1.06], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "body": ["drag", 1.16], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0]}
-const ACT := {"do_off": "out", "do_trade": "swap", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_camp": "camp", "do_wood": "take", "do_knife": "knife", "do_butt": "butt", "do_ask": "ask", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free"}
+	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 1.06], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "body": ["drag", 1.16], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0], "glass": ["camera", 1.08]}
+const ACT := {"do_off": "out", "do_trade": "swap", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_camp": "camp", "do_wood": "take", "do_knife": "knife", "do_butt": "butt", "do_ask": "ask", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free", "do_strip": "guise", "do_trap": "trap"}
 
 
 func _draw_buttons() -> void:
@@ -1314,7 +1317,7 @@ func _draw_buttons() -> void:
 		if n == "stone" and h._stone > 0.0:
 			see *= 0.45
 		var shot := n.begins_with("fire")
-		var on: bool = n == "act" or (n == "low" and h.low) or (n == "body" and game.hauling.size() > 0)
+		var on: bool = n == "act" or (n == "low" and h.low) or (n == "body" and game.hauling.size() > 0) or (n == "glass" and game.looking_far())
 		var hot := shot and h.trigger and (n == _fire_name or _fire < 0 and n == "fire")
 		var c := Look.thumb(_on, at, r, "fire" if shot else ("on" if on else ""), push, see, hot)
 		if shot and h.gun != "":

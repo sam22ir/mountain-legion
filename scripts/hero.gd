@@ -57,6 +57,8 @@ var _vault := -1.0
 var _vault_a := Vector3.ZERO
 var _vault_b := Vector3.ZERO
 var _press := 0.0
+## Where the right thumb points while he looks through his binoculars.
+var look_stick := Vector2.ZERO
 ## How long he has held his gun on a man who does not know it.
 var _hold_up := 0.0
 const VAULT := 0.56
@@ -260,6 +262,8 @@ func knife(v: Person) -> void:
 	if busy > 0.0:
 		return
 	busy = figure.play_full("stab", 1.5)
+	game.deed()
+	v.set_meta("clean", true)
 	_yaw = yaw_of(v.global_position - global_position)
 	_roll = 0.0
 	var hand := _draw_blade()
@@ -284,6 +288,7 @@ func butt(v: Person) -> void:
 	figure.hold.load = -1.0
 	low = false
 	busy = figure.play_full("stab", 2.1)
+	game.deed()
 	_yaw = yaw_of(v.global_position - global_position)
 	_roll = 0.0
 	Sfx.at("cloth", global_position, -3.0)
@@ -427,7 +432,7 @@ func spread_now() -> float:
 		s *= 0.80
 	if _good(target):
 		# A man who runs is hard to hit, even with a steady hand.
-		s += clampf(target.speed_flat() / 4.2, 0.0, 1.3) * lerpf(3.0, 1.9 if gun == "rifle" else 1.3, focus)
+		s += clampf(target.speed_flat() / 4.2, 0.0, 1.3) * lerpf(3.0, 1.9 if gun == "rifle" else (0.9 if gun == "scoped" else 1.3), focus)
 	return s
 
 
@@ -444,7 +449,7 @@ func _find_mark() -> void:
 	var best := INF
 	var was := mark
 	mark = null
-	if gun == "" or game.talking:
+	if gun == "" or game.talking or game.looking_far():
 		return
 	for p in game.people:
 		if not p.alive or p.side == side or not p.is_in_group("shootable"):
@@ -452,7 +457,7 @@ func _find_mark() -> void:
 		var to := p.global_position - global_position
 		to.y = 0
 		var d := to.length()
-		if d > 30.0 or not game.on_screen(p):
+		if d > (46.0 if gun == "scoped" else 30.0) or not game.on_screen(p):
 			continue
 		var k := d + rad_to_deg(forward().angle_to(to)) * 0.06 - (3.0 if p == was else 0.0)
 		if k < best and game.seen(_tall(), p):
@@ -489,7 +494,7 @@ func _aim(mouse: bool, delta: float) -> void:
 			var to := p.global_position - global_position
 			to.y = 0
 			var d := to.length()
-			if d > 34.0 or d < 0.3:
+			if d > (50.0 if gun == "scoped" else 34.0) or d < 0.3:
 				continue
 			var off := rad_to_deg(dir.angle_to(to))
 			var room := 4.0 + 26.0 / maxf(d, 3.0)
@@ -578,10 +583,12 @@ func _pull() -> void:
 			return
 	if shoot_at(aim_point):
 		shots += 1
-		exposed = 3.5
+		# The quiet one does not give a bush away for long.
+		exposed = 0.8 if GUNS[gun].has("hush") else 3.5
+		game.deed()
 		if over:
-			_rise = 0.22 if gun == "rifle" else 0.5
-		game.shake({"rifle": 0.30, "smg": 0.13, "lmg": 0.17}.get(gun, 0.2))
+			_rise = 0.22 if GUNS[gun].bolt else 0.5
+		game.shake({"rifle": 0.30, "scoped": 0.32, "smg": 0.13, "lmg": 0.17, "silent": 0.06}.get(gun, 0.2))
 		game.hud.recoil(gun)
 		if in_mag <= 0 and spare > 0:
 			await get_tree().create_timer(0.55, false).timeout

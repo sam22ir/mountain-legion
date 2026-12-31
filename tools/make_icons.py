@@ -19,6 +19,10 @@ PH = {"map": "map-trifold-fill", "pause": "pause-fill", "bandage": "bandaids-fil
       "clock": "clock-counter-clockwise-bold", "route": "path-bold", "camera": "binoculars-fill", "mast": "broadcast-fill", "plane": "airplane-tilt-fill", "axe": "tree-fill", "lock": "lock-simple-fill", "dig": "shovel-fill"}
 ROUND = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 OWN = {
+    # A helmet, and nothing of the face under it.
+    "guise": '<g fill="currentColor"><path d="M128 28c56 0 92 38 92 86v10H36v-10c0-48 36-86 92-86z"/><rect x="18" y="130" width="220" height="20" rx="10"/><path d="M70 162h116v10c0 36-24 58-58 58s-58-22-58-58z" fill-opacity=".55"/></g>',
+    # A wire between two pegs, and what it does.
+    "trap": '<path d="M30 218V130M226 218V130M30 158h196" ' + ROUND + ' stroke-width="18"/><path d="M128 24l14 36 36-16-16 36 36 14-36 14h-68l-36-14 36-14-16-36 36 16z" fill="currentColor"/>',
     # A round, leaning forward.
     "fire": '<g transform="rotate(38 128 128)" fill="currentColor"><path d="M128 14c20 22 32 48 32 78v4H96v-4c0-30 12-56 32-78z"/><rect x="96" y="108" width="64" height="96" rx="5"/><rect x="88" y="214" width="80" height="20" rx="7"/></g>',
     # Three rounds and the arrow of the bolt going round.
