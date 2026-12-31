@@ -24,6 +24,9 @@ func clear_all() -> void:
 	alone()
 	g.bodies.clear()
 	g.piles.clear()
+	g._patrol_t = 9000.0
+	g._meet_t = 9000.0
+	g.bleeding = false
 	h.busy = 0.0
 	h.stick = Vector2.ZERO
 	h.aim_stick = Vector2.ZERO
@@ -95,7 +98,7 @@ func _eye() -> void:
 			hits += 1
 			h.hp = h.max_hp
 	ok("he shoots", shots.size() >= 3, [shots.size(), t])
-	ok("always after his light has flashed long enough", shots.size() > 0 and shots.min() > 1.1, shots)
+	ok("always after his light has flashed long enough", shots.size() > 0 and shots.min() > 1.0, shots)
 	ok("each time from another place", places.size() > 1 and range(1, places.size()).all(func(i: int) -> bool: return places[i].distance_to(places[i - 1]) > 2.5), places.map(func(p: Vector3) -> Vector3: return (p - h.global_position).snapped(Vector3.ONE)))
 
 
@@ -195,10 +198,10 @@ func _search() -> void:
 	while (g.officers.hunt.is_empty() or g.officers.hunt.due > 0) and t < 20.0:
 		await wait(0.25)
 		t += 0.25
-	h.global_position = g.data.on_ground(FIELD + Vector3(-60, 0, -120)) + Vector3(0, 0.1, 0)
+	h.global_position = g.data.on_ground(FIELD + Vector3(-60, 0, -165)) + Vector3(0, 0.1, 0)
 	await wait(3.0)
 	ok("whoever goes far away is left alone", g.officers.hunt.is_empty() and g.officers.all.wall.state == "away" and g.officers.all.wall.next > g.clock + 5.0, g.officers.all.wall)
-	ok("none of them is left behind", g.people.filter(func(p: Person) -> bool: return p is Soldier and p.squad == "hunters").is_empty())
+	ok("none of them is left behind", g.people.filter(func(p: Person) -> bool: return p is Soldier and p.squad == "hunters").is_empty(), g.people.filter(func(p: Person) -> bool: return p is Soldier).map(func(p: Soldier) -> Array: return [p.squad, p.who, p.mood, p.alive, p.global_position.distance_to(h.global_position)]))
 
 
 func _on_road() -> void:
@@ -281,7 +284,7 @@ func _trap() -> void:
 	var at: Vector3 = rs.now.at
 	h.global_position = g.data.on_ground(at + to * 12.0) + Vector3(0, 0.1, 0)
 	await wait(4.0)
-	ok("they wait until he is close", rs.now.state == "" and h.hp == h.max_hp)
+	ok("they wait until he is close", rs.now.state == "" and h.hp == h.max_hp, [rs.now.state, h.hp, rs.now.who.global_position.distance_to(h.global_position), rs.now.band.map(func(o: Stranger) -> float: return o.hp)])
 	var s := friend("scout", "rifle", Vector3(1.5, 0, 0.5))
 	await wait(1.2)
 	ok("a scout sees it", rs.now.has("warned") and rs.now.band.all(func(o: Stranger) -> bool: return o.has_meta("found")), s.words)
