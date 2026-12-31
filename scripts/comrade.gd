@@ -146,7 +146,7 @@ func think(delta: float) -> void:
 		var d := spot.distance_to(global_position)
 		_far = 1.0 if d > 2.2 else (0.0 if d < 0.9 else _far)
 		# Two men never stand in one place: each goes on to his own.
-		if d > 0.4 and _far < 0.5 and spot != leader.global_position and game.team().any(func(c: Comrade) -> bool: return c != self and c.global_position.distance_squared_to(global_position) < 0.36):
+		if d > 0.4 and _far < 0.5 and spot != leader.global_position and game.people.any(func(p: Person) -> bool: return p != self and p.alive and p is Comrade and p.global_position.distance_squared_to(global_position) < 0.36):
 			_far = 1.0
 		if _far > 0.5:
 			walk_to(spot, clampf(d * 1.2, 1.6, legs) if not leader.low else 2.0, delta, 0.8)

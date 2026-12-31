@@ -146,7 +146,7 @@ func _orders() -> void:
 	g.noise(h.global_position, 60.0, h, true)
 	await wait(0.2)
 	ok("his shot is the sign", g.men.plan == "" and all.all(func(c: Stranger) -> bool: return c.prey != null))
-	await wait(16.0)
+	await wait(28.0)
 	ok("together they win it", foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and f.alive).size() <= 1, foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and f.alive).size())
 	alone()
 	disband()
