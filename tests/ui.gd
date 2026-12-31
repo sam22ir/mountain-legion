@@ -64,7 +64,7 @@ func _ready() -> void:
 	Keep.drop(Land.FILE)
 	if want(["hud", "fight", "talk", "letter", "pause", "map", "map_side", "won", "lost", "buttons", "film"]):
 		await _story()
-	if want(["land", "banner", "place", "wheel", "bag", "chest", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season"]):
+	if want(["land", "banner", "place", "wheel", "bag", "chest", "loot", "loot_full", "trade", "camp", "warmap", "map_new", "map_place", "map_men", "map_spot", "map_tasks", "map_signs", "map_draw", "map_whole", "way", "ride", "season"]):
 		await _open_land()
 	Keep.drop(Game.SAVE)
 	Keep.drop(Land.FILE)
@@ -219,6 +219,34 @@ func _open_land() -> void:
 		glass.view._chosen = ["pack", 0]
 		await _screen("chest", func() -> void: pass)
 		glass.view.do("close")
+	if want(["loot", "loot_full"]):
+		var was: Vector3 = g.hero.global_position
+		for q: Array in g.ground.houses:
+			if q[0] != "barracks":
+				continue
+			var f: Array = g.ground.buildings.barracks.stuff.filter(func(x: Array) -> bool: return x[0] == "locker")[0]
+			var turn := Basis(Vector3.UP, deg_to_rad(float(q[4])))
+			g.hero.global_position = Vector3(q[1], q[2], q[3]) + turn * (Vector3(f[1], 0.1, f[2]) + Basis(Vector3.UP, deg_to_rad(float(f[3]))) * Vector3(0, 0, 0.85))
+			break
+		g.land.settle(g.hero.global_position)
+		await _wait(1.0)
+		for p in g.people.duplicate():
+			if p != g.hero and p.alive:
+				g._put_away(p)
+		var b := g.search.near(g.hero.global_position)
+		g.search.store(b).bag = Bag.make(6, [["rounds_smg", 32], ["grenade", 2], ["smg", 1], ["medkit", 1]])
+		g.search.open(b)
+		await _wait(1.9)
+		await _screen("loot", func() -> void: pass, 0.1)
+		g.search.stores[b.id].seen = 4
+		var kept := g.pack.keep()
+		g.pack = Bag.make(12, [["can", 1], ["rounds", 9], ["bread", 1], ["rags", 2], ["wood", 1], ["scrap", 1], ["coat", 1], ["medkit", 1], ["flask", 1], ["dates", 1], ["fuel", 1], ["tent", 1]])
+		await _screen("loot_full", func() -> void: g.search.take_all(), 0.3)
+		g.search.shut()
+		g.pack = Bag.back(kept)
+		g.hero.global_position = was
+		g.land.settle(was)
+		await _wait(0.5)
 	if want(["camp"]):
 		g.camp = {"at": g.open_spot(g.hero.global_position + Vector3(-1, 0, -5)), "yaw": 0.3, "chest": Bag.make(48, [["wood", 14], ["scrap", 7], ["rags", 5], ["can", 3], ["fuel", 2]]), "built": ["store", "bench", "post"],
 			"guards": [{"called": "Rabah", "who": "drifter_a", "gun": "rifle", "hungry": 0}]}

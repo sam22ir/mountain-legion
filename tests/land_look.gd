@@ -53,6 +53,37 @@ func _ready() -> void:
 		q.temper = int(todo.get_slice(":", 1))
 		g.crowd[3] = q
 		q["man"] = g._stranger(q)
+	elif todo.begins_with("search"):
+		# do=search:<furniture>[:<nth house>]: he stands before it and opens it.
+		var what := todo.get_slice(":", 1)
+		var nth := int(todo.get_slice(":", 2)) if todo.get_slice_count(":") > 2 else 0
+		for q: Array in g.ground.houses:
+			var turn := Basis(Vector3.UP, deg_to_rad(float(q[4])))
+			for f: Array in g.ground.buildings[q[0]].stuff:
+				if f.size() < 6 or f[0] != what or o.has("in") and q[0] != o.get("in"):
+					continue
+				nth -= 1
+				if nth >= 0:
+					continue
+				g.hero.global_position = Vector3(q[1], q[2], q[3]) + turn * (Vector3(f[1], 0.1, f[2]) + Basis(Vector3.UP, deg_to_rad(float(f[3]))) * Vector3(0, 0, Boxes.ALL[what].front + 0.55))
+				break
+			if nth < 0:
+				break
+		g.land.settle(g.hero.global_position)
+		g._starting = true
+		await get_tree().create_timer(1.4).timeout
+		g._starting = false
+		g.glass._where_t = 0.0
+		print("LOG box ", g.search.near(g.hero.global_position).get("id"), " action ", g.action.get("text"))
+		if not o.has("shut"):
+			var b := g.search.near(g.hero.global_position)
+			g.search.store(b).bag = Bag.make(6, [["can", 2], ["rounds", 12], ["medkit", 1]])
+			if o.has("things"):
+				var list := []
+				for w: String in o.things.split("+"):
+					list.append([w.get_slice("*", 0), maxi(int(w.get_slice("*", 1)), 1) if w.contains("*") else 1])
+				g.search.stores[b.id].bag = Bag.make(6, list)
+			g.search.open(b)
 	elif todo == "guns":
 		g.hero.give("smg", 40)
 		g.hero.give("lmg", 60)
@@ -224,5 +255,14 @@ func _ready() -> void:
 		await get_tree().create_timer(float(o.every)).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s_%d.jpg" % [o.out, i], 0.92)
+	if o.has("table"):
+		# table=bread+smg: these lie where the house has room for something to be seen.
+		for l: Array in g.ground.buildings[g.land.home.name].loot:
+			for w: String in o.table.split("+"):
+				if w != "":
+					var turn := Basis(Vector3.UP, deg_to_rad(g.land.home.deg))
+					g._drop(w, 1, g.land.home.at + turn * Vector3(l[0], l[3] if l.size() > 3 else 0.8, l[1]), "look_" + w, 0.0)
+					o.table = o.table.trim_prefix(w).trim_prefix("+")
+					break
 	print("LOG at ", g.hero.global_position.round(), " people ", g.people.size(), " drops ", g.drops.size(), " homes ", g.land.homes.size(), " rides ", g.rides.size(), " calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, "k")
 	get_tree().quit()

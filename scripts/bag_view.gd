@@ -331,6 +331,7 @@ func do(what: String) -> void:
 			else:
 				var left := _box.add(t[0], t[1])
 				game.pack.take(t[0], t[1] - left)
+				game.search.put_in(_box)
 				game._even(true)
 				_kind(t[0])
 			Sfx.ui("take")
@@ -352,22 +353,7 @@ func _kind(what: String) -> void:
 
 
 func _across(what: String, n: int, from: Bag) -> void:
-	if Items.GUNS.has(what) and not game.hero.guns.has(what):
-		from.take(what, 1)
-		game.hero.give(what, 0)
-		game.hero.in_mag = 0
-		game._even(true)
-		return
-	if what == "big_bag" and game.pack.room < 20:
-		from.take(what, 1)
-		game.pack.room = 20
-		return
-	if what == "coat" and not game.worn.has("coat"):
-		from.take(what, 1)
-		game.worn["coat"] = true
-		return
-	var left := game.pack.add(what, n)
+	var left := game.gain(what, n)
 	from.take(what, n - left)
-	game._even(true)
 	if left == n:
 		game.hud.toast(Tr.t("full"))

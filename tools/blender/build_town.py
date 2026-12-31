@@ -141,13 +141,14 @@ class House:
         self.wall((x, y), (-x, y), back, **o)
         self.wall((-x, y), (-x, -y), left, **o)
 
-    def put(self, what, x, z, deg=0.0, y=0.05, solid=None):
-        """Furniture. solid: half sizes that stand in the way."""
-        self.stuff.append([what, x, z, deg, y])
+    def put(self, what, x, z, deg=0.0, y=0.05, solid=None, holds=None):
+        """Furniture. solid: half sizes that stand in the way. holds: it can be opened, and this table of scripts/loot.gd says what is in it."""
+        self.stuff.append([what, x, z, deg, y] + ([holds] if holds else []))
         if solid:
             self.boxes.append([x, z, solid[0] * 2, solid[1] * 2, solid[2] if len(solid) > 2 else 0.9])
 
     def find(self, x, z, kind, y=0.05):
+        """One thing that lies in the open, on a table or a shelf."""
         self.loot.append([x, z, kind, y])
 
     # Roofs
@@ -213,22 +214,24 @@ class House:
         self.high = z + rise
 
     def done(self):
-        self.k.save(self.name)
-        self.top.save(self.name + "_top")
+        if not os.environ.get("PLAN_ONLY"):
+            self.k.save(self.name)
+            self.top.save(self.name + "_top")
         info = json.load(open(INFO)) if os.path.exists(INFO) else {}
         info[self.name] = {"w": self.w, "d": self.d, "h": self.h, "high": round(self.high, 2), "walls": self.boxes, "doors": self.doors, "loot": self.loot, "stuff": self.stuff}
         json.dump(info, open(INFO, "w"), indent=0, sort_keys=True)
 
 
-BED, SHELF, CAB, TABLE, DESK = (0.45, 1.0, 0.7), (0.65, 0.3, 2.0), (0.6, 0.32, 1.1), (0.6, 0.6, 0.8), (1.0, 0.5, 0.8)
+BED, SHELF, CAB, TABLE, DESK = (0.45, 1.0, 0.7), (0.65, 0.3, 2.0), (0.6, 0.32, 1.1), (0.6, 0.6, 0.8), (0.95, 0.45, 0.8)
+DRESS, DRAW, NIGHT, LOCK, FOOT = (0.42, 0.28, 2.0), (0.58, 0.32, 0.8), (0.24, 0.24, 0.6), (0.47, 0.25, 1.9), (0.41, 0.26, 0.4)
 
 
 def home_a():
     b = House("home_a", 6, 6, 1, LIME, CREAM, foot=True, floor="earth")
     b.shut = (0.26, 0.44, 0.62)
     b.around([(3, "door")], [(3, "win")], [], [(3, "win")])
-    b.put("bed", -2.2, -1.6, 0, solid=BED); b.put("cabinet", 2.0, -2.55, 0, solid=CAB); b.put("jar", 2.4, 2.4); b.put("basket", -2.3, 2.2)
-    b.find(1.0, -1.0, "home"); b.find(-1.0, 1.0, "food"); b.find(0.0, -2.2, "home")
+    b.put("bed", -2.2, -1.6, 0, solid=BED); b.put("cabinet", 2.0, -2.55, 0, solid=CAB, holds="kitchen"); b.put("nightstand", -1.35, -2.6, 0, solid=NIGHT, holds="bedroom"); b.put("jar", 2.4, 2.4); b.put("basket", -2.3, 2.2, 60, holds="basket")
+    b.find(1.75, -2.5, "kitchen", 1.23)
     b.beams(); b.flat(); b.done()
 
 
@@ -237,8 +240,8 @@ def home_b():
     b.shut = (0.42, 0.52, 0.34)
     b.around([(3, "door"), (8, "win")], [(4, "win")], [(2, "win"), (7, "win")], [(4, "win")])
     b.wall((1, -4), (1, 4), [(4, "door")], both=True, thick=0.22)
-    b.put("bed", 4.2, -2.4, 0, solid=BED); b.put("drawers", 2.2, -3.55, 0, solid=(0.6, 0.25, 1.8)); b.put("stove", -4.2, -3.2, 0, solid=(0.3, 0.3)); b.put("table", -2.0, -2.2, 0, solid=(0.8, 0.8)); b.put("jar", -4.4, 3.2); b.put("sack_bag", 4.3, 2.8, 30); b.put("sack_bag", 3.9, 3.2, 80); b.put("bench", -4.4, 0.6, 90)
-    b.find(3.0, -2.0, "home"); b.find(3.0, 2.0, "food"); b.find(-4.0, -2.0, "food"); b.find(-1.0, 3.0, "home")
+    b.put("bed", 4.2, -2.4, 0, solid=BED); b.put("drawers", 2.2, -3.5, 0, solid=DRAW, holds="bedroom"); b.put("stove", -4.2, -3.2, 0, solid=(0.3, 0.3)); b.put("table", -2.0, -2.2, 0, solid=(0.8, 0.8)); b.put("dresser", 0.3, -3.52, 0, solid=DRESS, holds="kitchen"); b.put("suitcase", 4.55, 0.4, -90, holds="suitcase"); b.put("jar", -4.4, 3.2); b.put("sack_bag", 4.3, 2.8, 30); b.put("sack_bag", 3.9, 3.2, 80); b.put("bench", -4.4, 0.6, 90)
+    b.find(-2.1, -1.8, "kitchen", 0.80)
     b.beams(); b.flat(); b.done()
 
 
@@ -248,8 +251,8 @@ def townhouse(name, out, shut, seed, roof):
     b.around([(5, "door"), (2, "win"), (8, "win")], [(3, "win")], [(5, "door"), (8, "win")], [(4, "win")])
     b.wall((-1, 4), (-1, -1), [(2, "door")], both=True, thick=0.2)
     b.wall((-5, -1), (-1, -1), [], both=True, thick=0.2)
-    b.put("cabinet", 4.55, 2.6, -90, solid=(0.32, 0.6, 1.1)); b.put("table", 2.6, -1.4, 90, solid=(0.8, 0.8)); b.put("chair", 4.0, -2.6, 200); b.put("bed", -4.2, -2.4, 0, solid=BED); b.put("drawers", -2.3, -3.6, 0, solid=(0.6, 0.25, 1.8)); b.put("shelf", -4.0, 0.95 if False else 3.4, 180, solid=SHELF); b.put("suitcase", 4.2, -3.4, 10)
-    b.find(-3.0, -2.0, "home"); b.find(4.0, 1.0, "town"); b.find(-3.0, 2.0, "town"); b.find(1.0, -3.0, "food")
+    b.put("cabinet", 4.55, 2.6, -90, solid=(0.32, 0.6, 1.1), holds="hall"); b.put("dresser", 2.4, -3.52, 0, solid=DRESS, holds="kitchen"); b.put("nightstand", -3.35, -3.6, 0, solid=NIGHT, holds="bedroom"); b.put("table", 3.0, -0.2, 90, solid=(0.8, 0.8)); b.put("chair", 4.3, -0.4, 200); b.put("bed", -4.2, -2.4, 0, solid=BED); b.put("drawers", -2.3, -3.5, 0, solid=DRAW, holds="bedroom"); b.put("shelf", -4.0, 3.4, 180, solid=SHELF); b.put("suitcase", 4.4, -3.5, 10, holds="suitcase")
+    b.find(2.8, 0.1, "kitchen", 0.80); b.find(-3.8, 3.35, "hall", 0.96)
     z = b.upper([[2, 5, 8], [2, 6], [2, 5, 8], [2, 6]], balcony=0.0)
     if roof == "tiles":
         b.gable(z)
@@ -265,9 +268,13 @@ def shop():
     b.k.box((3.0, 0.7, 1.0), (1.5, 0.0, 0.52), "wood", shade=0.9); b.boxes.append([1.5, 0.0, 3.0, 0.7, 1.0])
     b.k.sheet(lambda u, v: Vector((-2.0 + u * 4.0, -4.1 - v * 1.3, 2.65 - v * 0.5 - 0.05 * math.sin(u * math.pi * 6) * v)), 12, 2, "cloth_red", 3)
     for i, zz in ((-3.4, 1), (-3.4, 3)):
-        b.put("shelf", i, -zz + 1.0, 90, solid=(0.3, 0.65, 2.0))
-    b.put("shelf", 1.2, -3.5, 0, solid=SHELF); b.put("shelf", 2.8, -3.5, 0, solid=SHELF); b.put("sack_bag", 3.3, 2.8, 20); b.put("sack_bag", 3.2, 2.4, 75, 0.2); b.put("crate_wood", -3.2, 2.8, 10, solid=(0.4, 0.4, 0.6)); b.put("cans", 1.0, 0.0, 30, 1.05)
-    b.find(-2.0, -1.0, "food"); b.find(2.0, -2.0, "food"); b.find(3.0, -2.0, "town"); b.find(-2.0, 1.0, "food"); b.find(0.0, -2.0, "home")
+        b.put("shelf", i, -zz + 1.0, 90, solid=(0.3, 0.65, 2.0), holds="shop")
+        for y in (0.39, 0.67, 0.96, 1.27):
+            for q in (-0.42, 0.05, 0.40):
+                if (q * 100 + y * 10 + zz) % 3 < 1.7:
+                    b.put("it_can", i - 0.05, -zz + 1.0 + q, 60 + q * 200 + y * 90, y + 0.01)
+    b.put("shelf", 1.2, -3.5, 0, solid=SHELF, holds="shop"); b.put("shelf", 2.8, -3.5, 0, solid=SHELF); b.put("sack_bag", 3.3, 2.8, 20); b.put("sack_bag", 3.2, 2.4, 75, 0.2); b.put("crate_wood", -3.2, 3.2, 186, solid=(0.4, 0.3, 0.6), holds="crate"); b.put("it_can", 1.0, 0.0, 30, 1.03)
+    b.find(2.2, 0.0, "shop", 1.03); b.find(2.6, -3.45, "shop", 0.96)
     z = b.upper([[2, 6], [4], [2, 6], [4]])
     b.gable(z, along="y"); b.done()
 
@@ -280,10 +287,10 @@ def clinic():
     b.wall((-2, 4), (-2, -4), [(4, "door")], both=True, thick=0.2)
     for y, z in ((-2.4, 0), (1.9, 0)):
         b.put("bed", 5.2, y, 0, solid=BED)
-    b.put("bed", 3.2, -2.4, 0, solid=BED); b.put("desk", -4.2, -2.0, 0, solid=DESK); b.put("cabinet", -5.6, 1.6, 90, solid=(0.32, 0.6, 1.1)); b.put("drawers", -3.0, -3.6, 0, solid=(0.6, 0.25, 1.8)); b.put("bench", 0.0, -3.4, 0, solid=(0.55, 0.25, 0.8)); b.put("medical_box", -4.2, -2.0, 20, 0.86)
+    b.put("bed", 3.2, -2.4, 0, solid=BED); b.put("nightstand", 4.2, 3.55, 180, solid=NIGHT, holds="medical"); b.put("desk", -4.4, -0.2, 0, solid=DESK, holds="desk"); b.put("cabinet", -5.6, 1.6, 90, solid=(0.32, 0.6, 1.1), holds="medical"); b.put("drawers", -3.0, -3.5, 0, solid=DRAW, holds="medical"); b.put("bench", 0.0, -3.4, 0, solid=(0.55, 0.25, 0.8)); b.put("medical_box", -4.8, -0.15, 12, 0.78, holds="medbox")
     # A red mark over the door, so it is read from far away.
     b.top.box((0.9, 0.06, 0.28), (0, -4.2, 3.35), "fruit"); b.top.box((0.28, 0.06, 0.9), (0, -4.2, 3.35), "fruit")
-    b.find(4.0, 0.0, "medical"); b.find(-4.0, 1.0, "medical"); b.find(-3.0, -1.0, "medical"); b.find(0.0, -2.0, "medical")
+    b.find(0.2, -3.35, "medical", 0.52)
     b.flat(rim=1.15); b.done()
 
 
@@ -293,8 +300,11 @@ def barracks():
     b.around([(7, "door"), (3, "win"), (11, "win")], [(3, "door")], [(3, "win"), (7, "win"), (11, "win")], [(3, "win")])
     for x in (-6.0, -4.0, -2.0, 2.0, 4.0):
         b.put("bed", x, -1.85, 0, solid=BED)
-    b.put("desk", -5.0, 2.2, 180, solid=DESK); b.put("crate_ammo", 3.4, 2.3, 90, solid=(0.7, 0.35, 0.5)); b.put("cabinet", 5.6, -2.5, 0, solid=CAB)
-    b.find(-3.0, 0.0, "army"); b.find(3.0, 1.0, "army"); b.find(5.0, -1.0, "army"); b.find(-5.0, 0.0, "army")
+    b.put("desk", -5.0, 2.2, 180, solid=DESK, holds="army_desk"); b.put("crate_ammo", 3.4, 2.45, 180, solid=(0.65, 0.28, 0.5), holds="ammo")
+    b.put("locker", 5.35, -2.58, 0, solid=LOCK, holds="locker"); b.put("locker", 6.33, -2.58, 0, solid=LOCK, holds="locker")
+    for x in (-4.0, 2.0):
+        b.put("crate_old", x, -0.52, 0, solid=FOOT, holds="footlocker")
+    b.find(-5.4, 2.2, "army_desk", 0.78)
     b.gable(m="tin", rise=1.3); b.done()
 
 
@@ -314,8 +324,8 @@ def hangar():
     for s in (-1, 1):
         b.k.box((3.9, 0.12, 4.0), (s * 7.9, -9.35, 2.0), "army_paint", shade=0.9)
     b.high = 8.4
-    b.put("crate_wood", 8.4, -7.4, 10, solid=(0.45, 0.45, 0.7)); b.put("crate_ammo", 8.0, -5.6, 90, solid=(0.7, 0.35, 0.5)); b.put("barrel", -8.6, -7.6, 0, solid=(0.35, 0.35)); b.put("barrel", -7.8, -8.0, 50, solid=(0.35, 0.35)); b.put("barrel", -8.7, -6.8, 90, solid=(0.35, 0.35)); b.put("compressor", 7.6, 3.0, 40, solid=(0.8, 0.8)); b.put("jerrycan", -8.8, -5.4, 20); b.put("jerrycan", -8.5, -5.1, 50); b.put("tyre", -8.6, 2.0); b.put("ladder", 8.8, 0.4, 90)
-    b.find(-7.0, -6.0, "garage"); b.find(7.0, -7.0, "army"); b.find(-7.0, 2.0, "garage"); b.find(8.0, -4.0, "army"); b.find(0.0, -7.0, "garage")
+    b.put("crate_wood", 8.4, -7.4, -10, solid=(0.45, 0.45, 0.7), holds="crate"); b.put("crate_ammo", 9.2, -5.4, -90, solid=(0.28, 0.65, 0.5), holds="ammo"); b.put("locker", 9.5, -2.6, -90, solid=(0.25, 0.47, 1.9), holds="locker"); b.put("toolbox", 6.5, 4.2, 30, holds="tools"); b.put("barrel", -8.6, -7.6, 0, solid=(0.35, 0.35)); b.put("barrel", -7.8, -8.0, 50, solid=(0.35, 0.35)); b.put("barrel", -8.7, -6.6, 90, solid=(0.35, 0.35), holds="barrel"); b.put("barrel", -9.2, 4.0, 40, solid=(0.35, 0.35), holds="barrel"); b.put("compressor", 7.6, 3.0, 40, solid=(0.8, 0.8)); b.put("jerrycan", -8.8, -5.4, 20); b.put("jerrycan", -8.5, -5.1, 50); b.put("tyre", -8.6, 2.0); b.put("ladder", 8.8, 0.4, 90)
+    b.find(-8.4, 2.4, "tools")
     b.done()
 
 
@@ -323,10 +333,11 @@ def warehouse():
     b = House("warehouse", 14, 10, 15, OCHRE, GREY, foot=True, floor="concrete", h=3.4)
     b.shut = (0.36, 0.26, 0.18)
     b.around([(7, "wide")], [(5, "win")], [(4, "door"), (10, 12, 1.6, 2.5)], [(5, "win")])
-    for x, z, t in ((-5.6, -3.6, 10), (-4.4, -3.8, 60), (-5.4, -2.2, 30), (5.4, -3.6, 15), (5.6, -2.4, 70), (5.4, 3.2, 0)):
-        b.put("crate_wood", x, z, t, solid=(0.45, 0.45, 0.7))
-    b.put("crate_wood", -5.6, -3.6, 40, 0.62); b.put("sack_bag", 2.0, -4.0, 10); b.put("sack_bag", 2.5, -4.1, 80); b.put("sack_bag", 2.2, -4.0, 45, 0.2); b.put("barrel", -5.8, 3.4, 0, solid=(0.35, 0.35)); b.put("jerrycan", -4.9, 3.6, 30); b.put("ladder", 6.4, 0.6, 90)
-    b.find(-4.0, -1.0, "garage"); b.find(4.0, -2.0, "garage"); b.find(1.0, -3.0, "food"); b.find(4.0, 2.0, "garage"); b.find(-4.0, 2.0, "town")
+    for x, z, t, holds in ((-5.6, -3.6, 10, None), (-3.6, -3.9, 5, "crate"), (-5.4, -2.2, 80, "crate"), (5.4, -3.9, -5, None), (5.8, -1.0, -85, "crate"), (5.6, 3.2, -90, "crate")):
+        b.put("crate_wood", x, z, t, solid=(0.45, 0.45, 0.7), holds=holds)
+    b.put("toolbox", 5.35, -3.85, -8, 0.42, holds="tools")
+    b.put("crate_wood", -5.6, -3.6, 40, 0.62); b.put("sack_bag", 2.0, -4.0, 10); b.put("sack_bag", 2.5, -4.1, 80); b.put("sack_bag", 2.2, -4.0, 45, 0.2); b.put("barrel", -5.8, 3.4, 0, solid=(0.35, 0.35), holds="barrel"); b.put("jerrycan", -4.9, 3.6, 30); b.put("ladder", 6.4, 0.6, 90)
+    b.find(1.0, -4.0, "crate")
     b.gable(m="tiles", rise=1.9); b.done()
 
 
@@ -334,8 +345,8 @@ def control():
     b = House("control", 6, 6, 17, LIME, LIME, foot=True, floor="concrete")
     b.shut = (0.3, 0.34, 0.22)
     b.around([(3, "door")], [(3, "win")], [(3, "win")], [])
-    b.put("desk", -1.4, -2.3, 0, solid=DESK); b.put("radio", -1.4, -2.3, 180, 0.86); b.put("shelf", 2.0, -2.55, 0, solid=(0.65, 0.3, 2.0)); b.put("chair", -1.2, -1.2, 190)
-    b.find(1.0, -1.0, "army"); b.find(-2.0, 1.0, "army")
+    b.put("desk", -1.4, -2.3, 0, solid=DESK, holds="army_desk"); b.put("locker", -2.2, 2.6, 180, solid=LOCK, holds="locker"); b.put("radio", -1.4, -2.4, 180, 0.78); b.put("shelf", 2.0, -2.55, 0, solid=(0.65, 0.3, 2.0)); b.put("chair", -1.2, -1.2, 190)
+    b.find(1.8, -2.5, "locker", 0.96)
     z = b.upper([[1.5, 4.5], [3], [3], [3]], h=2.8)
     z = b.upper([[], [], [], []], z, 1.0)
     k = b.top
@@ -354,8 +365,8 @@ def post():
     b = House("post", 4, 4, 19, GREY, GREY, "concrete", "concrete", floor="concrete")
     b.shut = (0.3, 0.34, 0.22)
     b.around([(2, "door")], [(2, "win")], [], [(2, "win")])
-    b.put("desk", 0.0, -1.35, 0, solid=(0.95, 0.4, 0.8)); b.put("ammo_box", 0.4, -1.4, 20, 0.86)
-    b.find(1.0, 0.0, "army")
+    b.put("desk", 0.0, -1.38, 0, solid=(0.92, 0.42, 0.8), holds="army_desk"); b.put("ammo_box", 0.5, -1.4, 20, 0.78); b.put("crate_old", -1.5, 0.9, 90, solid=(0.26, 0.41, 0.4), holds="footlocker")
+    b.find(-0.3, -1.4, "army_desk", 0.78)
     b.flat(m="concrete", rim=0.1, tint=GREY); b.done()
 
 

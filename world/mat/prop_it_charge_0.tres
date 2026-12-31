@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_bwc8t"]
+[ext_resource type="Texture2D" path="res://art/props/it_charge_it_charge_1.jpg" id="2_qu8fd"]
+[ext_resource type="Texture2D" path="res://art/props/it_charge_it_charge.jpg" id="3_n5udc"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_bwc8t")
+shader_parameter/albedo_tex = ExtResource("2_qu8fd")
+shader_parameter/normal_tex = ExtResource("3_n5udc")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.06

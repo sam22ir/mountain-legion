@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_tgoen"]
-[ext_resource type="Texture2D" path="res://art/props/sack_bag_cement_bag_diff_1k.jpg" id="2_p18wm"]
-[ext_resource type="Texture2D" path="res://art/props/sack_bag_cement_bag_nor_gl_1k.jpg" id="3_sj6t2"]
+[ext_resource type="Texture2D" path="res://art/props/sack_bag_sack_bag_1.jpg" id="2_p18wm"]
+[ext_resource type="Texture2D" path="res://art/props/sack_bag_sack_bag.jpg" id="3_sj6t2"]
 
 [resource]
 render_priority = 0

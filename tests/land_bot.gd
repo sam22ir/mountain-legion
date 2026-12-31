@@ -11,13 +11,16 @@ var path := PackedVector3Array()
 var goal := Vector3.INF
 var stuck := 0.0
 var prev := Vector3.ZERO
-var tally := {"met": 0, "fights": 0, "falls": 0, "took": 0, "walked": 0.0, "rode": 0.0, "stuck": 0, "most": 0, "places": {}, "shots_unseen": 0}
+var tally := {"met": 0, "fights": 0, "falls": 0, "took": 0, "searched": 0, "found": 0, "walked": 0.0, "rode": 0.0, "stuck": 0, "most": 0, "places": {}, "shots_unseen": 0}
 var road := ""
 var next := 0
 var _was_fight := false
 var _hps := {}
 var stage := []
 var _ride_t := 0.0
+var _look_t := 0.0
+## A goal with this height is a spot before a cupboard: he goes right up to it.
+const INSIDE := -99.0
 var _ms := PackedFloat32Array()
 var _last := 0
 
@@ -57,8 +60,9 @@ func _ready() -> void:
 		if o.has("god"):
 			for q: Array in g.ground.houses:
 				if q[5] == z and stage.size() < 60 and randf() < 0.35:
-					var l: Array = g.ground.buildings[q[0]].loot[0]
-					stage.append(Vector3(q[1], 0, q[3]) + Basis(Vector3.UP, deg_to_rad(q[4])) * Vector3(l[0], 0, l[1]))
+					# Before a piece of furniture, which he then looks through (_search).
+					var l: Array = g.ground.buildings[q[0]].stuff.filter(func(x: Array) -> bool: return x.size() > 5).pick_random()
+					stage.append(Vector3(q[1], INSIDE, q[3]) + Basis(Vector3.UP, deg_to_rad(q[4])) * (Vector3(l[1], 0, l[2]) + Basis(Vector3.UP, deg_to_rad(l[3])) * Vector3(0, 0, Boxes.ALL[l[0]].front + 0.5)))
 			if g._flags.has(z):
 				stage.append(g._flags[z] + Vector3(1.4, 0, 0.8))
 
@@ -138,6 +142,21 @@ func _physics_process(delta: float) -> void:
 		if a != "do_take" or g.pack.slots.size() < g.pack.room:
 			g.act()
 			tally.took += 1
+	if g.search.opened():
+		# He looks it through, takes what he has room for, and goes on.
+		h.stick = Vector2.ZERO
+		_look_t += delta
+		if not g.search.looking() or _look_t > 8.0 or fight:
+			var had: int = g.search.store(g.search.now).bag.slots.size()
+			g.search.take_all()
+			tally.found += had - g.search.store(g.search.now).bag.slots.size()
+			g.search.shut()
+		return
+	if a == "do_search" and h.busy <= 0.0 and not fight and g.riding == null and g.pack.slots.size() < g.pack.room and g.search.near(p).size() and g.search.fresh(g.search.near(p).id):
+		_look_t = 0.0
+		tally.searched += 1
+		g.act()
+		return
 	if a == "do_drink" and g.water < 70.0:
 		g.act()
 	if a == "do_ride" and g.riding == null and int(o.seed) % 2 == 1 and _ride_t <= 0.0 and g._near_ride() and g._near_ride().fuel > 2.0:
@@ -153,7 +172,7 @@ func _physics_process(delta: float) -> void:
 			q.set_meta("told", true)
 			tally.met += 1
 			g.say_phrase(h, ["p_ally", "p_calm", "p_food"].pick_random())
-	if goal == Vector3.INF or Vector2(goal.x - p.x, goal.z - p.z).length() < 4.0:
+	if goal == Vector3.INF or Vector2(goal.x - p.x, goal.z - p.z).length() < (0.5 if goal.y == INSIDE else 4.0):
 		if stage.is_empty():
 			return
 		goal = stage.pop_front()

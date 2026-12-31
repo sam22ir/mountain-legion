@@ -73,7 +73,12 @@ func _remember() -> void:
 	for b: String in land.buildings:
 		names[b + "_top"] = true
 		for q: Array in land.buildings[b].stuff:
-			names[q[0]] = true
+			if q.size() > 5:
+				names[Boxes.model(q[0])] = true
+				for w: Array in Boxes.ALL[q[0]].parts:
+					names[q[0] + "__" + w[0]] = true
+			else:
+				names[q[0]] = true
 	for n: String in names:
 		_kept.append(mesh_of(n))
 	names.clear()
@@ -502,18 +507,84 @@ func _house_of(t: Array) -> Node3D:
 		body.add_child(cs)
 	# The roof stops a grenade and a bullet from above, and hides who is under it from nobody.
 	node.add_child(body)
-	for s: Array in info.stuff:
+	var boxes: Array[Dictionary] = []
+	var house_id := "%d_%d" % [t[1], t[3]]
+	for i in info.stuff.size():
+		var s: Array = info.stuff[i]
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh_of(s[0])
+		mi.mesh = mesh_of(Boxes.model(s[0]) if s.size() > 5 else s[0])
 		mi.position = Vector3(s[1], s[4], s[2])
 		mi.rotation.y = deg_to_rad(s[3])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inside.add_child(mi)
+		if s.size() > 5:
+			boxes.append(_box_of(mi, s, "%s_b%d" % [house_id, i], node))
 	var turned := absf(sin(deg_to_rad(t[4]))) > 0.5
 	var w: float = info.d if turned else info.w
 	var d: float = info.w if turned else info.d
-	homes.append({"node": node, "top": top, "inside": inside, "name": t[0], "rect": Rect2(t[1] - w * 0.5, t[3] - d * 0.5, w, d), "id": "%d_%d" % [t[1], t[3]], "at": node.position, "deg": float(t[4])})
+	homes.append({"node": node, "top": top, "inside": inside, "name": t[0], "rect": Rect2(t[1] - w * 0.5, t[3] - d * 0.5, w, d), "id": house_id, "at": node.position, "deg": float(t[4]), "boxes": boxes})
 	return node
+
+
+## A piece of furniture that opens: its doors, drawers and lid are meshes of their own, hung where their hinges are.
+func _box_of(mi: MeshInstance3D, s: Array, id: String, node: Node3D) -> Dictionary:
+	var kind: Dictionary = Boxes.ALL[s[0]]
+	var parts := []
+	for q: Array in kind.parts:
+		var p := MeshInstance3D.new()
+		p.mesh = mesh_of(String(s[0]) + "__" + q[0])
+		p.position = q[1]
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(p)
+		parts.append(p)
+	var tr := Transform3D(Basis(Vector3.UP, node.rotation.y), node.position) * mi.transform
+	var b := {"id": id, "what": s[0], "table": s[5], "at": tr.origin, "front": tr * Vector3(0, 0, kind.front), "top": tr * Vector3(0, mi.mesh.get_aabb().end.y + 0.25, 0), "parts": parts, "open": false}
+	if opened.has(id):
+		open_box(b, false)
+	return b
+
+
+## What he has opened stays open: Land tells which when the land is made.
+var opened := {}
+
+
+func open_box(b: Dictionary, slowly: bool) -> void:
+	if b.get("open", false):
+		return
+	b["open"] = true
+	opened[b.id] = true
+	var kind: Dictionary = Boxes.ALL[b.what]
+	for i in b.parts.size():
+		var p: MeshInstance3D = b.parts[i]
+		if not is_instance_valid(p):
+			continue
+		var q: Array = kind.parts[i]
+		var to_turn := Vector3.ZERO
+		var to: Vector3 = q[1]
+		match q[2]:
+			"turn": to_turn.y = q[3]
+			"lid": to_turn.x = q[3]
+			"slide": to.z += q[3]
+			"aside":
+				to += Vector3(0.10, 0.02, q[3])
+				to_turn = Vector3(0.10, 0.35, 0)
+		if slowly:
+			var t := p.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			t.tween_property(p, "rotation", to_turn, 0.55).set_delay(i * 0.12)
+			t.tween_property(p, "position", to, 0.50).set_delay(i * 0.12)
+		else:
+			p.rotation = to_turn
+			p.position = to
+
+
+## It has been filled again: closed as before.
+func close_box(b: Dictionary) -> void:
+	opened.erase(b.id)
+	b["open"] = false
+	for i in b.parts.size():
+		if is_instance_valid(b.parts[i]):
+			b.parts[i].rotation = Vector3.ZERO
+			b.parts[i].position = Boxes.ALL[b.what].parts[i][1]
 
 
 func _river_of(k: Vector2i) -> MeshInstance3D:

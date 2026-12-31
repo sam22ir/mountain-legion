@@ -117,7 +117,7 @@ func _things() -> void:
 	await put(Vector3(-330, 0, 372))
 	calm_down()
 	h.armour = 0.0
-	ok("houses hold things", g.drops.size() > 4, g.drops.size())
+	ok("a house holds furniture to look through", g.land.homes.all(func(o: Dictionary) -> bool: return o.boxes.size() > 0), g.land.homes.size())
 	# Into the house and out again on his own feet.
 	var home: Dictionary = g.land.homes[0]
 	var info: Dictionary = g.ground.buildings[home.name]

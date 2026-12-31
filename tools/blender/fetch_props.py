@@ -7,6 +7,7 @@ import os
 import sys
 import urllib.request
 import bpy
+from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CACHE = os.environ.get("CACHE", "/home/claude/dl/ph")
@@ -18,8 +19,8 @@ PROPS = {
     "bolt_action_rifle_7_62": ("rifle_scan", 2600, 512, True),
     "wooden_military_crate": ("crate_ammo", 900, 512, True),
     "wooden_crate_01": ("crate_wood", 500, 512, True),
-    "ammo_box": ("ammo_box", 700, 256, True),
     "medical_box": ("medical_box", 500, 256, True),
+    "ammo_box": ("ammo_box", 700, 256, True),
     "vintage_radio_transceiver": ("radio", 2400, 512, True),
     "stone_fire_pit": ("fire_pit", 1200, 512, True),
     "Barrel_01": ("barrel", 700, 512, True),
@@ -48,17 +49,30 @@ PROPS = {
     # What stands in the houses and streets of the open world.
     "old_bed_frame": ("bed", 900, 256, True),
     "wooden_bookshelf_worn": ("shelf", 500, 256, True),
-    "painted_wooden_cabinet": ("cabinet", 700, 256, True),
-    "drawer_cabinet": ("drawers", 600, 256, True),
     "painted_wooden_chair_01": ("chair", 600, 256, True),
-    "metal_office_desk": ("desk", 700, 256, True),
     "barrel_stove": ("stove", 900, 256, True),
     "street_lamp_01": ("street_lamp", 1000, 256, True),
     "painted_wooden_bench": ("bench", 600, 256, True),
     "russian_food_cans_01": ("cans", 700, 256, True),
     "vintage_suitcase": ("suitcase", 700, 256, True),
-    "cement_bag": ("sack_bag", 500, 256, True),
     "wooden_ladder": ("ladder", 400, 256, True),
+}
+
+
+# What can be opened: the body, and by itself every door, drawer and lid, each with its hinge at its own origin.
+# They are called <name>__o (body), <name>__a, <name>__b; the closed ones of the two valleys keep their plain names. The hinges are in scripts/search.gd.
+# id: (our name, size, triangles of the body and of a part, texture side, {part: node}, nodes left out)
+PARTED = {
+    "painted_wooden_cabinet": ("cabinet", 1.0, 560, 130, 512, {"a": "painted_wooden_cabinet_door_02", "b": "painted_wooden_cabinet_door_01"}, ()),
+    "painted_wooden_cabinet_02": ("dresser", 0.82, 480, 170, 512, {"a": "painted_wooden_cabinet_02_door", "b": "painted_wooden_cabinet_02_drawer"}, ()),
+    "vintage_wooden_drawer_01": ("drawers", 0.68, 700, 170, 512, {"a": "vintage_wooden_drawer_01_drawer02", "b": "vintage_wooden_drawer_01_drawer06"}, ()),
+    "painted_wooden_nightstand": ("nightstand", 0.95, 180, 200, 256, {"a": "painted_wooden_nightstand_drawer"}, ()),
+    "metal_office_desk": ("desk", 0.92, 700, 120, 256, {"a": "metal_office_desk_drawer_01", "b": "metal_office_desk_drawer_05"}, ()),
+    "metal_toolbox": ("toolbox", 1.25, 420, 260, 256, {"a": "metal_toolbox_lid"}, ()),
+    "wooden_military_crate": ("crate_ammo", 1.0, 700, 260, 512, {"a": "wooden_military_crate_lid"}, ()),
+    "old_military_crate": ("crate_old", 1.0, 700, 260, 512, {"a": "old_military_crate_lid_a"}, ("_b",)),
+    "wooden_crate_01": ("crate_wood", 1.0, 420, 140, 512, {"a": "wooden_crate_01_lid"}, ()),
+    "medical_box": ("medical_box", 1.0, 360, 200, 256, {"a": "medical_box_lid"}, ()),
 }
 
 
@@ -82,11 +96,43 @@ def fetch(pid):
     return main
 
 
-def build(pid, name, budget, side, normal):
-    src = fetch(pid)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=src)
-    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+def parted(pid):
+    name, size, body, part, side, parts, out = PARTED[pid]
+    of = {v: k for k, v in parts.items()}
+    names = lambda: [o for o in bpy.data.objects if o.type == "MESH"]
+    where = {}
+    for key in [None] + list(parts):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=fetch(pid))
+        bpy.context.view_layer.update()
+        shift = Vector((0, 0, 0))
+        if pid == "old_military_crate":
+            shift = Vector((0.5, 0, 0))
+        for o in names():
+            n = o.name.split(".")[0]
+            if any(n.endswith(q) for q in out) or (n in of if key is None else n != parts[key]):
+                bpy.data.objects.remove(o)
+        for o in names():
+            at = (o.matrix_world.translation + shift) * size if key else Vector((0, 0, 0))
+            m = o.matrix_world.copy()
+            o.parent = None
+            if key:
+                m.translation = (0, 0, 0)
+                # Blender stands on z, the game on y.
+                where[key] = [round(at.x, 3), round(at.z, 3), round(-at.y, 3)]
+            else:
+                m.translation += shift
+            o.matrix_world = Matrix.Scale(size, 4) @ m
+        build(pid, name + "__" + (key or "o"), part if key else body, side, True, names())
+    print("PARTS", name, where, flush=True)
+
+
+def build(pid, name, budget, side, normal, meshes=None):
+    if meshes is None:
+        src = fetch(pid)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=src)
+        meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     for o in meshes:
         o.data = o.data.copy()
     bpy.ops.object.select_all(action="DESELECT")
@@ -151,3 +197,9 @@ if __name__ == "__main__":
             build(pid, name, budget, side, normal)
         except Exception as e:
             print("PROP FAILED", pid, e)
+    for pid, q in PARTED.items():
+        if not want or q[0] in want or pid in want:
+            try:
+                parted(pid)
+            except Exception as e:
+                print("PROP FAILED", pid, e)

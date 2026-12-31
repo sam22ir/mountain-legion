@@ -489,7 +489,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_goal_t += delta
-	_hint_t = maxf(_hint_t - delta, 0.0)
+	if not _busy_top():
+		_hint_t = maxf(_hint_t - delta, 0.0)
 	_line_t += delta
 	_lock_t += delta
 	_talk_k = move_toward(_talk_k, 1.0 if game.talking and not game.filming else 0.0, delta * 3.5)
@@ -1241,13 +1242,19 @@ func _busy_top() -> bool:
 	return false
 
 
+## The middle of a short word at the top that is this wide.
+func _toast_x(_w: float) -> float:
+	return size.x * 0.5
+
+
 func _toast_lines() -> void:
-	var y := _safe.position.y + (_hint_y + 64.0 if _hint_t > 0.0 else (74.0 if size.x * 0.5 - 200.0 > _task_end else 104.0))
+	var y := _safe.position.y + (_hint_y + 64.0 if _hint_t > 0.0 and not _busy_top() else (74.0 if size.x * 0.5 - 200.0 > _task_end else 104.0))
 	for q in _toasts:
 		var a := clampf(q.t * 6.0, 0.0, 1.0) * clampf((3.0 - q.t) * 2.0, 0.0, 1.0)
 		var w := Look.wide(q.text, 21, "strong") + 40.0
-		_plate(Rect2(size.x * 0.5 - w * 0.5, y - 17.0, w, 34.0), 0.66 * a)
-		Look.say(_on, Vector2(size.x * 0.5, y), q.text, 21, Color(Look.BONE, a), 0, "strong")
+		var x := _toast_x(w)
+		_plate(Rect2(x - w * 0.5, y - 17.0, w, 34.0), 0.66 * a)
+		Look.say(_on, Vector2(x, y), q.text, 21, Color(Look.BONE, a), 0, "strong")
 		y += 38.0
 
 

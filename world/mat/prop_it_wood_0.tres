@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/solid.gdshader" id="1_y86iq"]
+[ext_resource type="Texture2D" path="res://art/props/it_wood_it_wood_1.jpg" id="2_b4ju8"]
+[ext_resource type="Texture2D" path="res://art/props/it_wood_it_wood.jpg" id="3_xn4fj"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_y86iq")
+shader_parameter/albedo_tex = ExtResource("2_b4ju8")
+shader_parameter/normal_tex = ExtResource("3_xn4fj")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tile = null
+shader_parameter/roughness = 0.85
+shader_parameter/metallic = null
+shader_parameter/bump = 1.2
+shader_parameter/dust = 0.1
+shader_parameter/fades = null
+shader_parameter/grey = 0.06

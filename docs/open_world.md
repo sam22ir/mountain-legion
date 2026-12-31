@@ -25,6 +25,7 @@ a poor and quiet corner for new players; loners live from smuggling.
      an army that learns from how he fights, a name that makes careful strangers join, rain and mist.
    - DONE in 0.18: a map that begins almost empty and fills in where he goes, with sightings that fade, his own marker and pencil route, orders to friends from the map, officers' maps, danger by day and night,
      and, if he wants it, a land that goes on while he reads.
+   - DONE in 0.19: things are inside cupboards, drawers, lockers, suitcases and crates; looking takes time and makes noise; each place has its own things; less food; new models and pictures.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

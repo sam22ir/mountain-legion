@@ -4,24 +4,24 @@ extends Object
 
 ## model, how big it lies there, how many to a place, and what it does.
 const LIST := {
-	"bread": {"model": "bread", "size": 1.3, "stack": 3, "food": 34, "water": -2},
-	"can": {"model": "tins", "size": 1.8, "stack": 3, "food": 48, "water": 4},
-	"dates": {"model": "dates", "size": 1.0, "stack": 3, "food": 24, "water": 3},
-	"flask": {"model": "flask", "size": 1.25, "stack": 1, "water": 65},
-	"flask_empty": {"model": "flask", "size": 1.25, "stack": 1},
-	"rags": {"model": "rags", "size": 1.8, "stack": 6},
+	"bread": {"model": "it_bread", "size": 1.25, "stack": 3, "food": 34, "water": -2},
+	"can": {"model": "it_can", "size": 1.3, "stack": 3, "food": 48, "water": 4},
+	"dates": {"model": "it_dates", "size": 1.15, "stack": 3, "food": 24, "water": 3},
+	"flask": {"model": "it_flask", "size": 1.25, "stack": 1, "water": 65},
+	"flask_empty": {"model": "it_flask_empty", "size": 1.25, "stack": 1},
+	"rags": {"model": "it_rags", "size": 1.35, "stack": 6},
 	"medkit": {"model": "medical_box", "size": 0.75, "stack": 1, "heal": 70},
-	"rounds": {"model": "rounds", "size": 1.7, "stack": 40},
-	"rounds_smg": {"model": "ammo_box", "size": 0.8, "stack": 96},
+	"rounds": {"model": "it_rounds", "size": 1.7, "stack": 40},
+	"rounds_smg": {"model": "it_rounds_smg", "size": 1.6, "stack": 96},
 	"grenade": {"model": "grenade", "size": 1.0, "stack": 4},
 	"fuel": {"model": "jerrycan", "size": 0.9, "stack": 1, "litres": 12},
-	"wood": {"model": "wood", "size": 0.75, "stack": 8},
-	"scrap": {"model": "scrap", "size": 1.0, "stack": 8},
-	"charge": {"model": "charge", "size": 1.7, "stack": 2},
+	"wood": {"model": "it_wood", "size": 0.95, "stack": 8},
+	"scrap": {"model": "it_scrap", "size": 0.95, "stack": 8},
+	"charge": {"model": "it_charge", "size": 1.3, "stack": 2},
 	"army_map": {"model": "rags", "size": 1.0, "stack": 1},
-	"tent": {"model": "sack_bag", "size": 0.9, "stack": 1},
-	"coat": {"model": "coat", "size": 1.0, "stack": 1},
-	"big_bag": {"model": "bag", "size": 1.0, "stack": 1},
+	"tent": {"model": "it_tent", "size": 0.95, "stack": 1},
+	"coat": {"model": "it_coat", "size": 1.1, "stack": 1},
+	"big_bag": {"model": "it_big_bag", "size": 0.95, "stack": 1},
 	"rifle": {"model": "rifle", "size": 1.0, "stack": 1},
 	"pistol": {"model": "pistol", "size": 1.35, "stack": 1},
 	"smg": {"model": "smg", "size": 1.0, "stack": 1},
@@ -75,7 +75,7 @@ static func model(what: String) -> MeshInstance3D:
 		var s: Node = (load("res://art/props/%s.glb" % what) as PackedScene).instantiate()
 		mi.mesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		s.free()
-	elif what in ["grenade", "wood", "scrap", "charge"]:
+	elif what == "grenade":
 		var s: Node = (load("res://art/props/%s.glb" % what) as PackedScene).instantiate()
 		mi.mesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		s.free()

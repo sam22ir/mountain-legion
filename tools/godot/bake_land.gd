@@ -48,7 +48,15 @@ func _initialize() -> void:
 	for n: String in j.buildings:
 		models[n + "_top"] = true
 		for s: Array in j.buildings[n].stuff:
-			models[s[0]] = true
+			if s.size() > 5:
+				models[Boxes.model(s[0])] = true
+				for q: Array in Boxes.ALL[s[0]].parts:
+					models[s[0] + "__" + q[0]] = true
+			else:
+				models[s[0]] = true
+	for f: String in DirAccess.get_files_at("res://art/props"):
+		if f.begins_with("it_") and f.ends_with(".glb"):
+			models[f.get_basename()] = true
 	for n: String in ["jeep", "truck", "motorbike", "tent_camp", "chest", "bag", "flask", "bread", "rags", "sack_bag", "coat", "rounds", "tins", "dates", "cans", "medical_box", "ammo_box", "jerrycan", "bucket", "basket", "suitcase"]:
 		models[n] = true
 	for n: String in models:

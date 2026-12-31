@@ -443,6 +443,7 @@ func _block(x: float, z: float, hx: float, hz: float, turn: float, grow := 0.35)
 
 ## A bought model gets the valley's own material: quieter colours, the shadows of clouds, and it opens before the hero.
 func _calm(old: BaseMaterial3D, what: String, i: int) -> Material:
+	var whole := what
 	if old == null or old.albedo_texture == null or old.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return old
 	var m := ShaderMaterial.new()
@@ -451,12 +452,13 @@ func _calm(old: BaseMaterial3D, what: String, i: int) -> Material:
 	m.set_shader_parameter("albedo_tex", old.albedo_texture)
 	if old.normal_texture:
 		m.set_shader_parameter("normal_tex", old.normal_texture)
-	m.set_shader_parameter("grey", 1.0 if what.begins_with("rock") else 0.62 if rock else {"crate_ammo": 0.50, "crate_wood": 0.42, "table": 0.35, "medical_box": 0.0, "barrel": 0.30, "bucket": 0.4, "basket": 0.3, "stump": 0.4, "dead_trunk": 0.45}.get(what, 0.25))
+	what = what.get_slice("__", 0)
+	m.set_shader_parameter("grey", 0.06 if what.begins_with("it_") or what in ["dresser", "drawers", "cabinet", "nightstand", "locker", "toolbox"] else 1.0 if what.begins_with("rock") else 0.62 if rock else {"crate_ammo": 0.50, "crate_wood": 0.42, "table": 0.35, "medical_box": 0.0, "barrel": 0.30, "bucket": 0.4, "basket": 0.3, "stump": 0.4, "dead_trunk": 0.45}.get(what, 0.25))
 	m.set_shader_parameter("tint", Color(1.55, 1.52, 1.46) if what.begins_with("rock") else Color(1.05, 1.03, 0.98) if rock else (Color(0.92, 0.95, 0.90) if what.begins_with("crate") or what == "table" else Color(1, 1, 1)))
 	m.set_shader_parameter("roughness", 0.92 if rock else (0.5 if what in ["barrel", "jerrycan", "compressor", "radio", "lantern", "spade"] else 0.85))
 	m.set_shader_parameter("dust", 0.10)
 	m.set_shader_parameter("bump", 1.2)
-	_keep("prop_%s_%d" % [what, i], m)
+	_keep("prop_%s_%d" % [whole, i], m)
 	return m
 
 

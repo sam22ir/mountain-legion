@@ -39,6 +39,8 @@ var truck: Ride = null
 var men := {}
 var _sum := PackedFloat32Array()
 var _ways: AStar2D
+## Points of the roads that lie in a place -> which. Made once with the net, while the land loads (Land).
+var _zone_of := {}
 var _due := 0
 var _eyes := 0.0
 var _calm := 0.0
@@ -84,13 +86,18 @@ func _net() -> AStar2D:
 			if who >= 0:
 				_ways.connect_points(e[0], who)
 		first += road.size()
+	for i in _ways.get_point_ids():
+		var p := _ways.get_point_position(i)
+		var z := g.ground.zone_at(Vector3(p.x, 0, p.y), 10.0)
+		if z != "":
+			_zone_of[i] = z
 	return _ways
 
 
 func route(a: String, b: String) -> PackedVector2Array:
 	var w := _net()
-	for i in w.get_point_ids():
-		var z := g.ground.zone_at(Vector3(w.get_point_position(i).x, 0, w.get_point_position(i).y), 10.0)
+	for i: int in _zone_of:
+		var z: String = _zone_of[i]
 		# They would rather not drive through a village that is not theirs.
 		w.set_point_weight_scale(i, 4.0 if g._flags.has(z) and g.states[z].own != "army" else 1.0)
 	return _round(w.get_point_path(w.get_closest_point(_flat(g._flags[a])), w.get_closest_point(_flat(g._flags[b]))))

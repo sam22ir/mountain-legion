@@ -86,6 +86,7 @@ var _starting := true
 var convoy: Convoy
 var market: Market
 var camping: Camp
+var search: Search
 var front: Front
 var weather: Weather
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
@@ -171,6 +172,12 @@ func _people(saved: Dictionary) -> void:
 	for w: String in ["woodpile", "crate_wood"]:
 		for t: Array in _all_of(w):
 			_woods.append({"at": Vector3(t[1], t[2], t[3]), "id": "wood_%d_%d" % [t[1], t[3]], "n": 4 if w == "woodpile" else 2})
+	search = Search.new()
+	search.g = self
+	add_child(search)
+	search.back(saved.get("stores", {}))
+	for id: String in search.stores:
+		land.opened[id] = true
 	camping = Camp.new()
 	camping.g = self
 	add_child(camping)
@@ -255,6 +262,8 @@ func _people(saved: Dictionary) -> void:
 	convoy.g = self
 	add_child(convoy)
 	convoy.back(saved.get("convoy", {}))
+	# Now, not in the middle of the day it first sets out: it takes a moment.
+	convoy._net()
 	market = Market.new()
 	market.g = self
 	add_child(market)
@@ -1208,26 +1217,34 @@ func _shelves() -> void:
 				d.node.queue_free()
 			drops.remove_at(i)
 	for home in land.homes:
+		if home.get("looked", false) and home.at.distance_to(h) > 60.0:
+			# What still lies there is laid out again when he comes back.
+			home["looked"] = false
+	for home in land.homes:
 		if home.at.distance_to(h) > 30.0 or home.get("looked", false):
 			continue
 		home["looked"] = true
+		for b: Dictionary in home.boxes:
+			if b.open and search.fresh(b.id):
+				land.close_box(b)
 		var info: Dictionary = ground.buildings[home.name]
 		var turn := Basis(Vector3.UP, deg_to_rad(home.deg))
 		for i in info.loot.size():
+			# Little lies in the open: one thing on a table or a shelf, and not in every house.
 			var l: Array = info.loot[i]
 			var id := "%s_%d" % [home.id, i]
 			if emptied.has(id):
-				if clock - float(emptied[id]) < 40.0:
+				if clock - float(emptied[id]) < Loot.REFILL:
 					continue
 				emptied.erase(id)
 			var r := RandomNumberGenerator.new()
-			r.seed = hash(id) + int(clock / 40.0) * 7919
-			for n in 2 if r.randf() < 0.45 else 1:
-				var q := Items.roll(l[2], r)
-				if q.is_empty():
-					continue
-				var o := Vector3(r.randf_range(-0.35, 0.35), 0, r.randf_range(-0.35, 0.35))
-				_drop(q[0], q[1], home.at + turn * (Vector3(l[0], l[3], l[1]) + o), id, r.randf() * TAU, {"rifle": 3, "pistol": 4}.get(q[0], 12))
+			r.seed = hash(id) + int(clock / Loot.REFILL) * 7919 + weather.seed_
+			if r.randf() > 0.55:
+				continue
+			var q := Loot.one(l[2], search.tier(home.at), r)
+			if q.is_empty() or q[0] in ["coat", "tent", "wood", "rifle", "army_map"]:
+				continue
+			_drop(q[0], q[1], home.at + turn * Vector3(l[0], l[3], l[1]), id, r.randf() * TAU, {"pistol": 4}.get(q[0], 12))
 
 
 func _drop(what: String, n: int, at: Vector3, id: String, yaw: float, mag := 0) -> Dictionary:
@@ -1273,26 +1290,42 @@ func spill(s: Stranger) -> void:
 	s.bag = Bag.make(12)
 
 
+## Something becomes his: a gun he has none of goes over his shoulder, a coat on his back, the rest into the pack. Returns how much had no room.
+func gain(what: String, n: int, mag := -1) -> int:
+	if Items.GUNS.has(what) and not hero.guns.has(what):
+		var most := int(Person.GUNS[what].mag)
+		hero.give(what, 0)
+		hero.in_mag = mini(mag, most) if mag >= 0 else _rng.randi_range(0, most / 2)
+		_even(true)
+		return n - 1
+	if what == "big_bag" and pack.room < 20:
+		pack.room = 20
+		hud.toast(Tr.t("got_bag"))
+		return n - 1
+	if what == "coat" and not worn.has("coat"):
+		worn["coat"] = true
+		hud.toast(Tr.t("got_coat"))
+		return n - 1
+	var left := pack.add(what, n)
+	_even(true)
+	return left
+
+
+## What he has not looked into yet, in the room he is in: where a small sign hangs over it.
+func boxes_near() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if land.home.size() and riding == null:
+		for b: Dictionary in land.home.boxes:
+			if b != search.now and search.fresh(b.id) and b.at.distance_to(hero.global_position) < 7.5:
+				out.append(b.top)
+	return out
+
+
 func _pick_up(d: Dictionary) -> void:
 	if not is_instance_valid(d.node):
 		drops.erase(d)
 		return
-	var left: int = d.n
-	if Items.GUNS.has(d.what) and not hero.guns.has(d.what):
-		hero.give(d.what, 0)
-		hero.in_mag = mini(int(d.mag), int(Person.GUNS[d.what].mag))
-		_even(true)
-		left = 0
-	elif d.what == "big_bag" and pack.room < 20:
-		pack.room = 20
-		left = 0
-		hud.toast(Tr.t("got_bag"))
-	elif d.what == "coat" and not worn.has("coat"):
-		worn["coat"] = true
-		left = 0
-		hud.toast(Tr.t("got_coat"))
-	else:
-		left = pack.add(d.what, d.n)
+	var left := gain(d.what, d.n, int(d.mag))
 	if left == d.n:
 		hud.toast(Tr.t("full"))
 		Sfx.ui("dry")
@@ -1416,6 +1449,9 @@ func near_box() -> Array:
 			return [Tr.t("box_mine" if q.mine else "box_pile"), q.bag]
 	if camp.size() and _chest_at().distance_to(h) < 2.6:
 		return [Tr.t("box_chest"), camp.chest]
+	var box := search.near(h, 0.5)
+	if box.size() and not search.fresh(box.id):
+		return [Tr.t("s_" + box.what), search.stores[box.id].bag]
 	var r := _near_ride()
 	if r and not _taken(r):
 		return [Tr.t(r.name_key()), r.trunk]
@@ -1905,7 +1941,7 @@ func _clean(dt: float) -> void:
 		if p is Soldier and p.squad in ["road", "war", "help"] or p is Stranger and p.id >= 950 and not p.has_meta("spot"):
 			_put_away(p)
 	for id: String in emptied.keys():
-		if clock - float(emptied[id]) > 41.0:
+		if clock - float(emptied[id]) > Loot.REFILL + 1.0:
 			emptied.erase(id)
 
 
@@ -1941,6 +1977,10 @@ func _story_action(h: Vector3) -> Dictionary:
 	for q in piles:
 		if q.at.distance_to(h) < 2.0 and not q.bag.empty():
 			return {"key": "do_search", "do": func() -> void: glass.open_bag()}
+	var box := search.near(h)
+	if box.size() and not search.opened():
+		if search.fresh(box.id) or not search.stores[box.id].bag.empty():
+			return {"key": "do_search", "icon": Boxes.ALL[box.what].icon, "text": Tr.t("s_" + box.what), "do": search.open.bind(box)}
 	if camp.size():
 		if _chest_at().distance_to(h) < 1.7:
 			return {"key": "do_open", "do": func() -> void: glass.open_bag()}
@@ -2397,6 +2437,7 @@ func _store(dead: bool, won := false) -> void:
 	d["pocket"] = pocket
 	d["spies"] = spies
 	d["front"] = front.keep()
+	d["stores"] = search.keep()
 	d["sky"] = weather.seed_
 	d["chart"] = chart.keep()
 	if won:
@@ -2429,6 +2470,11 @@ func _warm_more(at: Vector3) -> Array[Node3D]:
 		Figure.dress(b.find_children("*", "MeshInstance3D", true, false)[0])
 	for w: String in Items.LIST:
 		out.append(Items.model(w))
+	for w: String in Boxes.ALL:
+		for n: String in [Boxes.model(w)] + Boxes.ALL[w].parts.map(func(q: Array) -> String: return w + "__" + q[0]):
+			var m := MeshInstance3D.new()
+			m.mesh = LandStage.mesh_of(n)
+			out.append(m)
 	for w: String in ["bag", "chest", "tent_camp", "jeep", "truck", "motorbike", "fire_pit", "crate_wood", "crate_ammo", "sack_bag", "lantern"]:
 		var m := MeshInstance3D.new()
 		m.mesh = LandStage.mesh_of(w)

@@ -130,6 +130,20 @@ func _input(event: InputEvent) -> void:
 			view.do("close")
 			get_viewport().set_input_as_handled()
 		return
+	if land.search.opened():
+		var v := land.search.view
+		if event is InputEventScreenTouch and event.pressed and v.has(event.position):
+			v.press(event.position)
+			return
+		if event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and v.has(event.position):
+			v.press(event.position)
+			return
+		if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and v.has(event.position):
+			return
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_E, KEY_ESCAPE]:
+			v.do("all" if event.physical_keycode == KEY_E else "close")
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventScreenTouch and event.pressed and _time - _bag_t < 0.25:
 		# The same finger that closed the pack: it must not press what lay beneath.
 		return
@@ -165,7 +179,15 @@ func _input(event: InputEvent) -> void:
 
 
 func _busy_top() -> bool:
-	return _wheel or _title_t > 0.0
+	return _wheel or _title_t > 0.0 or game.search.opened()
+
+
+## Beside the window of what he is looking through, not under it.
+func _toast_x(w: float) -> float:
+	if not game.search.opened() or game.search.view.rect.size.x <= 0.0:
+		return super(w)
+	var r: Rect2 = game.search.view.rect
+	return r.end.x + 14.0 + w * 0.5 if Tr.rtl() else r.position.x - 14.0 - w * 0.5
 
 
 func _say(key: String) -> void:
@@ -201,6 +223,7 @@ func _draw() -> void:
 	_on = self
 	if game.hero.alive and not bag_open():
 		_needs()
+		_box_marks()
 		_people_marks()
 		if land.riding:
 			_dial()
@@ -237,6 +260,17 @@ func _needs() -> void:
 	var at: Vector2 = small[0] + Vector2(0, small[1] + 25.0) if Quality.mini else Vector2(_safe.end.x - 30.0, _safe.position.y + 72.0)
 	_plate(Rect2(at - Vector2(31, 12), Vector2(62, 24)), 0.66)
 	Look.say(_on, at, "%02d:%02d" % [h, m], 18, Look.BONE, 0, "num")
+
+
+## Something here can still be opened: an empty diamond; a full one is a thing that lies in the open.
+func _box_marks() -> void:
+	for m in land.boxes_near():
+		if not game.in_view(m, 1.0):
+			continue
+		var p := _to_screen(m)
+		var line := PackedVector2Array([p + Vector2(0, -8), p + Vector2(6, 0), p + Vector2(0, 8), p + Vector2(-6, 0), p + Vector2(0, -8)])
+		_on.draw_polyline(line, Color(INK, 0.65), 5.0, true)
+		_on.draw_polyline(line, PAPER, 1.9, true)
 
 
 func _people_marks() -> void:
@@ -367,7 +401,7 @@ func _big_words() -> void:
 	if _title_t > 0.0:
 		var a := clampf(_title_t * 1.5, 0.0, 1.0) * clampf((5.5 - _title_t) * 3.0, 0.0, 1.0)
 		_words_band(_title, _title_low, 46, a)
-	elif _where_t > 0.0:
+	elif _where_t > 0.0 and not game.search.opened():
 		var a := clampf(_where_t * 1.5, 0.0, 1.0) * clampf((4.5 - _where_t) * 2.0, 0.0, 1.0)
 		_words_band(_where, _where_low, 40, a)
 

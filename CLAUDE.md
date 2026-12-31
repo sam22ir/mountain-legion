@@ -110,6 +110,13 @@
   The open land has two sheets: `ui/map_land.jpg` (hills, water, roads) and `ui/map_land_ink.jpg` (everything); `chart.gdshader` lets the second through where he has been and hatches danger. Blue (`MapView.PENCIL`) is only for what he wrote himself.
   Orders: `Game.send(c, at, "wait"|"watch"|"attack")`, `may_send`, `call_back`. In the open land a friend with far to go leaves the picture and is a number in `crowd` with an `errand` (`Land._errand_far`), like a stranger; `away()` lists them.
   The army watches three roads for two days (`Land.watched()`); an officer's map (`army_map`, read as soon as it is in the pack) shows them. `Quality.map_live`: the land goes on while he reads; a hit shuts the map.
+- The loot (0.19, 31 Dec 2026; he said it "looks like a slop" and asked for things inside furniture; to "a small window, or straight into the pack" he answered the window): `boxes.gd` (`Boxes.ALL`: each piece of furniture, its sound, how far
+  it is heard, what of it moves), `loot.gd` (`Loot.TABLES` per kind of place, three levels, `ODDS` by danger, `REFILL` 72 h), `search.gd` (`Land.search`: what is in each piece, one thing after the other, slower and quieter when he crouches),
+  `loot_view.gd` (the window; it never moves, hints and the name of the place keep quiet while it is open: `LandHud._busy_top`). Only about every second table or shelf has one thing lying on it (`Land._shelves`). What he puts in stays (`mine`).
+  Keep the balance: `loot_test` prints it (food a quarter at most, a house near danger worth more). New furniture needs a line in `Boxes.ALL`, an `s_<name>` in `tr.gd` and a table in `build_town.py` (`put(..., holds=)`; `PLAN_ONLY=1` writes only the plan).
+  Models of things and their pictures: `tools/blender/build_items.py [names | pictures names]` (needs `pip install bpy`); furniture cut into body and doors (`__o`, `__a`, `__b`): `PARTED` in `fetch_props.py`; then import and `bake_land.gd`.
+  A script run with `godot -s` must not use a class that uses an autoload (`Tr`, `Sfx`, `Quality`): it hangs without a word. That is why the furniture table is in `Boxes`, apart from `Search`.
+  The next steps he has been told of (locks, loot outside, new finds, the map remembers) are in `docs/ideas.md`.
 
 ## Check
 
@@ -122,6 +129,7 @@ godot --headless --fixed-fps 30 res://tests/film.tscn -- scene=all
 godot --headless --fixed-fps 60 res://tests/land_test.tscn                  # each rule of the open land (-- only=ride,flag)
 godot --headless --fixed-fps 60 res://tests/land_bot.tscn -- until=900 seed=3   # crosses the land; prints falls, meetings, slow frames
 godot --headless --fixed-fps 60 res://tests/map_test.tscn                   # each rule of the map (-- only=ink,men,scout,cards)
+godot --headless --fixed-fps 60 res://tests/loot_test.tscn                  # each rule of searching, and what the whole land holds (-- only=count,open)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn
@@ -129,7 +137,7 @@ xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-
 
 `tests/photo.tscn -- out=/tmp/x [hud] [only=0,2]` photographs the same places every time (`two` for the mountain; `tests/look.tscn` looks at any spot of the bare land); for Vulkan here: `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json godot --rendering-method mobile --rendering-driver vulkan`.
 
-`tests/land_look.tscn -- at=60,340 hour=23 do=bag|guns|phrase|map|ride:jeep|meet:1|convoy|smuggler|trade out=/tmp/x` photographs a moment of the open land.
+`tests/land_look.tscn -- at=60,340 hour=23 do=bag|search:locker [in=barracks things=smg+rags*2]|guns|phrase|map|ride:jeep|meet:1|convoy|smuggler|trade out=/tmp/x` photographs a moment of the open land.
 
 `tests/perf.tscn` prints how long a frame takes at the busiest places (headless: processor; with a window and `draw`: drawing).
 

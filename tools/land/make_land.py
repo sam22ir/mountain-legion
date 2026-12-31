@@ -608,7 +608,21 @@ for n, x, z, deg, zone in HOUSES:
     for l in B[n]["loot"]:
         a, b = turned(l[0], l[1], deg)
         if lab[int(round(z + b - O)), int(round(x + a - O))] != home:
-            print("FIND NOT REACHED", n, x, z, l)
+            # On a table or a shelf: from a step before it.
+            near = [lab[int(round(z + b + j - O)), int(round(x + a + i - O))] for i in (-1, 0, 1) for j in (-1, 0, 1)]
+            if home not in near:
+                print("FIND NOT REACHED", n, x, z, l)
+    for s in B[n]["stuff"]:
+        if len(s) < 6:
+            continue
+        # Before everything that can be opened there must be room to stand.
+        t = math.radians(s[3]); ok = False
+        for far in (0.7, 0.9, 1.1, 1.3):
+            for side in (0.0, -0.5, 0.5):
+                a, b = turned(s[1] + math.sin(t) * far + math.cos(t) * side, s[2] + math.cos(t) * far - math.sin(t) * side, deg)
+                ok = ok or lab[int(round(z + b - O)), int(round(x + a - O))] == home
+        if not ok:
+            print("BOX NOT REACHED", n, x, z, s)
 shade = np.clip(0.55 + (-gx * 0.5 - gz * 0.4), 0.2, 1)
 view = np.stack([0.55 + 0.25 * r - 0.15 * green, 0.50 + 0.1 * r + 0.05 * green, 0.38 + 0.1 * r], 2) * shade[..., None]
 view[h < 0] = (0.2, 0.35, 0.45); view[wet_river] = (0.25, 0.4, 0.5); view[pave > 0.5] = (0.6, 0.6, 0.62); view[~houses] = (0.85, 0.45, 0.3); view[(trunk > 0)] = (0.12, 0.25, 0.1); view[field > 0] = view[field > 0] * 0.6 + np.array((0.4, 0.35, 0.1))

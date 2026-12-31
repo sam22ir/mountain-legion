@@ -583,7 +583,7 @@ func _danger_here(at: Vector3, box: Control) -> void:
 
 
 ## What can be found in a place: thing -> [icon, word]. Read from the houses that stand there.
-const FINDS := {"water": "drink", "food": "food", "medical": "medic", "army": "fire", "garage": "fuel", "wood": "axe"}
+const FINDS := {"water": "drink", "food": "food", "home": "wear", "medical": "medic", "army": "fire", "garage": "fuel", "wood": "axe"}
 
 
 func _finds(z: String) -> Array:
@@ -596,9 +596,9 @@ func _finds(z: String) -> Array:
 			out.append("water")
 	for h: Array in g.ground.houses:
 		if near.call(h[1], h[3]):
-			for l: Array in g.ground.buildings[h[0]].loot:
-				var k: String = {"home": "food", "town": "food"}.get(l[2], l[2])
-				if not k in out:
+			for l: Array in g.ground.buildings[h[0]].stuff:
+				var k: String = Loot.FINDS.get(l[5], "") if l.size() > 5 else ""
+				if k != "" and not k in out:
 					out.append(k)
 	for w: Dictionary in g._woods:
 		if not "wood" in out and near.call(w.at.x, w.at.z):
