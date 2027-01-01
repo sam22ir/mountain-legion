@@ -268,7 +268,7 @@ func _use_word(w: String) -> String:
 	if w == "uniform":
 		return Tr.t("take_off" if game.ruse.on else "wear")
 	var word: String = "hold_it" if Items.GUNS.has(w) else ("wear" if Items.WEAR.has(w) or w == "big_bag" else {"flask": "drink", "flask_empty": "fill", "rags": "heal", "medkit": "heal", "tent": "pitch", "letter": "read_it", "fuel": "pour",
-		"tripwire": "lay_it", "road_mine": "lay_it", "binoculars": "look_it"}.get(w, ""))
+		"tripwire": "lay_it", "road_mine": "lay_it", "binoculars": "look_it", "bait": "lay_it"}.get(w, ""))
 	return Tr.t(word) if word != "" else ""
 
 

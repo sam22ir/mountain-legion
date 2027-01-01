@@ -47,6 +47,19 @@ func think(delta: float) -> void:
 	low = false
 	_react = maxf(_react - delta, 0.0)
 	_think -= delta
+	if game is Land and (game as Land).wild:
+		var q := (game as Land).wild.bait_for(self)
+		if q.size():
+			# Meat on the ground: for as long as it lasts there is nothing else in the world.
+			notice = 0.0
+			_sniff = 0.0
+			trail = -1
+			if mood != Mood.POST:
+				_change(Mood.POST)
+			if walk_to(q.at, 4.5, delta, 0.9):
+				want = Vector3.ZERO
+				q.left -= delta
+			return
 	if _think <= 0.0:
 		_think = 0.15
 		_look(0.15)

@@ -178,7 +178,7 @@ func _pick() -> void:
 	foe = null
 	var best := 30.0
 	for p in game.people:
-		if not p.alive or p.side == side and not (p is Stranger and p.bond == "foe" and p.foe == game.hero):
+		if not p.alive or p is Beast or p.side == side and not (p is Stranger and p.bond == "foe" and p.foe == game.hero):
 			continue
 		var d := p.global_position.distance_to(global_position)
 		if d < best and game.seen(eye() if not low else global_position + Vector3(0, 1.6, 0), p):

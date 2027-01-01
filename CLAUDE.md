@@ -159,6 +159,11 @@
   `roadside.gd` (`Land.roadside`): one thing at a time beside a road (`DECK`): a wounded man (blood under him: `_bleed`), a trap (no blood, three men `hidden`), a broken truck (`Ride.broken`, 3 parts). The metas `lying` and `hidden` keep a `Stranger` still (`Stranger.think`); a paused `_physics_process` does not: `Game` wakes people itself.
   `LandHud.call_out` = a banner that becomes one line at the top while there is a fight. `Game.turn_to_fire` limits strangers too. No voices yet: `r_hurt`, `r_hurt2`, `r_pay`, `r_secret`, `r_trap`, `r_caught`. Sounds `steel`, `glint`: `tools/audio/make_small.py`.
 
+- 0.26 (1 Jan 2027): `beast.gd` (`Beast extends Person`, side OTHER, in the group "shootable"; `BeastFigure` = its body, moved by the shaders of the goats and the crows) and `wild.gd` (`Land.wild`: `LIVES` per region, `hear` distances, `skin`). Every new loop over `people` that looks for enemies must leave out `Beast`; it is aimed at only when nobody else is there.
+  The boar is not food: the land is North African and its people do not eat it. It gives `bait`, which holds dogs (`Wild.bait_for`, asked by `Dog.think`) and can be sold. Keep it so.
+  `fishing.gd` (`Land.fishing`: `spots` = piers, then both banks at `RIVER`; WAIT, BITE, REEL, REST) and `fish_view.gd` (the whole glass is one button; `LandHud.fishing()` hides the rest). `kitchen.gd` (`Land.kitchen`: `DISHES`, `DOES`, `meal` = until which hour each help lasts) and `cook_view.gd`.
+  Models: `build_places.py hare boar partridge_sit partridge_fly`, `build_items.py meat_raw bait roast fish_raw fish_grilled soup`, then import, `fix_textures.py`, `bake_land.gd`. Sounds `grunt`, `sizzle`: `make_small.py`.
+
 ## Check
 
 ```
@@ -176,6 +181,7 @@ godot --headless --fixed-fps 60 res://tests/ruse_test.tscn                  # un
 godot --headless --fixed-fps 60 res://tests/sites_test.tscn                 # fort, mill, cave, lighthouse, waterfall (-- only=fort,mill,cave,light,fall,keep)
 godot --headless --fixed-fps 60 res://tests/men_test.tscn                   # volunteers, trades, orders (-- only=join,trades,orders,keep)
 godot --headless --fixed-fps 60 res://tests/boss_test.tscn                  # the three officers and the roads (-- only=posts,hound,eye,wall,flight,search,hurt,trap,truck,store)
+godot --headless --fixed-fps 60 res://tests/wild_test.tscn                  # hunting, fishing, cooking (-- only=comes,creep,hare,covey,boar,bait,fish,cook,meals,save)
 godot --headless --fixed-fps 60 res://tests/rules.tscn                      # rules both games share (-- only=jump,butt,body,hunt,yield)
 godot --headless --fixed-fps 60 res://tests/feel.tscn                       # how he moves, shoots and sees, in numbers (-- feet eyes shots walls stumble)
 xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x720 --fixed-fps 30 res://tests/touch.tscn

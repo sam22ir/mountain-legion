@@ -1131,6 +1131,10 @@ func _mini() -> void:
 		var q := _mini_spot(p.global_position, at, k)
 		var off := (q - at).length()
 		var c := MapView.LEAF.lightened(0.15)
+		if p is Beast:
+			if not game.in_view(p.chest()):
+				continue
+			c = MapView.SAND
 		if p is Soldier:
 			var s := p as Soldier
 			var after := s.mood == Soldier.Mood.FIGHT and s.foe == game.hero

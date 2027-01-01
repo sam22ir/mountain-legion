@@ -349,6 +349,10 @@ func _land_signs() -> void:
 			var at := Vector3(t[1], t[2], t[3])
 			if chart.inked(at):
 				_add("well", at)
+		for i in g.fishing.spots.size():
+			# One sign for both banks.
+			if chart.inked(g.fishing.spots[i].at) and (i < g.ground.marks.piers.size() or i % 2 == g.ground.marks.piers.size() % 2):
+				_add("fish", g.fishing.spots[i].at, {"id": i})
 	for z: String in chart.places:
 		if not g.ground.zones.has(z):
 			continue
@@ -578,6 +582,8 @@ func _draw_sign(s: Dictionary, at: Vector2) -> void:
 			house_sign(self, at, s.state, clampf(metre() * 2.7, 4.0, 9.0))
 		"well":
 			_mark(at, "drink", WATER, 9.5)
+		"fish":
+			_mark(at, "fish", WATER, 9.5)
 		"trap":
 			_mark(at, "trap", LEAF.darkened(0.1), 11.0)
 		"place":

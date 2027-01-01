@@ -1082,6 +1082,75 @@ def dog():
     k.save("dog")
 
 
+def hare():
+    """Built as large as the dog, so that the same shader moves it, and shown at two fifths of that (beast.gd). Faces +Y."""
+    k = Kit(41)
+    c = "hare"
+    blob(k, (0, -0.16, 0.52), (0.19, 0.34, 0.23), c, Matrix.Rotation(0.22, 3, "X"), 5, 10, 1.0, 0.35)
+    blob(k, (0, 0.16, 0.55), (0.14, 0.24, 0.17), c, None, 4, 9, 1.0, 0.35)
+    k.tube([(0, 0.28, 0.60), (0, 0.38, 0.74)], [0.12, 0.10], c, 8)
+    blob(k, (0, 0.46, 0.80), (0.10, 0.17, 0.11), c, Matrix.Rotation(-0.25, 3, "X"), 4, 9, 1.05)
+    blob(k, (0, 0.61, 0.76), (0.05, 0.05, 0.05), "hare_pale", None, 3, 6, 0.9)
+    for s in (-1, 1):
+        for w in (-1, 1):
+            k.card((s * 0.055, 0.38, 0.88), (w * 0.045, 0.01, 0), (s * 0.05, -0.17, 0.36), c, shade=0.95)
+        blob(k, (s * 0.09, 0.50, 0.83), (0.018, 0.022, 0.022), "boar_dark", None, 3, 6, 0.2)
+        k.tube([(s * 0.10, 0.22, 0.48), (s * 0.10, 0.24, 0.20), (s * 0.10, 0.28, 0.0)], [0.06, 0.036, 0.034], c, 6, False, 0.85)
+        # The long feet it jumps with.
+        blob(k, (s * 0.15, -0.26, 0.40), (0.085, 0.19, 0.20), c, None, 4, 8, 0.95, 0.3)
+        k.tube([(s * 0.16, -0.38, 0.22), (s * 0.16, -0.34, 0.05), (s * 0.16, -0.08, 0.02)], [0.05, 0.045, 0.036], c, 6, False, 0.85)
+    blob(k, (0, -0.50, 0.55), (0.06, 0.07, 0.07), "hare_pale", None, 3, 7, 1.1)
+    k.save("hare")
+
+
+def boar():
+    """High in the shoulder, narrow behind, the head low. Faces +Y; the shader of the goats moves its legs."""
+    k = Kit(43)
+    c, d = "boar", "boar_dark"
+    blob(k, (0, 0.12, 0.60), (0.21, 0.36, 0.27), c, None, 5, 10, 1.0, 0.4)
+    blob(k, (0, -0.26, 0.56), (0.18, 0.32, 0.22), c, None, 5, 10, 0.95, 0.4)
+    k.tube([(0, 0.34, 0.62), (0, 0.52, 0.56), (0, 0.66, 0.50)], [0.19, 0.155, 0.12], c, 9)
+    k.tube([(0, 0.62, 0.51), (0, 0.80, 0.44), (0, 0.90, 0.41)], [0.115, 0.068, 0.058], c, 8, True)
+    blob(k, (0, 0.905, 0.41), (0.058, 0.018, 0.052), "hare_pale", None, 3, 8, 0.6)
+    # The bristles along its back.
+    for i in range(15):
+        y = 0.46 - i * 0.062
+        z = 0.72 + 0.155 * math.sin(max(0.0, min(1.0, (0.62 - y) / 0.95)) * math.pi) ** 0.7
+        for w in (-1, 1):
+            k.card((0, y, z - 0.03), (0, w * 0.05, 0), (k.r.uniform(-0.03, 0.03), -0.05, k.r.uniform(0.09, 0.13)), d, shade=0.9)
+    for s in (-1, 1):
+        for w in (-1, 1):
+            k.card((s * 0.10, 0.55, 0.66), (w * 0.045, 0.01, 0), (s * 0.06, -0.02, 0.13), d, shade=1.0)
+        k.tube([(s * 0.055, 0.80, 0.41), (s * 0.095, 0.83, 0.43), (s * 0.090, 0.84, 0.51)], [0.014, 0.012, 0.003], "horn", 5)
+        blob(k, (s * 0.085, 0.66, 0.565), (0.016, 0.018, 0.016), d, None, 3, 5, 0.2)
+        for y in (0.24, -0.38):
+            k.tube([(s * 0.12, y, 0.48), (s * 0.115, y + 0.01, 0.22), (s * 0.115, y, 0.0)], [0.085, 0.042, 0.036], d, 6, False, 0.9)
+    k.tube([(0, -0.56, 0.62), (0, -0.62, 0.44)], [0.018, 0.012], d, 4)
+    k.save("boar")
+
+
+def partridge(name, open_wings):
+    """A round bird of the fields; its wings are beaten by the shader of the crows."""
+    k = Kit(44)
+    blob(k, (0, 0, 0.13), (0.075, 0.13, 0.085), "partridge", None, 5, 9, 1.0, 0.25)
+    blob(k, (0, 0.07, 0.115), (0.058, 0.07, 0.065), "partridge_pale", None, 4, 8, 1.0)
+    k.tube([(0, 0.09, 0.17), (0, 0.115, 0.23)], [0.038, 0.030], "partridge", 7)
+    blob(k, (0, 0.125, 0.245), (0.032, 0.040, 0.032), "partridge", None, 3, 7)
+    k.tube([(0, 0.155, 0.243), (0, 0.185, 0.232)], [0.012, 0.003], "partridge_red", 4)
+    def both(pts, m="partridge", shade=0.95):
+        k.face([k.bm.verts.new(p) for p in pts], m, shade=shade)
+        k.face([k.bm.verts.new(p) for p in pts[::-1]], m, shade=shade)
+    both([Vector((-0.04, -0.10, 0.14)), Vector((-0.05, -0.19, 0.12)), Vector((0.05, -0.19, 0.12)), Vector((0.04, -0.10, 0.14))], "partridge_red", 0.7)
+    for s in (-1, 1):
+        if open_wings:
+            both([Vector((s * 0.05, 0.08, 0.17)), Vector((s * 0.18, 0.09, 0.17)), Vector((s * 0.18, -0.07, 0.17)), Vector((s * 0.05, -0.09, 0.17))][::s])
+            both([Vector((s * 0.18, 0.09, 0.17)), Vector((s * 0.29, 0.02, 0.17)), Vector((s * 0.28, -0.05, 0.17)), Vector((s * 0.18, -0.07, 0.17))][::s], "partridge_pale", 0.8)
+        else:
+            blob(k, (s * 0.062, -0.02, 0.145), (0.022, 0.115, 0.055), "partridge", None, 3, 7, 0.75)
+            k.tube([(s * 0.025, 0.0, 0.06), (s * 0.025, 0.015, 0.0)], 0.008, "partridge_red", 4)
+    k.save(name)
+
+
 def crow(name, open_wings):
     k = Kit(2)
     blob(k, (0, 0, 0.12), (0.055, 0.16, 0.06), "feather", None, 4, 7)
@@ -1165,7 +1234,7 @@ ALL = {
     "cactus_a": lambda n: cactus(n, 24, 3), "cactus_b": lambda n: cactus(n, 13, 8), "haystack": lambda n: haystack(), "woodpile": lambda n: woodpile(), "washing": lambda n: washing(),
     "cart": lambda n: cart(), "grave": lambda n: grave(), "mound": lambda n: mound(), "cairn": lambda n: cairn(), "pen": lambda n: pen(), "flower": lambda n: flower(),
     "dog": lambda n: dog(),
-    "goat_a": lambda n: goat(n, "goat_dark", 1), "goat_b": lambda n: goat(n, "goat_pale", 2), "crow_fly": lambda n: crow(n, True), "crow_sit": lambda n: crow(n, False),
+    "goat_a": lambda n: goat(n, "goat_dark", 1), "goat_b": lambda n: goat(n, "goat_pale", 2), "crow_fly": lambda n: crow(n, True), "crow_sit": lambda n: crow(n, False), "hare": lambda n: hare(), "boar": lambda n: boar(), "partridge_sit": lambda n: partridge(n, False), "partridge_fly": lambda n: partridge(n, True),
     "house_ruin_a": lambda n: house(n, 7.0, 5.5, 2.7, 0.55, 11, "burnt"),
     "house_ruin_b": lambda n: house(n, 5.5, 5.0, 2.6, 0.80, 23, "burnt"),
     "house_ruin_c": lambda n: house(n, 8.0, 5.0, 2.8, 0.35, 37, "burnt"),

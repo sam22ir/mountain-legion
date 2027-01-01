@@ -459,7 +459,8 @@ func _find_mark() -> void:
 		var d := to.length()
 		if d > (46.0 if gun == "scoped" else 30.0) or not game.on_screen(p):
 			continue
-		var k := d + rad_to_deg(forward().angle_to(to)) * 0.06 - (3.0 if p == was else 0.0)
+		# An animal only when nobody else is there.
+		var k := d + rad_to_deg(forward().angle_to(to)) * 0.06 - (3.0 if p == was else 0.0) + (40.0 if p is Beast else 0.0)
 		if k < best and game.seen(_tall(), p):
 			best = k
 			mark = p
@@ -502,7 +503,7 @@ func _aim(mouse: bool, delta: float) -> void:
 				room = 2.0 + 18.0 / maxf(d, 3.0)
 			elif lock:
 				room = 17.0 + 45.0 / maxf(d, 3.0)
-			var k := off / room + d * 0.01 - (0.25 if lock and p == locked else 0.0)
+			var k := off / room + d * 0.01 - (0.25 if lock and p == locked else 0.0) + (0.5 if p is Beast else 0.0)
 			# Only what the player can see: the eye follows the gun, so whoever is out there comes into the picture first.
 			if off < room and k < best and game.on_screen(p, 1.03 if p == locked else 0.97) and game.seen(_tall(), p):
 				best = k

@@ -330,6 +330,57 @@ func _ready() -> void:
 				if b.glint > 0.55:
 					break
 				await get_tree().create_timer(0.1).timeout
+	elif todo.begins_with("beasts"):
+		var i := 0
+		for k: String in ["hare", "boar", "partridge", "partridge", "hare"]:
+			var b := Beast.new()
+			b.kind = k
+			g._add(b, k, g.hero.global_position * Vector3(1, 0, 1) + Vector3(i * 1.5 - 3.2, 0, 1.3), 0.9)
+			await get_tree().physics_frame
+			b.process_mode = Node.PROCESS_MODE_DISABLED
+			if i == 3:
+				(b.figure as BeastFigure).fly()
+				b.position.y += 1.1
+			i += 1
+		var c := Camera3D.new()
+		c.fov = 30.0
+		add_child(c)
+		await get_tree().create_timer(1.5).timeout
+		c.global_position = g.hero.global_position + Vector3(0, 3.6, 7.5)
+		c.look_at(g.hero.global_position + Vector3(0, 0.4, 0.8))
+		g.hud.visible = false
+		c.make_current()
+	elif todo.begins_with("hunt"):
+		g.wild.set_down(todo.get_slice(":", 1), g.hero.global_position + Vector3(3, 0, -7))
+		g.hero.low = true
+		await get_tree().create_timer(2.0).timeout
+		for b: Beast in g.wild.herd:
+			b.fear = 0.22
+	elif todo.begins_with("fish"):
+		var i := int(todo.get_slice(":", 1))
+		g.hero.global_position = g.fishing.spots[i].at + Vector3(0, 0.1, 0)
+		g.land.settle(g.hero.global_position)
+		await get_tree().create_timer(2.0).timeout
+		for q in g.people.duplicate():
+			if q != g.hero:
+				g._put_away(q)
+		g.fishing.start(i)
+		await get_tree().create_timer(0.8).timeout
+		if todo.ends_with("bite"):
+			g.fishing.phase = Fishing.BITE
+			g.fishing._t = 9.0
+		elif not todo.ends_with("wait"):
+			g.fishing._hook()
+			g.fishing.out = 0.5
+			g.fishing.pull = true
+	elif todo == "cook":
+		g.camp = {"at": g.data.on_ground(g.hero.global_position + Vector3(0, 0, -3)), "yaw": 0.0, "chest": Bag.make(28, [["wood", 5]]), "built": [], "guards": []}
+		g._raise_camp()
+		g.pack.add("meat_raw", 2)
+		g.pack.add("fish_raw", 1)
+		g.kitchen.meal = {"mend": g.clock + 6.0}
+		await get_tree().create_timer(0.6).timeout
+		g.glass.open_cook()
 	elif todo.begins_with("poses"):
 		var i := 0
 		for c: String in ["sit", "tired", "sit_loop", "lie"]:

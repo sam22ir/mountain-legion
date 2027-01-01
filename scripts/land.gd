@@ -109,6 +109,10 @@ var men: Men
 ## The three officers with a name, and what waits beside the roads.
 var officers: Officers
 var roadside: Roadside
+## Game to shoot, a fire to cook on, and the fish at the piers.
+var wild: Wild
+var kitchen: Kitchen
+var fishing: Fishing
 ## Woodpiles and crates that can be broken up, and the one at hand: {at, id, n}.
 var _woods: Array[Dictionary] = []
 var _wood := {}
@@ -256,6 +260,18 @@ func _people(saved: Dictionary) -> void:
 	roadside.g = self
 	add_child(roadside)
 	roadside.back(saved.get("roadside", {}))
+	wild = Wild.new()
+	wild.g = self
+	add_child(wild)
+	kitchen = Kitchen.new()
+	kitchen.g = self
+	add_child(kitchen)
+	kitchen.back(saved.get("kitchen", {}))
+	fishing = Fishing.new()
+	fishing.g = self
+	add_child(fishing)
+	fishing.back(saved.get("fishing", {}))
+	fishing.find()
 	for z: String in _flags:
 		_banner(z)
 	for w: String in ["woodpile", "crate_wood"]:
@@ -1592,6 +1608,7 @@ func use(what: String) -> bool:
 		hero.busy = 1.0
 		hero.figure.play_upper("interact", 1.2)
 		Sfx.at("drink" if what == "flask" else "eat", hero.global_position + Vector3.UP, -2.0)
+		kitchen.eaten(what)
 		return true
 	match what:
 		"rags":
@@ -1614,6 +1631,8 @@ func use(what: String) -> bool:
 			return ruse.change()
 		"tripwire", "road_mine":
 			return traps.lay(what)
+		"bait":
+			return wild.lay_bait()
 		"binoculars":
 			scout.toggle()
 			return scout.on
@@ -1817,7 +1836,7 @@ func _strike_camp() -> void:
 
 func _sleep() -> void:
 	for p in people:
-		if p.alive and p.side != hero.side and p.global_position.distance_to(hero.global_position) < 45.0:
+		if p.alive and p.side != hero.side and not p is Beast and p.global_position.distance_to(hero.global_position) < 45.0:
 			hud.toast(Tr.t("no_sleep"))
 			return
 	talking = true
@@ -2091,13 +2110,14 @@ func _live(dt: float) -> void:
 	men.tick(dt)
 	officers.tick(dt)
 	roadside.tick(dt)
+	wild.tick(dt)
 	_wood = {}
 	for w in _woods:
 		if absf(w.at.x - hero.global_position.x) < 2.6 and Vector2(w.at.x - hero.global_position.x, w.at.z - hero.global_position.z).length() < 2.3 and not emptied.has(w.id):
 			_wood = w
 	_villagers()
 	var run := hero.speed_flat() > 5.0 and riding == null
-	food = maxf(food - dt * 100.0 / 2300.0 * (1.5 if run else 1.0), 0.0)
+	food = maxf(food - dt * 100.0 / 2300.0 * (1.5 if run else 1.0) * (0.5 if kitchen.has("full") else 1.0), 0.0)
 	water = maxf(water - dt * 100.0 / 1650.0 * (1.7 if run else 1.0), 0.0)
 	var goal := 100.0
 	var h := hero.global_position
@@ -2110,6 +2130,9 @@ func _live(dt: float) -> void:
 			goal = minf(goal, 70.0 if worn.has("coat_thick") else (58.0 if worn.has("coat") else 30.0))
 		if ground.wet_at(h):
 			goal = minf(goal, 45.0 if land.gloom < 0.5 else 0.0)
+		if kitchen.has("warm"):
+			# A hot meal inside him.
+			goal = maxf(goal, 78.0)
 	warm = move_toward(warm, goal, dt * (3.0 if goal > warm else 0.55))
 	hero.tired = food <= 0.0 or water <= 0.0 or warm < 12.0
 	var lose := 0.0
@@ -2135,8 +2158,8 @@ func _live(dt: float) -> void:
 			if riding:
 				_get_off_dead()
 			hero._fall(hero.global_position + hero.forward(), null)
-	elif food > 45.0 and water > 45.0 and warm > 40.0 and hero._calm > 8.0 and hero.hp < hero.max_hp:
-		hero.hp = minf(hero.hp + 0.5 * dt, hero.max_hp)
+	elif food > 45.0 and water > 45.0 and warm > 40.0 and hero._calm > (4.0 if kitchen.has("mend") else 8.0) and hero.hp < hero.max_hp:
+		hero.hp = minf(hero.hp + (1.6 if kitchen.has("mend") else 0.5) * dt, hero.max_hp)
 	for w: Array in [["food", food, "h_food"], ["water", water, "h_water"], ["warm", warm, "h_cold"]]:
 		if w[1] < 26.0:
 			hint(w[2])
@@ -2197,6 +2220,8 @@ func struck(by: Person) -> void:
 		killer = (by as Stranger).called
 	elif by is Soldier:
 		killer = Tr.t("k_army")
+	elif by is Beast:
+		killer = Tr.t("k_boar")
 	else:
 		killer = ""
 
@@ -2286,6 +2311,10 @@ func _story_action(h: Vector3) -> Dictionary:
 	if trap.size() and not hunted():
 		return {"key": "do_trap", "do": traps.lift.bind(trap)}
 	var hurt := roadside.at_hand(h)
+	if hurt.is_empty():
+		hurt = wild.at_hand(h)
+	if hurt.is_empty():
+		hurt = fishing.at_hand(h)
 	if hurt.size():
 		return hurt
 	for q in piles:
@@ -2298,6 +2327,8 @@ func _story_action(h: Vector3) -> Dictionary:
 	var here := sites.at_hand(h)
 	if here.size():
 		return here
+	if kitchen.at_fire():
+		return {"key": "do_cook", "icon": "cook", "do": func() -> void: glass.open_cook()}
 	var box := search.near(h)
 	var into := {}
 	if box.size() and not search.opened() and (search.fresh(box.id) or not search.stores[box.id].bag.empty()):
@@ -2515,6 +2546,9 @@ func _watch(delta: float) -> void:
 
 
 func _on_died(p: Person) -> void:
+	if p is Beast:
+		wild.fell(p)
+		return
 	fx.stain(p.global_position + p.forward() * -0.2)
 	Sfx.at("death", p.global_position, -4.0)
 	get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
@@ -2840,6 +2874,8 @@ func _store(dead: bool, won := false) -> void:
 	d["front"] = front.keep()
 	d["officers"] = officers.keep()
 	d["roadside"] = roadside.keep()
+	d["kitchen"] = kitchen.keep()
+	d["fishing"] = fishing.keep()
 	d["stores"] = search.keep()
 	d["unlocked"] = search.unlocked
 	d["seen_locks"] = search.seen_locks
@@ -2886,6 +2922,11 @@ func _warm_more(at: Vector3) -> Array[Node3D]:
 		var m := MeshInstance3D.new()
 		m.mesh = LandStage.mesh_of(w)
 		out.append(m)
+	for w: String in Beast.KINDS:
+		var f := BeastFigure.new(w)
+		out.append(f)
+		if f.wings:
+			f.wings.visible = true
 	# What rain and a blown-up mast are drawn with.
 	var drop := MeshInstance3D.new()
 	drop.mesh = weather._drops.mesh

@@ -252,7 +252,7 @@ func _look(dt: float) -> void:
 	var best := 0.0
 	var who_seen: Person = null
 	for p in game.people:
-		if p.side == side or not p.alive or not p.is_in_group("shootable"):
+		if p.side == side or not p.alive or p is Beast or not p.is_in_group("shootable"):
 			continue
 		if p is Comrade and not (p as Comrade).fighting:
 			continue
@@ -396,7 +396,7 @@ func _do_fight(delta: float) -> void:
 	if foe and not foe.alive:
 		foe = null
 		for p in game.people:
-			if p.side != side and p.alive and p.is_in_group("shootable") and p.global_position.distance_to(global_position) < 30.0 and (p is Hero or (p as Comrade).fighting):
+			if p.side != side and p.alive and not p is Beast and p.is_in_group("shootable") and p.global_position.distance_to(global_position) < 30.0 and (p is Hero or (p as Comrade).fighting):
 				foe = p
 		if foe == null:
 			_change(Mood.SEARCH)

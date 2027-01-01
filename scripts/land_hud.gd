@@ -61,6 +61,44 @@ func open_camp() -> void:
 	Sfx.ui("zip")
 
 
+func open_cook() -> void:
+	if bag_open() or land.kitchen.fire() == Vector3.INF and not _by_camp():
+		return
+	_wheel = false
+	_let_go()
+	view = CookView.new()
+	view.game = land
+	add_child(view)
+	Sfx.ui("zip")
+
+
+func _by_camp() -> bool:
+	return land.camp.size() > 0 and land.camp.at.distance_to(land.hero.global_position) < 6.0
+
+
+var _fish: FishView
+func fish(on: bool) -> void:
+	_wheel = false
+	_let_go()
+	if is_instance_valid(_fish):
+		_fish.queue_free()
+		_fish = null
+	_bag_t = _time
+	if on:
+		_fish = FishView.new()
+		_fish.game = land
+		add_child(_fish)
+
+
+func fish_say(key: String) -> void:
+	if is_instance_valid(_fish):
+		_fish.say(key)
+
+
+func fishing() -> bool:
+	return is_instance_valid(_fish)
+
+
 func bag_open() -> bool:
 	return view != null and is_instance_valid(view) and not view.is_queued_for_deletion()
 
@@ -150,6 +188,10 @@ func _input(event: InputEvent) -> void:
 			view.do("close")
 			get_viewport().set_input_as_handled()
 		return
+	if fishing():
+		if _fish.hear(event):
+			get_viewport().set_input_as_handled()
+		return
 	if land.search.opened():
 		var v := land.search.view
 		if event is InputEventScreenTouch and event.pressed and v.has(event.position):
@@ -225,7 +267,7 @@ func _say(key: String) -> void:
 
 
 func _controls(delta: float) -> void:
-	if bag_open() or reading:
+	if bag_open() or reading or fishing():
 		game.hero.stick = Vector2.ZERO
 		game.hero.aim_stick = Vector2.ZERO
 		game.hero.trigger = false
@@ -253,7 +295,7 @@ func _process(delta: float) -> void:
 	if _glass_k > 0.0 or _glass and _glass.visible:
 		_through_glass()
 	for n: String in _parts:
-		_parts[n].node.visible = not bag_open()
+		_parts[n].node.visible = not bag_open() and not fishing()
 	_title_t = maxf(_title_t - delta, 0.0)
 	_where_t = maxf(_where_t - delta, 0.0)
 	_wheel_t += delta
@@ -265,7 +307,7 @@ func _draw() -> void:
 	if land == null or land.hero == null or not is_instance_valid(game) or size.y < 300.0:
 		return
 	_on = self
-	if game.hero.alive and not bag_open():
+	if game.hero.alive and not bag_open() and not fishing():
 		_marked()
 		if land.scout.on:
 			_glass_words()
@@ -274,6 +316,7 @@ func _draw() -> void:
 			_men()
 			_box_marks()
 			_trap_marks()
+			_fish_marks()
 		_people_marks()
 		if land.riding:
 			_dial()
@@ -338,6 +381,19 @@ func _marked() -> void:
 			_icon(what, at + Vector2(0, -20), 17.0, Color(Look.BONE, a))
 
 
+## Where fish bite.
+func _fish_marks() -> void:
+	if land.fought():
+		return
+	for q in land.fishing.spots:
+		var d: float = q.at.distance_to(game.hero.global_position)
+		if d > 17.0 or d < Fishing.NEAR or not game.in_view(q.at, 0.97):
+			continue
+		var at := _to_screen(q.at + Vector3(0, 0.6, 0))
+		_on.draw_circle(at, 14.0, Color(INK, 0.66), true, -1.0, true)
+		_icon("fish", at, 20.0, PAPER)
+
+
 ## His own traps, so that he finds them again.
 func _trap_marks() -> void:
 	for q in land.traps.all:
@@ -359,6 +415,9 @@ func _needs() -> void:
 		var bad := v < 26.0
 		var beat := 0.7 + 0.3 * sin(_time * 6.0) if bad else 1.0
 		var c := Color(Look.SIGNAL.lightened(0.1), beat) if bad else Look.BONE
+		# Green while a good meal still helps.
+		if not bad and land.kitchen.has({"food": "full", "cold": "warm", "drink": ""}[list[i][0]]):
+			c = Look.FRIEND
 		_plate(r, DEEP)
 		_icon(list[i][0], Vector2(r.get_center().x, r.position.y + 25.0), 23.0, c)
 		Look.gauge(_on, Rect2(r.position.x + 7.0, r.end.y - 16.0, r.size.x - 14.0, 6.0), v / 100.0, c, 0, 0.0)
@@ -390,6 +449,20 @@ func _box_marks() -> void:
 		var line := PackedVector2Array([p + Vector2(0, -8), p + Vector2(6, 0), p + Vector2(0, 8), p + Vector2(-6, 0), p + Vector2(0, -8)])
 		_on.draw_polyline(line, Color(INK, 0.65), 5.0, true)
 		_on.draw_polyline(line, PAPER, 1.9, true)
+
+
+## What it has heard of him: the ring fills, and it is gone.
+func _ears(b: Beast) -> void:
+	if not game.in_view(b.chest(), 0.99) or b.mood == Beast.Mood.FLEE:
+		return
+	var at := _to_screen(b.global_position + Vector3(0, b.tall() + 0.45, 0))
+	if b.mood == Beast.Mood.CHARGE:
+		_alarm(at, 0.9)
+		return
+	if b.fear < 0.04:
+		return
+	_on.draw_circle(at, 12.0, Color(INK, 0.7), true, -1.0, true)
+	_on.draw_arc(at, 9.5, -PI * 0.5, -PI * 0.5 + TAU * b.fear, 24, PAPER.lerp(Look.GOAL, b.fear), 3.2, true)
 
 
 ## His name, what is left of him, and the light in the marksman's glass.
@@ -429,6 +502,9 @@ func _people_marks() -> void:
 				_bubble(at + Vector2(0, -24), p.words, minf(p.words_t * 2.0, 1.0), PAPER)
 		if p.has_meta("called") and game.in_view(p.chest(), 0.97):
 			_text(_to_screen(p.global_position + Vector3(0, p.tall() + 0.55, 0)), str(p.get_meta("called")), 17, Look.FRIEND, HORIZONTAL_ALIGNMENT_CENTER, -1, true)
+		if p is Beast:
+			_ears(p)
+			continue
 		if p is Officer and game.in_view(p.chest(), 0.99):
 			_officer(p)
 		if p is Stranger:

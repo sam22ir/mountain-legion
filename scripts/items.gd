@@ -41,6 +41,12 @@ const LIST := {
 	"binoculars": {"model": "it_binoculars", "size": 1.5, "stack": 1},
 	"tripwire": {"model": "it_tripwire", "size": 1.1, "stack": 2},
 	"road_mine": {"model": "it_road_mine", "size": 1.0, "stack": 1},
+	"meat_raw": {"model": "it_meat_raw", "size": 1.2, "stack": 4},
+	"bait": {"model": "it_bait", "size": 1.1, "stack": 4},
+	"fish_raw": {"model": "it_fish_raw", "size": 1.1, "stack": 6},
+	"roast": {"model": "it_roast", "size": 1.1, "stack": 3, "food": 62, "water": -4},
+	"fish_grilled": {"model": "it_fish_grilled", "size": 1.1, "stack": 3, "food": 44, "water": -2},
+	"soup": {"model": "it_soup", "size": 1.1, "stack": 1, "food": 85, "water": 45},
 }
 ## What he puts on as soon as he finds it, if he has none yet.
 const WEAR := ["coat", "coat_thick", "boots", "knife"]
@@ -48,7 +54,8 @@ const GUNS := ["rifle", "pistol", "smg", "lmg", "scoped", "silent"]
 ## What one of it is worth in a swap: a loaf is three.
 const WORTH := {"bread": 3.0, "can": 5.0, "dates": 3.0, "flask": 4.0, "flask_empty": 1.0, "rags": 2.0, "medkit": 14.0, "rounds": 0.5, "rounds_smg": 0.2, "grenade": 6.0, "fuel": 9.0, "wood": 1.0, "scrap": 2.0, "charge": 16.0, "army_map": 6.0, "tent": 8.0, "coat": 8.0,
 	"big_bag": 14.0, "rifle": 12.0, "pistol": 6.0, "smg": 22.0, "lmg": 45.0, "coat_thick": 18.0, "boots": 12.0, "knife": 10.0, "keys": 8.0, "crowbar": 9.0, "gun_parts": 18.0, "cigarettes": 1.5, "gold": 14.0, "letter": 6.0,
-	"uniform": 14.0, "binoculars": 15.0, "tripwire": 9.0, "road_mine": 20.0, "scoped": 55.0, "silent": 40.0}
+	"uniform": 14.0, "binoculars": 15.0, "tripwire": 9.0, "road_mine": 20.0, "scoped": 55.0, "silent": 40.0,
+	"bait": 4.0, "meat_raw": 3.0, "fish_raw": 2.0, "roast": 7.0, "fish_grilled": 5.0, "soup": 12.0}
 ## What goes into the hidden pocket, and how much of it.
 const SMALL := {"bread": 1, "dates": 1, "rags": 2, "medkit": 1, "grenade": 1, "rounds": 10, "rounds_smg": 32, "gold": 10, "keys": 5, "cigarettes": 10, "gun_parts": 1, "letter": 1}
 ## Which rounds go in which gun.

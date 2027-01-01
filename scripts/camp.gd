@@ -234,7 +234,7 @@ func morning() -> void:
 		return
 	for q: Dictionary in guards().duplicate():
 		var ate := false
-		for w: String in ["bread", "dates", "can"]:
+		for w: String in ["fish_grilled", "roast", "bread", "dates", "can"]:
 			if g.camp.chest.take(w, 1):
 				ate = true
 				break

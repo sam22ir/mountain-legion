@@ -520,6 +520,10 @@ func _tell(s: Dictionary, box: Control) -> Array:
 		"trap":
 			_fact(box, "trap", Tr.t("m_trap_" + s.trap.kind))
 			return [Items.label(Traps.THING[s.trap.kind]), Tr.t("legend_trap"), Look.FRIEND]
+		"fish":
+			_fact(box, "fish", Tr.t("m_fish_left") % (game as Land).fishing._left(s.id))
+			_danger_here(s.at, box)
+			return [Tr.t("m_fish"), "", Look.ASH]
 		"well":
 			_fact(box, "drink", Tr.t("m_well_sub"))
 			_danger_here(s.at, box)

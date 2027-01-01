@@ -99,6 +99,7 @@ func _draw() -> void:
 	# Below: the night, and leaving.
 	var foot := size.y - 82.0
 	_key(Rect2(x0, foot, 220, 52), Tr.t("do_pack"), "strike")
+	_key(Rect2(x0 + 234, foot, 220, 52), Tr.t("do_cook"), "cook", game.kitchen.raw(), "cook")
 	if game.land.gloom > 0.35:
 		_key(Rect2(x1 + wide - 250, foot, 250, 52), Tr.t("do_sleep"), "sleep", true, "sleep")
 
@@ -128,6 +129,9 @@ func do(what: String) -> void:
 			c.make(int(what.get_slice(":", 1)))
 		"guard":
 			c.post_man(c.willing())
+		"cook":
+			queue_free()
+			game.glass.open_cook.call_deferred()
 		"sleep":
 			queue_free()
 			game._sleep()

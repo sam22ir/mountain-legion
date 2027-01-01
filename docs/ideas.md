@@ -51,5 +51,5 @@ DONE in 0.23: landmarks, a better river, fuller empty stretches, villages that d
 1. 0.23 places worth finding, the fort as a prison. DONE
 2. 0.24 his men: recruits from free villages, roles (medic, scout, gunner), "Attack together", "Cover me". DONE
 3. 0.25 three officers with a name who come back, and road surprises. DONE
-4. 0.26 hunting, fishing, cooking.
+4. 0.26 hunting, fishing, cooking. DONE
 5. Playing with a friend and a microphone: only after a long talk with him. Do not start it.

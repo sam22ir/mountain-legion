@@ -33,6 +33,7 @@ a poor and quiet corner for new players; loners live from smuggling.
      a lighthouse to look out from; ten shepherds' huts, two fords, five villages that no longer look alike.
    - DONE in 0.24: his men: volunteers in free villages, medic, scout and gunner, up to five of them, "attack together", "cover me", "hold fire".
    - DONE in 0.25: three officers with a name and a habit (hunter in Tizi, marksman at the airfield, heavy man in Bahra); who escapes comes back stronger; beside the roads: wounded men, false ones, broken-down trucks.
+   - DONE in 0.26: hares, partridges and boars to hunt; fishing at the piers and at five places of the river; roast meat, grilled fish and soup at his own fire, each with a help of its own. Boar is not eaten: it is bait for dogs.
 2. Two to four phones together, with the microphone.
 3. A server for 20 players, saved characters.
 4. The map grows to 2 x 2 km with the city.

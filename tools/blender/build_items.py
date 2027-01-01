@@ -888,6 +888,153 @@ def binoculars():
     rope([(-0.066, 0.030, 0.045), (-0.100, 0.060, 0.010), (-0.080, 0.125, 0.006), (0.0, 0.150, 0.005), (0.095, 0.130, 0.006), (0.125, 0.060, 0.006), (0.100, 0.0, 0.008), (0.066, 0.030, 0.045)], 0.0042, LEATHER(), 6)
 
 
+def _leg(meat, bone, fat, at=(0, 0, 0), rot=(0, 0, 0), k=1.0, seed=1.0):
+    """A joint with its bone sticking out, lying along y."""
+    prof = [(0, -0.088), (0.020, -0.087), (0.040, -0.076), (0.052, -0.052), (0.054, -0.022), (0.045, 0.010), (0.031, 0.040), (0.021, 0.062), (0.017, 0.074), (0.010, 0.077), (0, 0.077)]
+    turn = Matrix.Translation(at) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Scale(k, 4)
+    o = lathe(prof, meat, 20)
+    for v in o.data.vertices:
+        v.co += v.co.normalized() * noise.noise(v.co * 24 + Vector((seed, 0, 0))) * 0.008
+        v.co.x *= 1.12
+    o.matrix_world = turn
+    b = lathe([(0, 0.066), (0.0075, 0.066), (0.0070, 0.104), (0.0105, 0.110), (0.0120, 0.117), (0.0085, 0.123), (0, 0.121)], bone, 12)
+    b.matrix_world = turn
+    if fat:
+        f = rope([(0.030 * math.sin(i * 0.5), 0.030 + 0.012 * math.cos(i * 0.9), -0.075 + i * 0.016) for i in range(8)], 0.0065, fat, 6)
+        f.matrix_world = turn
+    return o
+
+
+def _cloth(m, size=0.24, seed=3.0):
+    bm = bmesh.new()
+    n = 18
+    g = [[bm.verts.new(((i / n - 0.5) * size, (j / n - 0.5) * size, 0.004 + abs(noise.noise(Vector((i * 0.33, j * 0.33, seed)))) * 0.020 * (0.35 + max(abs(i / n - 0.5), abs(j / n - 0.5)) * 1.7))) for j in range(n + 1)] for i in range(n + 1)]
+    for i in range(n):
+        for j in range(n):
+            bm.faces.new((g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1])).smooth = True
+    me = bpy.data.meshes.new("cl"); bm.to_mesh(me); bm.free()
+    return obj("cl", me, m)
+
+
+def meat_raw():
+    red = surface("raw", (0.42, 0.07, 0.06), (0.66, 0.17, 0.14), 0.35, 0, 26, bump=0.35, grain=2, spots=((0.80, 0.56, 0.48), 16, 0.36))
+    bone = surface("bone", (0.72, 0.64, 0.50), (0.90, 0.84, 0.72), 0.5, 0, 40, bump=0.1)
+    fat = surface("fat", (0.80, 0.66, 0.54), (0.92, 0.82, 0.70), 0.4, 0, 30, bump=0.2)
+    _cloth(surface("linen", (0.62, 0.57, 0.46), (0.76, 0.71, 0.60), 0.95, 0, 14, bump=0.3, weave=140))
+    _leg(red, bone, fat, (-0.022, -0.005, 0.058), (0.05, 0, 0.45), 1.0, 1)
+    _leg(red, bone, fat, (0.050, -0.030, 0.050), (0.0, 0, -0.35), 0.82, 6)
+
+
+def bait():
+    """A shoulder of boar with the skin still on it."""
+    red = surface("raw", (0.30, 0.045, 0.045), (0.52, 0.11, 0.10), 0.35, 0, 26, bump=0.35, grain=2, spots=((0.72, 0.50, 0.42), 16, 0.34))
+    hide = surface("hide", (0.055, 0.042, 0.035), (0.17, 0.13, 0.10), 0.95, 0, 120, bump=1.0, grain=1)
+    bone = surface("bone", (0.72, 0.64, 0.50), (0.90, 0.84, 0.72), 0.5, 0, 40, bump=0.1)
+    _leg(red, bone, None, (0, 0, 0.060), (0.03, 0, 0.5), 1.25, 4)
+    soft((0.150, 0.200, 0.040), hide, (0.008, 0.012, 0.094), (0.05, 0.10, 0.5), 0.25, 2, 0.85, 6)
+    rope([(-0.085, 0.02, 0.04), (-0.05, 0.02, 0.122), (0.03, 0.0, 0.128), (0.09, -0.02, 0.05), (0.03, -0.01, 0.002), (-0.05, 0.01, 0.002), (-0.085, 0.02, 0.04)], 0.0045, ROPE(), 6)
+
+
+def roast():
+    brown = surface("roast", (0.20, 0.09, 0.035), (0.52, 0.26, 0.10), 0.30, 0, 22, bump=0.6, spots=((0.09, 0.035, 0.015), 15, 0.42), worn=(0.68, 0.38, 0.16))
+    bone = surface("bone", (0.62, 0.50, 0.34), (0.84, 0.74, 0.56), 0.5, 0, 40, bump=0.1)
+    w = WOOD(0)
+    # A board with the marks of many knives.
+    box((0.27, 0.19, 0.014), w, (0, 0, 0.007), bevel=0.005)
+    _leg(brown, bone, None, (-0.040, 0.0, 0.066), (0.05, 0, 0.55), 1.0, 2)
+    _leg(brown, bone, None, (0.046, -0.022, 0.060), (0.0, 0, -0.25), 0.84, 9)
+    leaf = surface("mint", (0.12, 0.26, 0.07), (0.28, 0.46, 0.14), 0.7, 0, 60, bump=0.3)
+    for i in range(7):
+        a = i * 2.4
+        soft((0.030, 0.017, 0.004), leaf, (0.085 + 0.016 * math.cos(a), 0.052 + 0.016 * math.sin(a), 0.018 + 0.003 * (i % 3)), (0.3 * math.sin(a), 0.3, a), 0.1, i, 0.9, 3)
+
+
+def _fish(skin, belly, fin, eye, at, rot, k=1.0):
+    """Lies on its side along y, the head forward."""
+    turn = Matrix.Translation(at) @ Matrix.Rotation(rot, 4, "Z") @ Matrix.Scale(k, 4)
+    out = []
+    prof = [(0.0, 0.115), (0.010, 0.108), (0.021, 0.090), (0.029, 0.062), (0.032, 0.030), (0.029, -0.004), (0.022, -0.040), (0.013, -0.072), (0.0075, -0.092), (0.0, -0.094)]
+    bm = bmesh.new()
+    n = 18
+    rows = []
+    for r, y in prof:
+        rows.append([bm.verts.new((math.cos(math.tau * i / n) * r, y, 0.016 + math.sin(math.tau * i / n) * r * 0.46)) for i in range(n)] if r > 0 else [bm.verts.new((0, y, 0.016))])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            q = list(dict.fromkeys([a[i % len(a)], a[j % len(a)], b[j % len(b)], b[i % len(b)]]))
+            f = bm.faces.new(q); f.smooth = True
+            # The belly is the side towards +x.
+            f.material_index = 1 if sum(v.co.x for v in q) / len(q) > max(v.co.x for v in rows[4]) * 0.42 else 0
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("f"); bm.to_mesh(me); bm.free()
+    me.materials.append(skin); me.materials.append(belly)
+    out.append(obj("f", me))
+    out.append(plate_flat([(0.0, -0.084), (0.034, -0.132), (0.012, -0.120), (0.0, -0.112), (-0.012, -0.120), (-0.034, -0.132)], 0.004, fin, 0.016))
+    out.append(plate_flat([(-0.026, 0.045), (-0.044, 0.018), (-0.036, -0.010), (-0.022, -0.022)], 0.003, fin, 0.016))
+    out.append(plate_flat([(0.012, 0.050), (0.034, 0.026), (0.020, 0.020)], 0.003, fin, 0.032))
+    out.append(lathe([(0, 0), (0.0052, 0), (0.0040, 0.0022), (0, 0.003)], eye, 10, (-0.004, 0.092, 0.0245)))
+    for o in out:
+        o.matrix_world = turn @ o.matrix_world
+    return out
+
+
+def plate_flat(pts, thick, m, z):
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y, z - thick / 2)) for x, y in pts]
+    b = [bm.verts.new((x, y, z + thick / 2)) for x, y in pts]
+    bm.faces.new(a[::-1]); bm.faces.new(b)
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("p"); bm.to_mesh(me); bm.free()
+    return obj("p", me, m)
+
+
+def fish_raw():
+    back = surface("scales", (0.17, 0.25, 0.30), (0.36, 0.46, 0.50), 0.28, 0.35, 26, bump=0.35, weave=120)
+    belly = surface("belly", (0.70, 0.73, 0.70), (0.88, 0.89, 0.85), 0.28, 0.35, 26, bump=0.2, weave=120)
+    fin = surface("fin", (0.30, 0.28, 0.24), (0.52, 0.47, 0.38), 0.5, 0, 60, bump=0.3, grain=1)
+    eye = surface("eye", (0.02, 0.02, 0.02), (0.06, 0.05, 0.04), 0.15, 0, 10, bump=0)
+    for at, rot, k in (((-0.052, 0.004, 0), 0.10, 1.0), ((0.008, -0.004, 0.003), -0.04, 1.08), ((0.066, 0.010, 0), -0.16, 0.92)):
+        _fish(back, belly, fin, eye, at, rot, k)
+    # The string they hang on.
+    rope([(-0.066, 0.106, 0.030), (-0.030, 0.150, 0.010), (0.012, 0.116, 0.036), (0.052, 0.150, 0.010), (0.080, 0.104, 0.030), (0.112, 0.150, 0.005), (0.080, 0.185, 0.005)], 0.0030, ROPE(), 6)
+
+
+def fish_grilled():
+    skin = surface("charred", (0.22, 0.12, 0.05), (0.62, 0.38, 0.15), 0.42, 0, 24, bump=0.6, stripes=((0.05, 0.025, 0.012), 14, 1), weave=110)
+    gold_ = surface("crisp", (0.58, 0.36, 0.14), (0.82, 0.60, 0.29), 0.42, 0, 24, bump=0.5, stripes=((0.07, 0.035, 0.015), 14, 1))
+    fin = surface("burnt", (0.05, 0.03, 0.02), (0.20, 0.11, 0.05), 0.7, 0, 60, bump=0.3)
+    eye = surface("white", (0.70, 0.66, 0.56), (0.84, 0.80, 0.70), 0.5, 0, 10, bump=0)
+    tin = surface("plate", (0.55, 0.56, 0.55), (0.72, 0.73, 0.71), 0.36, 0.7, 30, bump=0.08, spots=((0.34, 0.33, 0.31), 24, 0.36))
+    lathe([(0, 0.006), (0.105, 0.006), (0.122, 0.014), (0.140, 0.019), (0.143, 0.016), (0.126, 0.009), (0.108, 0.0), (0, 0.0)], tin, 34)
+    for at, rot, k in (((-0.034, 0.004, 0.006), 0.42, 0.96), ((0.036, -0.004, 0.006), 0.34, 1.0)):
+        _fish(skin, gold_, fin, eye, at, rot, k)
+    lemon = surface("lemon", (0.86, 0.70, 0.16), (0.95, 0.84, 0.34), 0.4, 0, 60, bump=0.3)
+    lathe([(0, 0), (0.020, 0), (0.0205, 0.006), (0.015, 0.016), (0, 0.021)], lemon, 16, (0.082, 0.066, 0.012), (0.3, 0, 0))
+
+
+def soup():
+    tin = surface("pot", (0.13, 0.13, 0.13), (0.34, 0.33, 0.31), 0.55, 0.55, 26, bump=0.2, spots=((0.05, 0.05, 0.05), 12, 0.50), worn=(0.62, 0.61, 0.58))
+    broth = surface("broth", (0.46, 0.20, 0.06), (0.66, 0.35, 0.12), 0.18, 0, 14, bump=0.2)
+    meat = surface("bits", (0.26, 0.13, 0.07), (0.44, 0.24, 0.13), 0.5, 0, 50, bump=0.4)
+    root = surface("carrot", (0.80, 0.36, 0.08), (0.92, 0.52, 0.16), 0.4, 0, 50, bump=0.2)
+    leaf = surface("mint", (0.12, 0.28, 0.07), (0.30, 0.48, 0.14), 0.6, 0, 60, bump=0.3)
+    lathe([(0, 0.004), (0.074, 0.004), (0.082, 0.010), (0.086, 0.030), (0.087, 0.098), (0.092, 0.101), (0.092, 0.105), (0.084, 0.105), (0.083, 0.030), (0.074, 0.012), (0, 0.012)], tin, 32)
+    lathe([(0, 0.0765), (0.050, 0.076), (0.0835, 0.0745)], broth, 26)
+    r = np.random.default_rng(8)
+    for i in range(15):
+        a, q = i * 2.39996, 0.066 * math.sqrt((i + 0.5) / 15)
+        m = (meat, root, meat, leaf)[i % 4]
+        size = (0.024, 0.019, 0.015) if m is not leaf else (0.024, 0.013, 0.003)
+        soft([x * r.uniform(0.8, 1.2) for x in size], m, (math.cos(a) * q, math.sin(a) * q, 0.079), (r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), r.uniform(0, 6)), 0.2, i, 0.7, 3)
+    # The wire it hangs on over the fire, laid to one side.
+    rope([(-0.092, 0, 0.096), (-0.108, -0.030, 0.108), (-0.080, -0.105, 0.120), (0.0, -0.140, 0.124), (0.080, -0.105, 0.120), (0.108, -0.030, 0.108), (0.092, 0, 0.096)], 0.0034, STEEL(), 6)
+
+
+
 THINGS = {
     # name: (how to make it, texture side, most triangles, turn on the picture, height of the eye)
     "bread": (bread, 256, 1500, 0.4, 0.55), "can": (can, 512, 1500, 0.0, 0.42), "dates": (dates, 256, 2600, 0.0, 0.75), "flask": (lambda: canteen(OLIVE(), True), 256, 1400, 0.35, 0.30),
@@ -896,6 +1043,7 @@ THINGS = {
     "keys": (keys, 256, 1500, 0.3, 0.75), "crowbar": (crowbar, 256, 700, 0.5, 0.45), "gun_parts": (gun_parts, 256, 1900, 0.2, 0.70), "coat_thick": (coat_thick, 512, 2100, 0.35, 0.60), "boots": (boots, 512, 2600, -0.75, 0.30),
     "knife": (blade, 256, 1200, 0.9, 0.80), "cigarettes": (cigarettes, 256, 1100, 0.25, 0.62), "gold": (gold, 256, 2200, 0.2, 0.60), "letter": (letter, 256, 700, 0.15, 0.95),
     "uniform": (uniform, 512, 2600, 0.30, 0.45), "tripwire": (tripwire, 256, 2400, 0.35, 0.60), "road_mine": (road_mine, 256, 1700, 0.35, 0.55), "binoculars": (binoculars, 512, 2800, 0.45, 0.60),
+    "bait": (bait, 256, 1500, 0.35, 0.60), "meat_raw": (meat_raw, 256, 1500, 0.25, 0.70), "roast": (roast, 256, 1700, 0.25, 0.65), "fish_raw": (fish_raw, 256, 1700, 0.35, 0.95), "fish_grilled": (fish_grilled, 256, 1700, 0.25, 0.80), "soup": (soup, 256, 1800, 0.3, 0.62),
 }
 SCANS = {"medkit": ("medical_box", 0.45, 0.50), "fuel": ("metal_jerrycan_green", 0.55, 0.28), "grenade": ("stick_grenade", 0.0, 0.5)}
 
