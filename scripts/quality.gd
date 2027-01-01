@@ -28,6 +28,12 @@ var map_off: Array = ["heat"]
 ## The phone trembles with the gun.
 var shiver := true
 var aim := "lock"
+## "above": the tilted eye. "behind": over his shoulder (a test).
+const VIEWS := ["above", "behind"]
+var view := "above"
+## How fast the thumb turns the eye over his shoulder.
+const TURNS := [0.65, 1.0, 1.5]
+var turn := 1.0
 ## 0 for the story, 1 for a fighter, 2 for a legend.
 var hard := 1
 var step := 1
@@ -65,6 +71,8 @@ func _ready() -> void:
 		map_live = c.get_value("game", "map_live", false)
 		map_off = c.get_value("game", "map_off", ["heat"])
 		aim = c.get_value("game", "aim", "lock")
+		view = c.get_value("game", "view", "above")
+		turn = c.get_value("game", "turn", 1.0)
 		hard = clampi(c.get_value("game", "hard", 1), 0, 2)
 		# Steps chosen before the textures were packed (0.2) say nothing any more: hence the new name.
 		step = clampi(c.get_value("game", "picture_step_4", 1), 0, STEPS.size() - 1)
@@ -164,6 +172,16 @@ func set_aim(a: String) -> void:
 	_save()
 
 
+func set_view(v: String) -> void:
+	view = v
+	_save()
+
+
+func set_turn(k: float) -> void:
+	turn = k
+	_save()
+
+
 func set_hard(h: int) -> void:
 	hard = h
 	_save()
@@ -189,6 +207,8 @@ func _save() -> void:
 	c.set_value("game", "engine", engine)
 	c.set_value("game", "tries", _tries)
 	c.set_value("game", "aim", aim)
+	c.set_value("game", "view", view)
+	c.set_value("game", "turn", turn)
 	c.set_value("game", "hard", hard)
 	c.set_value("game", "fps", show_fps)
 	c.set_value("game", "mini", mini)

@@ -162,6 +162,10 @@ func look_dir() -> Vector3:
 	return Vector3(-sin(aim_yaw), 0, -cos(aim_yaw)) if aiming else forward()
 
 
+func look_yaw() -> float:
+	return aim_yaw if aiming else _yaw
+
+
 static func yaw_of(d: Vector3) -> float:
 	return atan2(-d.x, -d.z)
 

@@ -163,6 +163,8 @@ func _lay_tiles(p: Vector3) -> void:
 	if t == _tile_at:
 		return
 	_tile_at = t
+	if _far_land:
+		(_far_land.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("near_rect", Vector4((t.x - 3) * TILE, (t.y - 3) * TILE, (t.x + 4) * TILE, (t.y + 4) * TILE))
 	for i in 49:
 		var c := t + Vector2i(i % 7 - 3, i / 7 - 3)
 		var m := _tiles[i]
@@ -178,6 +180,91 @@ func _lay_tiles(p: Vector3) -> void:
 				lo = minf(lo, h)
 				hi = maxf(hi, h)
 		m.custom_aabb = AABB(Vector3(0, lo - 3.0, 0), Vector3(TILE, hi - lo + 6.0, TILE))
+
+
+# ---------------------------------------------------------------- the view over the shoulder
+
+## The whole land as one coarse sheet, for the distance. Made when it is first asked for.
+var _far_land: MeshInstance3D
+const COARSE := 8
+## How far off a square may lie (its middle) and still show its grass and pebbles.
+const SMALL := 78.0
+var _asked := 1.0
+
+
+func open_up(on: bool) -> void:
+	if on == open:
+		return
+	open = on
+	if life:
+		life._level = -1
+	if on and _far_land == null:
+		_far_land = _distance()
+		add_child(_far_land)
+	if _far_land:
+		_far_land.visible = on
+	for m: MultiMeshInstance3D in get_node("Valley").find_children("*", "MultiMeshInstance3D", true, false):
+		if m.has_meta("small"):
+			m.visibility_range_end = SMALL if on else 0.0
+	thin(_asked)
+	_tile_at = Vector2i(999, 999)
+	env.fog_depth_curve = 0.9 if on else 1.3
+	if on:
+		_shut = env.fog_density
+		env.fog_density = 0.95
+	else:
+		env.fog_density = _shut
+	for h in homes:
+		if is_instance_valid(h.top):
+			h.top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	set_hour(hour)
+
+
+var _shut := 0.5
+
+
+func _distance() -> MeshInstance3D:
+	var n := 1024 / COARSE
+	var v := PackedVector3Array()
+	var up := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for z in n + 1:
+		for x in n + 1:
+			var px := clampf(-512.0 + x * COARSE, -511.0, 511.0)
+			var pz := clampf(-512.0 + z * COARSE, -511.0, 511.0)
+			v.append(Vector3(px, land.ground(px, pz) - 0.35, pz))
+			var e := float(COARSE)
+			up.append(Vector3(land.ground(maxf(px - e, -511.0), pz) - land.ground(minf(px + e, 511.0), pz), 2.0 * e, land.ground(px, maxf(pz - e, -511.0)) - land.ground(px, minf(pz + e, 511.0))).normalized())
+	for z in n:
+		for x in n:
+			var a := z * (n + 1) + x
+			idx.append_array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = up
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var near: ShaderMaterial = load("res://world/mat/ground_land.tres")
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/far.gdshader")
+	for k: String in ["kinds", "splat", "blotch", "origin", "extent"]:
+		mat.set_shader_parameter(k, near.get_shader_parameter(k))
+	m.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return mi
+
+
+func _near() -> float:
+	return NEAR * (1.9 if open else 1.0)
+
+
+func _away() -> float:
+	return FAR * (1.5 if open else 1.0)
 
 
 # ---------------------------------------------------------------- squares that come and go
@@ -199,7 +286,7 @@ func follow(body: Vector3, delta: float, see := Vector3.INF) -> void:
 			(_jobs.pop_front() as Callable).call()
 		return
 	for k: Vector2i in _chunks.keys():
-		if _far(k, where) > FAR:
+		if _far(k, where) > _away():
 			_lift(k)
 			return
 	var k := _wanted(where)
@@ -208,11 +295,12 @@ func follow(body: Vector3, delta: float, see := Vector3.INF) -> void:
 
 
 func _wanted(where: Vector3) -> Vector2i:
-	var best := NEAR
+	var best := _near()
 	var out := Vector2i(-1, -1)
 	var c := land.key_at(where)
-	for x in range(-1, 2):
-		for z in range(-1, 2):
+	var wide := 2 if open else 1
+	for x in range(-wide, wide + 1):
+		for z in range(-wide, wide + 1):
 			var k := c + Vector2i(x, z)
 			if k.x >= 0 and k.y >= 0 and k.x < 16 and k.y < 16 and not _chunks.has(k) and _far(k, where) < best:
 				best = _far(k, where)
@@ -238,7 +326,7 @@ func settle(where: Vector3) -> void:
 	_finish()
 	land.look(where, true)
 	for k: Vector2i in _chunks.keys():
-		if _far(k, where) > FAR:
+		if _far(k, where) > _away():
 			_lift(k)
 	var k := _wanted(where)
 	while k.x >= 0:
@@ -339,6 +427,8 @@ func _plants_of(what: String, at: Array) -> Node3D:
 	mi.multimesh = mm
 	if _is_small(what):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("small", true)
+		mi.visibility_range_end = SMALL if open else 0.0
 	if _is(what, GRASS):
 		var p := _share(what)
 		mm.visible_instance_count = -1 if p >= 1.0 else ceili(mm.instance_count * p)
@@ -652,13 +742,14 @@ func _rooms(where: Vector3) -> void:
 		var here: bool = r.grow(-0.05).has_point(p) and where.y < h.at.y + 2.0
 		if here:
 			home = h
-		h.top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if here else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		h.top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if here and not open else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		h.inside.visible = r.grow(9.0).has_point(p)
 
 
 func thin(part: float) -> void:
 	# The meadows of the open land are thicker than the story's: a phone draws a little less of them, about as many blades as in the village.
-	_part = part if part >= 1.0 else part * 0.85
+	_asked = part
+	_part = part if part >= 1.0 else part * (0.85 if not open else 0.6)
 	for m: MultiMeshInstance3D in get_node("Valley").find_children("*", "MultiMeshInstance3D", true, false):
 		if m.has_meta("tuft"):
 			var k := _share(m.get_meta("tuft"))
@@ -729,6 +820,9 @@ func set_hour(h: float) -> void:
 	env.fog_light_color = mist.lerp(Color(0.70, 0.48, 0.36), low * (1.0 - gloom)).lerp(Color(0.042, 0.062, 0.100), smoothstep(0.25, 1.0, gloom))
 	env.fog_depth_begin = lerpf(_air("near"), 20.0, gloom)
 	env.fog_depth_end = lerpf(_air("far"), 82.0, gloom)
+	if open:
+		env.fog_depth_begin *= 1.1
+		env.fog_depth_end *= 2.4
 	env.glow_intensity = lerpf(0.55, 0.8, gloom)
 	env.adjustment_saturation = lerpf(_air("full"), 1.0, gloom)
 	env.adjustment_contrast = lerpf(1.24, 1.12, gloom) if fresh else lerpf(1.06, 1.04, gloom)

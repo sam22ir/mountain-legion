@@ -3,7 +3,7 @@
 A top-down tactical shooter for Android, made in Godot 4.7. A young shepherd in an unnamed colony of the
 1950s joins the rebels in the mountains after soldiers burn his village.
 
-- Real-time 3D seen from a tilted camera
+- Real-time 3D seen from a tilted camera, or over the hero's shoulder (a test: the eye button)
 - Few bullets, low walls, bushes to hide in, a knife for the quiet way
 - Chapter one, Ash: an open valley with three side missions and hidden caches; comrades fight beside you in some places and take orders
 - Chapter two, The hunt: one night on the mountain. Darkness hides you, lamps give you away, dogs follow your steps, and your sick brother has to live

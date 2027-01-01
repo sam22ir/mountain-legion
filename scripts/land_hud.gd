@@ -149,7 +149,7 @@ func _buttons() -> Dictionary:
 	if land and land.scout.may():
 		b["glass"] = own.glass if touch else [Vector2(_safe.position.x + 60.0, _safe.end.y - 170.0), 30.0, 1.0]
 	if land and land.riding:
-		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "stone", "swap"]:
+		for n: String in ["aim", "fire", "fire_l", "low", "roll", "load", "grenade", "stone", "swap"]:
 			b.erase(n)
 	return b
 
@@ -242,6 +242,10 @@ func _input(event: InputEvent) -> void:
 			_say(Land.PHRASES[(k - KEY_1 + 10) % 10])
 			return
 	super(event)
+
+
+func hands_full() -> bool:
+	return super() or bag_open() or reading or fishing() or _wheel or land.search.opened()
 
 
 func _busy_top() -> bool:

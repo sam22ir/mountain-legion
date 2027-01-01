@@ -213,7 +213,9 @@ func throw_grenade(at := Vector3.INF) -> void:
 		return
 	grenades -= 1
 	var to := at
-	if at == Vector3.INF:
+	if at == Vector3.INF and game.behind.active():
+		to = game.behind.throw_at()
+	elif at == Vector3.INF:
 		to = aim_point if aiming else (mark.global_position if Quality.aim == "lock" and _good(mark) else global_position + forward() * 11.0)
 	var flat := to - global_position
 	flat.y = 0
@@ -232,6 +234,8 @@ func throw_stone(at := Vector3.INF) -> void:
 	if busy > 0.0 or _stone > 0.0:
 		return
 	_stone = 2.5
+	if at == Vector3.INF and game.behind.active():
+		at = game.behind.throw_at()
 	var flat := (at if at != Vector3.INF else global_position + look_dir() * 11.0) - global_position
 	flat.y = 0
 	var to := game.data.on_ground(global_position + flat.limit_length(16.0))
@@ -451,6 +455,9 @@ func _find_mark() -> void:
 	mark = null
 	if gun == "" or game.talking or game.looking_far():
 		return
+	if game.behind.active():
+		mark = game.behind.find(9.0, 50.0 if gun == "scoped" else 34.0)
+		return
 	for p in game.people:
 		if not p.alive or p.side == side or not p.is_in_group("shootable"):
 			continue
@@ -472,6 +479,9 @@ func _aim(mouse: bool, delta: float) -> void:
 		_find_mark()
 	if not aiming:
 		_lock(null)
+		return
+	if game.behind.active():
+		_aim_behind(delta)
 		return
 	var dir := Vector3(aim_stick.x, 0, aim_stick.y).normalized()
 	if mouse:
@@ -523,6 +533,22 @@ func _aim(mouse: bool, delta: float) -> void:
 		var far := 20.0 if not mouse else clampf(Vector2(mouse_point.x - global_position.x, mouse_point.z - global_position.z).length(), 3.0, 34.0)
 		var e := global_position + dir * far
 		aim_point = Vector3(e.x, game.data.height(e.x, e.z) + 1.0, e.z)
+	_level_gun()
+
+
+## Over the shoulder: the gun goes where the cross in the middle stands.
+func _aim_behind(delta: float) -> void:
+	target = game.behind.find(game.behind.cone(), 72.0 if gun == "scoped" else 55.0)
+	_lock(target)
+	_threaten(delta)
+	over = false
+	aim_point = game.behind.point(target)
+	if target and Quality.aim == "lock":
+		aim_point += Vector3(target.velocity.x, 0, target.velocity.z) * (global_position.distance_to(target.global_position) / Bullets.SPEED)
+	_level_gun()
+
+
+func _level_gun() -> void:
 	var to2 := aim_point - (global_position + Vector3(0, 1.4 if not low else 0.8, 0))
 	if low:
 		var way := to2.normalized()

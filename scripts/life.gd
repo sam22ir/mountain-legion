@@ -331,7 +331,7 @@ func _up(f: Dictionary, from: Vector3) -> void:
 func _process(delta: float) -> void:
 	var fighting := false
 	if game and is_instance_valid(game) and game.hero:
-		centre = game.film.middle() if _film else game._cam_at
+		centre = game.film.middle() if game.filming else game._cam_at
 		fighting = game._heat > 0.3
 	else:
 		var c := get_viewport().get_camera_3d()
@@ -358,10 +358,10 @@ func _air_moves(delta: float) -> void:
 		for i in _wisps.size():
 			_wisps[i].visible = i < [6, 5, 3, 0][_level]
 		# From the low camera of the title they would only be scratches in the sky.
-		_shafts.visible = _level < 3 and game != null and not _film
+		_shafts.visible = _level < 3 and game != null and not _film and not stage.open
 		var mist := stage.get_node_or_null("Valley/Mist") as Node3D
 		if mist:
-			mist.visible = _level < 3 and not _film
+			mist.visible = _level < 3 and not _film and not stage.open
 	_wisp_mat.set_shader_parameter("middle", centre)
 	for w in _wisps:
 		w.position += Vector3(1.0, 0, 0.35) * float(w.get_meta("pace")) * delta

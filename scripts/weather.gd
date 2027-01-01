@@ -103,9 +103,9 @@ func _process(_delta: float) -> void:
 
 func _paint() -> void:
 	var e := g.land.env
-	if _thick < 0.0:
+	if _thick < 0.0 and not g.land.open:
 		_thick = e.fog_density
-	e.fog_density = lerpf(_thick, 0.92 if kind == MIST else 0.72, k)
+	e.fog_density = lerpf(0.95 if g.land.open else _thick, 0.92 if kind == MIST else 0.72, k)
 	if k <= 0.0:
 		return
 	var gloom := g.land.gloom

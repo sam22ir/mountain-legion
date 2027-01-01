@@ -32,6 +32,8 @@ var bullets: Bullets
 var fx: Fx
 var hud: Hud
 var camera: Camera3D
+## The view over the shoulder, a test.
+var behind: Behind
 var talking := false
 ## A film scene has the picture (scenes.gd); everything else waits.
 var filming := false
@@ -128,6 +130,9 @@ func start(s: Stage, h: Hud, saved: Dictionary) -> void:
 	film = _films()
 	film.game = self
 	add_child(film)
+	behind = Behind.new()
+	behind.g = self
+	add_child(behind)
 	step = saved.get("step", 0)
 	stats = saved.get("stats", stats).duplicate(true)
 	taken = saved.get("taken", []).duplicate()
@@ -693,7 +698,8 @@ func hint(key: String) -> void:
 	if Tr.TEXT.has(key):
 		hud.hint(Tr.t(key))
 	else:
-		hud.hint(Tr.t(key + ("_touch" if hud.touch else "_pc")))
+		var how := "_touch" if hud.touch else "_pc"
+		hud.hint(Tr.t(key + ("_behind" if behind.active() and hud.touch and Tr.TEXT.has(key + "_behind") else how)))
 
 
 # ---------------------------------------------------------------- things to do
@@ -1108,9 +1114,29 @@ func plain(at: Vector3) -> bool:
 func _watch(delta: float) -> void:
 	for p in people:
 		if p is Soldier and p.alive and p.mood == Soldier.Mood.FIGHT:
-			p.shown = minf(p.shown + delta, 1.0) if plain(p.chest()) else maxf(p.shown - delta * 3.0, 0.0)
+			_show(p, delta)
 	chart.tick(delta)
 	_posts(delta)
+
+
+func _show(p: Person, delta: float) -> void:
+	if plain(p.chest()):
+		p.set("shown", minf(p.get("shown") + delta, 1.0))
+	elif behind.active():
+		# Over the shoulder he can turn round in a moment: whoever is behind him shoots too, but only after the red arrow has stood there for two seconds.
+		p.set("shown", minf(p.get("shown") + delta * 0.2, 1.0))
+	else:
+		p.set("shown", maxf(p.get("shown") - delta * 3.0, 0.0))
+
+
+## Can the player answer this man?
+func fair(p: Person) -> bool:
+	return p.get("shown") >= 0.4 and (behind.active() or plain(p.chest()))
+
+
+## How much further he sees than from above.
+func wider() -> float:
+	return Behind.WIDER if behind and behind.active() else 1.0
 
 
 # ---------------------------------------------------------------- the search
@@ -1526,7 +1552,7 @@ func may_fire(s: Soldier, foe: Person) -> bool:
 	if foe != hero:
 		return true
 	# Seen first, and for long enough to be answered; only then may he shoot.
-	if s.shown < 0.4 or not plain(s.chest()):
+	if not fair(s):
 		return false
 	return turn_to_fire(s, s.kind == "gunner")
 
@@ -1576,6 +1602,9 @@ func marked(_p: Person) -> bool:
 
 ## Where the trees must not be in the way, and how wide.
 func _open_at() -> Array:
+	if behind.active():
+		# From close by only what really stands before the eye.
+		return [hero.get_global_transform_interpolated().origin, 0.2]
 	if _scope > 0.45 and hero.aiming:
 		return [hero.target.global_position if hero.target else _aim_at - Vector3(0, 1.0, 0), 1.5]
 	return [hero.get_global_transform_interpolated().origin, 1.0]
@@ -1661,14 +1690,15 @@ func _sleepers() -> void:
 		if p == hero or p.seated:
 			continue
 		var d := far_from_eye(p.global_position)
-		var awake: bool = d < 46.0 or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Stranger and (p.foe != null or p.on_the_way())) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
+		var awake: bool = d < 46.0 * minf(wider(), 1.35) or (p is Soldier and (p.squad != "" or p.mood == Soldier.Mood.FIGHT or p.mood == Soldier.Mood.SEARCH)) or (p is Stranger and (p.foe != null or p.on_the_way())) or (p is Comrade and p.hold_at != Vector3.INF and p.hold_at.distance_to(p.global_position) > 1.0)
 		p.set_physics_process(awake)
-		p.figure.visible = d < 48.0
-		p.figure.tree.active = d < 48.0
-		p.figure.set_process(d < 48.0)
+		var near := d < 48.0 * wider()
+		p.figure.visible = near
+		p.figure.tree.active = near
+		p.figure.set_process(near)
 	for b in bodies:
 		if is_instance_valid(b.who):
-			b.who.visible = far_from_eye(b.at) < 48.0
+			b.who.visible = far_from_eye(b.at) < 48.0 * wider()
 
 
 ## Whoever is on the screen moves at full rate; the others only as often as their aim needs.
@@ -1724,6 +1754,10 @@ func _eye() -> Array:
 
 
 func _camera(delta: float) -> void:
+	if behind.active():
+		behind.camera(delta)
+		return
+	behind.undress()
 	var at := hero.get_global_transform_interpolated().origin
 	var lead := Vector3.ZERO
 	var far := 17.5
@@ -1797,13 +1831,7 @@ func _camera(delta: float) -> void:
 	_dist_to = lerpf(_dist_to, far, 1.0 - exp(-(4.0 if far > _dist_to else 1.5) * delta))
 	_dist = lerpf(_dist, _dist_to, 1.0 - exp(-4.0 * delta))
 	_cam_at = _cam_at.lerp(at, 1.0 - exp(-13.0 * delta))
-	# A stiff spring: out with the shot, home in a fifth of a second.
-	var left := minf(delta, 0.05)
-	while left > 0.0:
-		var dt := minf(left, 1.0 / 120.0)
-		_push_v += (-_push * 420.0 - _push_v * 30.0) * dt
-		_push += _push_v * dt
-		left -= dt
+	_settle_push(delta)
 	_shake = maxf(_shake - delta * 1.9, 0.0)
 	var t := Time.get_ticks_msec() * 0.001
 	var jolt := Vector3(sin(t * 61.0), cos(t * 53.0), sin(t * 47.0)) * _shake * _shake * 0.9
@@ -1811,6 +1839,16 @@ func _camera(delta: float) -> void:
 	var focus := _cam_at + _look + _push + Vector3(0, 0.7, -0.9 if filming or not talking else 0.2)
 	camera.global_position = focus + Vector3(0, sin(el), cos(el)) * _dist + jolt
 	camera.look_at(focus + jolt * 0.4)
+
+
+## A stiff spring: out with the shot, home in a fifth of a second.
+func _settle_push(delta: float) -> void:
+	var left := minf(delta, 0.05)
+	while left > 0.0:
+		var dt := minf(left, 1.0 / 120.0)
+		_push_v += (-_push * 420.0 - _push_v * 30.0) * dt
+		_push += _push_v * dt
+		left -= dt
 
 
 ## After a film scene: straight to where the player's eye belongs.
@@ -1825,6 +1863,7 @@ func settle_camera() -> void:
 	_dist = 17.5
 	_dist_to = 17.5
 	_shake = 0.0
+	behind.settle()
 	_camera(0.0)
 
 

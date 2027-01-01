@@ -363,12 +363,17 @@ func _options(back: Callable) -> void:
 		again.call()))
 	_setting(sides[0], "hard", Parts.Choice.new([Tr.t("hard_0"), Tr.t("hard_1"), Tr.t("hard_2")], Quality.hard, Quality.set_hard))
 	_setting(sides[0], "aim", Parts.Choice.new(Quality.AIMS.map(func(a: String) -> String: return Tr.t("aim_" + a)), Quality.AIMS.find(Quality.aim), func(i: int) -> void: Quality.set_aim(Quality.AIMS[i])))
+	_setting(sides[0], "view", Parts.Choice.new(Quality.VIEWS.map(func(a: String) -> String: return Tr.t("view_" + a)), Quality.VIEWS.find(Quality.view), func(i: int) -> void:
+		Quality.set_view(Quality.VIEWS[i])
+		if game:
+			game.behind.change()))
 	var own := Parts.Key.new(Tr.t("b_change"), func() -> void: _arrange(again))
 	own.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_setting(sides[0], "b_title", own)
 	_setting(sides[0], "shiver", Parts.Choice.new(yes, int(Quality.shiver), func(i: int) -> void: Quality.set_shiver(i == 1)))
 	_setting(sides[1], "sound", Parts.Choice.new(yes, int(Sfx.on), func(i: int) -> void: Sfx.set_on(i == 1)))
 	_setting(sides[1], "b_mini", Parts.Choice.new(yes, int(Quality.mini), func(i: int) -> void: Quality.set_mini(i == 1)))
+	_setting(sides[1], "turn", Parts.Choice.new([Tr.t("turn_0"), Tr.t("turn_1"), Tr.t("turn_2")], maxi(Quality.TURNS.find(Quality.turn), 0), func(i: int) -> void: Quality.set_turn(Quality.TURNS[i])))
 	_setting(sides[1], "picture", Parts.Choice.new(Quality.MODES.map(func(a: String) -> String: return Tr.t(a)), Quality.MODES.find(Quality.mode), func(i: int) -> void: Quality.set_mode(Quality.MODES[i])))
 	_setting(sides[1], "engine", Parts.Choice.new(Quality.ENGINES.map(func(a: String) -> String: return Tr.t("engine_" + a)), Quality.ENGINES.find(Quality.engine), func(i: int) -> void:
 		Quality.set_engine(Quality.ENGINES[i])

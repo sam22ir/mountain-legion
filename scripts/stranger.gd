@@ -599,7 +599,7 @@ func _war(delta: float) -> void:
 		return
 	if absf(wrapf(aim_yaw - yaw_of(foe.global_position - global_position), -PI, PI)) > 0.12:
 		return
-	if foe == game.hero and (shown < 0.4 or not game.plain(chest()) or not game.turn_to_fire(self)):
+	if foe == game.hero and (not game.fair(self) or not game.turn_to_fire(self)):
 		return
 	focus = 0.75
 	if shoot_at(foe.chest(), game.level("miss") + d * 0.12 + foe.speed_flat() * 0.8 + (1.6 if foe.ducked() else 0.0)):

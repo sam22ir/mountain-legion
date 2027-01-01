@@ -530,13 +530,13 @@ func _garrisons() -> void:
 			d = minf(d, Vector2(scout.at.x - s.at.x, scout.at.z - s.at.z).length() + 8.0)
 		var man: Variant = s.man
 		if man != null and is_instance_valid(man):
-			if d > 84.0 and far_from_eye(man.global_position) > 70.0 and not marked(man) and not (man.mood == Soldier.Mood.FIGHT if man is Soldier else man.foe != null):
+			if d > 84.0 * minf(wider(), 1.4) and far_from_eye(man.global_position) > 70.0 * minf(wider(), 1.5) and not marked(man) and not (man.mood == Soldier.Mood.FIGHT if man is Soldier else man.foe != null):
 				_put_away(man)
 				if s.dog and is_instance_valid(s.dog):
 					_put_away(s.dog)
 				s.man = null
 				s.dog = null
-		elif _manned(s) and not st.dead.has(s.i) and d < (56.0 if not _starting else 50.0) and (d > 30.0 or _starting or not in_view(data.on_ground(s.at) + Vector3.UP, 1.1)):
+		elif _manned(s) and not st.dead.has(s.i) and d < (56.0 if not _starting else 50.0) * minf(wider(), 1.6) and (d > 30.0 * (2.5 if wider() > 1.0 else 1.0) or _starting or not in_view(data.on_ground(s.at) + Vector3.UP, 1.1)):
 			s.man = false
 			_queue.append(_stand_up.bind(s))
 
@@ -2542,7 +2542,7 @@ func _watch(delta: float) -> void:
 	super(delta)
 	for p in people:
 		if p is Stranger and p.alive:
-			p.shown = minf(p.shown + delta, 1.0) if plain(p.chest()) else maxf(p.shown - delta * 3.0, 0.0)
+			_show(p, delta)
 
 
 func _on_died(p: Person) -> void:

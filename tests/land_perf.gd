@@ -1,6 +1,6 @@
 extends Node
 ## What the open land costs to draw, at nine places of all regions, step by step of the picture's quality.
-##   xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 60 res://tests/land_perf.tscn [-- level=2]
+##   xvfb-run -a -s "-screen 0 1600x720x24" godot --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 60 res://tests/land_perf.tscn [-- level=2] [behind: over the shoulder, the dearest of four ways to look]
 const SPOTS := {"forest": Vector2(-330, 60), "peak": Vector2(-360, -300), "high": Vector2(-280, -330), "river": Vector2(-150, 60), "farm": Vector2(0, 130), "dry": Vector2(250, -80), "town": Vector2(60, 300), "coast": Vector2(230, 390), "base": Vector2(260, -240)}
 
 
@@ -10,6 +10,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("level="):
 			level = int(a.substr(6))
+		if a == "behind":
+			Quality.view = "behind"
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.open()
@@ -30,6 +32,8 @@ func _ready() -> void:
 		var calls := 0
 		var tris := 0
 		for i in 14:
+			if Quality.view == "behind" and i % 3 == 0:
+				g.behind.yaw = i / 3 * PI * 0.5
 			var t := Time.get_ticks_usec()
 			await get_tree().process_frame
 			all.append((Time.get_ticks_usec() - t) / 1000.0)

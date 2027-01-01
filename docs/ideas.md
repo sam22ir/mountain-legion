@@ -53,3 +53,7 @@ DONE in 0.23: landmarks, a better river, fuller empty stretches, villages that d
 3. 0.25 three officers with a name who come back, and road surprises. DONE
 4. 0.26 hunting, fishing, cooking. DONE
 5. Playing with a friend and a microphone: only after a long talk with him. Do not start it.
+
+## Third person (he asked on 1 Jan 2027: "What if we make a test and make the game tps")
+0.27 has it as a test behind the eye button. Waiting for what he says after playing it. If it stays, still to do for it: a closer look at faces, guns and ground (made for a far eye),
+trees in the distance beyond the drawn squares, binoculars from his own eyes, a hero who leans round corners, its own tuning of how far soldiers see.

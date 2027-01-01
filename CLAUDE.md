@@ -164,6 +164,12 @@
   `fishing.gd` (`Land.fishing`: `spots` = piers, then both banks at `RIVER`; WAIT, BITE, REEL, REST) and `fish_view.gd` (the whole glass is one button; `LandHud.fishing()` hides the rest). `kitchen.gd` (`Land.kitchen`: `DISHES`, `DOES`, `meal` = until which hour each help lasts) and `cook_view.gd`.
   Models: `build_places.py hare boar partridge_sit partridge_fly`, `build_items.py meat_raw bait roast fish_raw fish_grilled soup`, then import, `fix_textures.py`, `bake_land.gd`. Sounds `grunt`, `sizzle`: `make_small.py`.
 
+- 0.27 (1 Jan 2027, he asked: "What if we make a test and make the game tps"): a TEST of the view over the shoulder, beside the view from above, which stays the one a new player gets. He decides after playing whether it stays; do not build on it before.
+  `behind.gd` (`Game.behind`, `active()`) = camera, turning, whom the cross takes (`find`, `cone`), where a round goes (`point`), the sky dome. Switch: the eye button or the settings (`Quality.view`, `turn`). `Hud._controls_behind` = the thumbs, `_cross` = the cross, `_to_screen` and `_seen_way` = points and ways on the glass: never use `camera.unproject_position` or a raw x,z way in the HUD.
+  Rules that differ there: `Game.fair()` / `_show()` = a man out of the picture may shoot too, but only after two seconds; `wider()` = how much further people and squares are drawn and alive. `Stage.open_up()` / `LandStage.open_up()` = clearer air, 14 squares instead of 6, `_far_land` (one coarse sheet of the whole land, `far.gdshader`, not drawn where real ground lies), roofs stay on. Through the binoculars the old eye looks.
+  Cost: up to about 405k triangles and 820 calls in the town, against 349k and 348 from above. Check: `behind_test.tscn` (needs a window), `land_perf.tscn -- behind`, pictures with `behind_look.tscn -- out=/tmp/b "land=name:x,z,yaw,pitch,hour/..." do=aim`.
+  The signing key is not in the repo (it is public), so each chat that has no key makes its own: the test went out as its own app, "Mountain Legion TPS" (`dev.fennecvision.mountainlegion.tps`), beside the one he has. Do not commit that name.
+
 ## Check
 
 ```

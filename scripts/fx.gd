@@ -315,7 +315,9 @@ func hole(at: Vector3, normal: Vector3, size := 0.2) -> void:
 
 func blood(at: Vector3, dir: Vector3) -> void:
 	puff("blood", at, dir)
-	puff("drops", at, dir + Vector3.UP * 0.4)
+	if not game.behind.active():
+		# Seen from close by they are little red bricks.
+		puff("drops", at, dir + Vector3.UP * 0.4)
 
 
 func muzzle(at: Vector3, dir: Vector3) -> void:

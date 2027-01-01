@@ -164,6 +164,10 @@ func _buttons() -> Dictionary:
 	if touch:
 		for n: String in ["fire", "fire_l", "low", "roll", "load", "grenade", "stone", "bandage"]:
 			b[n] = own[n]
+	if touch:
+		b["view"] = own.view
+		if Quality.view == "behind":
+			b["aim"] = own.aim
 	if game and game.hero and touch and game.followers().size():
 		b["ord_go"] = own.ord_go
 		if game.companion:
@@ -180,7 +184,7 @@ func _buttons() -> Dictionary:
 func _shown_button(n: String) -> bool:
 	var h := game.hero
 	match n:
-		"fire", "fire_l":
+		"fire", "fire_l", "aim":
 			return h.gun != ""
 		"roll", "load":
 			return h.gun != "" and (n == "roll" or h.can_reload() or h.reloading > 0.0)
@@ -223,6 +227,11 @@ func _do(n: String) -> void:
 	if not h.alive or game.talking:
 		return
 	match n:
+		"view": change_view()
+		"aim":
+			game.behind.aim = not game.behind.aim
+			if game.behind.aim:
+				game.behind.grab()
 		"low": h.toggle_low()
 		"roll": h.roll()
 		"load": h.reload()
@@ -234,6 +243,16 @@ func _do(n: String) -> void:
 		"body": game.haul()
 		"ord_go": game.order("go")
 		"ord_hit": game.order("hit")
+
+
+## From above to over his shoulder and back: a test, so that both can be held against each other at the same spot.
+func change_view() -> void:
+	Quality.set_view("above" if Quality.view == "behind" else "behind")
+	Sfx.ui("tap")
+	_right = -1
+	_aim_keep = 0.0
+	game.behind.change()
+	toast(Tr.t("view_" + Quality.view))
 
 
 func _input(event: InputEvent) -> void:
@@ -260,6 +279,14 @@ func _input(event: InputEvent) -> void:
 				_gren_out = false
 				_gren_what = b
 				_press[b] = 1.0
+				return
+			if b == "aim" and not game.talking:
+				_do(b)
+				# The same thumb goes on turning the eye.
+				if _right < 0:
+					_right = event.index
+					_right_at = event.position
+					_right_now = event.position
 				return
 			if b != "" and not b.begins_with("fire"):
 				_do(b)
@@ -294,6 +321,8 @@ func _input(event: InputEvent) -> void:
 					else:
 						game.hero.throw_grenade(to)
 	elif event is InputEventScreenDrag:
+		if game.behind.active() and (event.index == _fire or event.index == _right):
+			game.behind.turn(event.position - (_fire_now if event.index == _fire else _right_now))
 		if event.index == _fire:
 			_fire_now = event.position
 		if event.index == _gren:
@@ -310,6 +339,8 @@ func _input(event: InputEvent) -> void:
 			var d2 := _right_now - _right_at
 			if d2.length() > RING * 1.25:
 				_right_at = _right_now - d2.limit_length(RING * 1.25)
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION and not touch and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		game.behind.turn(event.relative * 0.55)
 	elif event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
 		touch = false
 		if _letter != "":
@@ -317,7 +348,7 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if game.talking:
 				game.skip_line()
-			else:
+			elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				var b := _hit(event.position)
 				if b in ["pause", "swap", "map", "mini", "body"]:
 					_do(b)
@@ -341,6 +372,7 @@ func _input(event: InputEvent) -> void:
 				if not game.action.is_empty():
 					_do("act")
 			KEY_Z: game.haul()
+			KEY_P: _do("view")
 			KEY_M, KEY_TAB: _do("map")
 			KEY_X: game.order("go")
 			KEY_V: game.order("hit")
@@ -361,6 +393,8 @@ func _gren_to() -> Vector3:
 	if d.length() < 26.0:
 		return Vector3.INF
 	var far := remap(clampf(d.length(), 26.0, 170.0), 26.0, 170.0, 3.0, 17.0)
+	if game.behind.active():
+		d = game.behind.to_land(d)
 	return game.data.on_ground(game.hero.global_position + Vector3(d.x, 0, d.y).normalized() * far)
 
 
@@ -371,10 +405,57 @@ func _pull() -> void:
 	_press[_fire_name] = 1.0
 	if _aim_keep <= 0.0:
 		_aim_dir = game.hero.guess_dir()
+		if not game.behind.aim:
+			game.behind.grab()
 	_aim_keep = maxf(_aim_keep, 0.9)
 
 
+## Something else has the whole glass: the mouse belongs to it.
+func hands_full() -> bool:
+	return _letter != ""
+
+
+## Over the shoulder: the left thumb walks as the eye looks, the right one only turns the eye, and the gun points at the cross.
+func _controls_behind(delta: float) -> void:
+	var h := game.hero
+	var v := game.behind
+	var go := Vector2.ZERO
+	var fire := false
+	if touch:
+		var l := (_left_now - _left_at) / RING if _left >= 0 else Vector2.ZERO
+		go = l.limit_length(1.0) if l.length() > 0.14 else Vector2.ZERO
+		h.sprint = l.length() > 1.28
+		if h.shots > _due_shots:
+			_due = 0.0
+		_due = maxf(_due - delta, 0.0)
+		fire = _fire >= 0 or _due > 0.0
+	else:
+		go = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).limit_length(1.0)
+		h.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
+		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var was := v.aim
+		v.aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		if v.aim and not was:
+			v.grab()
+	fire = fire and not game.talking
+	if h.gun == "" or h.seated:
+		v.aim = false
+	_aim_keep = 1.1 if fire else maxf(_aim_keep - delta, 0.0)
+	if h.sprint and go.y < -0.3 and not fire:
+		# Running ahead: the gun comes down.
+		_aim_keep = 0.0
+		v.aim = false
+	h.stick = v.to_land(go)
+	h.steer = true
+	h.aim_stick = Vector2(-sin(v.yaw), -cos(v.yaw)) if v.aim or _aim_keep > 0.0 else Vector2.ZERO
+	h.trigger = fire
+	h.mouse_point = Vector3.INF
+
+
 func _controls(delta: float) -> void:
+	if game.behind.active():
+		_controls_behind(delta)
+		return
 	var h := game.hero
 	if touch:
 		var l := (_left_now - _left_at) / RING if _left >= 0 else Vector2.ZERO
@@ -578,13 +659,13 @@ func _refresh() -> void:
 		ll = _left_now - _left_at if _left >= 0 else Vector2.ZERO
 		rr = _right_now - _right_at if _right >= 0 else Vector2.ZERO
 	var keys := {
-		"arc": [show and touch and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
-		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, h._stone > 0.0, game.holding(), _fire, h.trigger, touch, game.action.get("key", ""), game.action.get("text", ""), Tr.lang],
+		"arc": [show and touch and not game.behind.active() and h.gun != "" and rr.length() > RING * 0.22, h.locked != null],
+		"pad": [show, btn, Layout.count, ceili(clampf(h.cool / _cycle(), 0.0, 1.0) * 14.0), h.locked != null and h.focus > 0.9, h.low, h.grenades, h.bandages, h._stone > 0.0, game.holding(), _fire, h.trigger, touch, game.behind.aim, game.action.get("key", ""), game.action.get("text", ""), Tr.lang],
 		"state": [show, roundi(_hp_shown * 230.0), h.gun, h.in_mag, h.spare, h.seated, roundi(h.reloading * 40.0), h.hidden, game.light_sign(), game.ward_sign(), game.guise_sign(), _goal, game.side_line(), _goal_t < 0.6, minf(_goal_t, 0.6), size, _safe, Tr.lang,
 			Quality.report() if Quality.show_fps and Engine.get_process_frames() % 15 == 0 else (_parts["state"].key[-1] if Quality.show_fps and _parts["state"].key else "")],
-		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "", size, _safe, Layout.count],
+		"ring": [show and touch, _left_at if _left >= 0 else Vector2.INF, _right_at if _right >= 0 else Vector2.INF, ll != Vector2.ZERO, rr != Vector2.ZERO, ll.length() > RING * 1.28, h.gun != "" and not game.behind.active(), size, _safe, Layout.count],
 		"stick_l": [show and touch, _left >= 0 or ll != Vector2.ZERO],
-		"stick_r": [show and touch and h.gun != "", _right >= 0 or rr != Vector2.ZERO],
+		"stick_r": [show and touch and not game.behind.active() and h.gun != "", _right >= 0 or rr != Vector2.ZERO],
 	}
 	for n: String in _parts:
 		var p: Dictionary = _parts[n]
@@ -612,7 +693,7 @@ func _draw_part(n: String, node: Control) -> void:
 				_text(Vector2(_safe.end.x - 132, _safe.position.y + 35), str(p.key[-1]), 18, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 		"ring":
 			_ring(p.key[1] if p.key[1] != Vector2.INF else _rest_l(), p.key[3], p.key[5])
-			if game.hero.gun != "":
+			if p.key[6]:
 				_ring(p.key[2] if p.key[2] != Vector2.INF else _rest_r(), p.key[4], false)
 		"arc":
 			var ac := BLOOD.lightened(0.15) if p.key[1] else PAPER
@@ -670,7 +751,7 @@ func _vignette() -> void:
 	var mid := size * 0.5
 	for q in _hurts:
 		var d: Vector3 = q.from - game.hero.global_position
-		var a := Vector2(d.x, d.z).angle()
+		var a := _seen_way(Vector2(d.x, d.z)).angle()
 		_on.draw_arc(mid, 150.0, a - 0.28, a + 0.28, 14, Color(BLOOD, q.t * 0.85), 9.0, true)
 
 
@@ -684,7 +765,18 @@ func _edge(c: Color, w: float) -> void:
 
 
 func _to_screen(p: Vector3) -> Vector2:
+	if game.behind.active():
+		# What is beside or behind the eye has no place on the glass: it is pushed just before it, which puts it far outside on the right side.
+		var c := game.camera.global_transform.affine_inverse() * p
+		if c.z > -0.12:
+			c.z = -0.12
+			return game.camera.unproject_position(game.camera.global_transform * c)
 	return game.camera.unproject_position(p)
+
+
+## A way in the land as it lies on the glass.
+func _seen_way(v: Vector2) -> Vector2:
+	return game.behind.to_glass(v) if game.behind.active() else v
 
 
 func _circle(at: Vector3, r: float, c: Color, thick: float, part := 1.0) -> void:
@@ -756,6 +848,9 @@ func _aim_marks() -> void:
 	var h := game.hero
 	if h.gun == "":
 		return
+	if game.behind.active():
+		_cross()
+		return
 	if not h.aiming or h.figure.hold._aim < 0.4:
 		if Quality.aim == "lock" and touch and h._good(h.mark) and h.mark.figure.visible:
 			_corners(h.mark, 1.12, Color(PAPER, 0.65), 2.0)
@@ -796,6 +891,41 @@ func _aim_marks() -> void:
 	elif not shut:
 		_on.draw_circle(e, 3.6, c)
 		_on.draw_arc(e, lerpf(26.0, 11.0, h.focus), 0, TAU, 32, Color(c, 0.75), 2.0, true)
+
+
+## The cross in the middle: four strokes that close as the gun steadies, red on a man, gold when the round will sit.
+func _cross() -> void:
+	var h := game.hero
+	if h.seated or game.hauling.size():
+		return
+	var mid := size * 0.5
+	var up := h.aiming and h.figure.hold._aim > 0.4
+	var man := h.target if up else null
+	var ready := h.cool <= 0.0 and h.reloading <= 0.0 and h.in_mag > 0
+	var c := Color(PAPER, 0.95 if up else 0.55)
+	if man and man.alive:
+		c = GOLD if h.focus > 0.9 and ready else Color(1.0, 0.27, 0.17)
+	if up and not ready:
+		c = Color(0.72, 0.70, 0.66, 0.9)
+	var open := 9.0
+	if up:
+		# As wide as the rounds really scatter.
+		open = clampf(tan(deg_to_rad(h.spread_now() * 0.5)) / tan(deg_to_rad(game.camera.fov * 0.5)) * size.y * 0.5, 5.0, 70.0) + 4.0
+		var from := h.figure.hold.muzzle_position()
+		var wall := game.ray(from, h.aim_point, 1)
+		if not wall.is_empty() and not h.over and wall.position.distance_to(h.aim_point) > 0.7:
+			# The barrel has something before it that the eye looks past.
+			var e := _to_screen(wall.position)
+			for k: float in [-1.0, 1.0]:
+				_on.draw_line(e + Vector2(-8, -8 * k), e + Vector2(8, 8 * k), Color(INK, 0.6), 6.0, true)
+				_on.draw_line(e + Vector2(-8, -8 * k), e + Vector2(8, 8 * k), Color(BLOOD.lightened(0.15), 0.95), 3.0, true)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_on.draw_line(mid + d * open, mid + d * (open + 11.0), Color(INK, 0.55 * c.a), 5.0, true)
+		_on.draw_line(mid + d * open, mid + d * (open + 11.0), c, 2.4, true)
+	_on.draw_circle(mid, 3.2, Color(INK, 0.55 * c.a))
+	_on.draw_circle(mid, 2.0, c)
+	if man and man.alive:
+		_text(mid + Vector2(open + 20.0, -12.0), "%d m" % roundi(man.global_position.distance_to(h.global_position)), 16, Color(c, 0.95))
 
 
 ## Four short strokes round the place: white for a hit, red and wider for a man who will not get up, gold through the head.
@@ -871,7 +1001,8 @@ func _note_far(far: Array[Dictionary], s: Soldier, fight: bool) -> void:
 	var d := Vector2(o.x, o.z).length()
 	if d > 45.0:
 		return
-	var a := Vector2(o.x, o.z * 0.81).angle()
+	var w := _seen_way(Vector2(o.x, o.z))
+	var a := Vector2(w.x, w.y * 0.81).angle()
 	for f in far:
 		if f.fight == fight and absf(angle_difference(f.a, a)) < 0.22:
 			f.n += 1
@@ -991,7 +1122,8 @@ func _way_to(to: Vector3, c_: Color) -> void:
 		_on.draw_colored_polygon([at + Vector2(-7, -14), at + Vector2(7, -14), at + Vector2(0, -3)], c_)
 		_text(at + Vector2(0, -24), "%d m" % int(d), 17, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		var dir := Vector2(g.x - game.hero.global_position.x, (g.z - game.hero.global_position.z) * 0.85).normalized()
+		var w := _seen_way(Vector2(g.x - game.hero.global_position.x, g.z - game.hero.global_position.z))
+		var dir := Vector2(w.x, w.y * 0.85).normalized()
 		var c := view.get_center()
 		var e := c + dir * minf(view.size.x * 0.5 / maxf(absf(dir.x), 0.01), view.size.y * 0.5 / maxf(absf(dir.y), 0.01))
 		var n := dir.orthogonal()
@@ -1166,6 +1298,10 @@ func _mini() -> void:
 		_on.draw_circle(q, 7.0, Look.BONE, true, -1.0, true)
 		_on.draw_circle(q, 5.0, MapView.PENCIL, true, -1.0, true)
 	var v := Vector2(-sin(game.hero._yaw), -cos(game.hero._yaw))
+	if game.behind.active():
+		# Where the eye looks.
+		v = Vector2(-sin(game.behind.yaw), -cos(game.behind.yaw))
+		_on.draw_colored_polygon([at, at + v.rotated(-0.75) * (r - 4.0), at + v.rotated(-0.38) * (r - 3.0), at + v * (r - 3.0), at + v.rotated(0.38) * (r - 3.0), at + v.rotated(0.75) * (r - 4.0)], Color(Look.BONE, 0.20))
 	var n := v.orthogonal()
 	_on.draw_colored_polygon([at + v * 12.0, at - v * 8.5 + n * 8.5, at - v * 4.0, at - v * 8.5 - n * 8.5], Look.BONE)
 	_on.draw_colored_polygon([at + v * 8.5, at - v * 5.6 + n * 5.4, at - v * 2.4, at - v * 5.6 - n * 5.4], Look.CARBON)
@@ -1304,7 +1440,7 @@ func _knob(held: bool, aim: bool) -> void:
 
 ## The picture on each button, and how much of the button it fills.
 const PICTURE := {"fire": ["fire", 1.05], "fire_l": ["fire", 1.0], "map": ["map", 1.0], "pause": ["pause", 0.86], "low": ["low", 1.16], "roll": ["roll", 1.10], "load": ["load", 1.22],
-	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 1.06], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "body": ["drag", 1.16], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0], "glass": ["camera", 1.08]}
+	"grenade": ["grenade", 1.16], "stone": ["stone", 1.10], "bandage": ["bandage", 1.06], "swap": ["swap", 1.04], "ord_hit": ["hit", 1.12], "mini": ["map", 0.7], "body": ["drag", 1.16], "bag": ["bag", 1.02], "phrase": ["phrase", 1.0], "glass": ["camera", 1.08], "view": ["eye", 1.0], "aim": ["aim", 1.15]}
 const ACT := {"do_off": "out", "do_trade": "swap", "do_flag": "flag", "do_drink": "drink", "do_sleep": "sleep", "do_open": "chest", "do_search": "bag", "do_supply": "chest", "do_pack": "tent", "do_camp": "camp", "do_wood": "take", "do_knife": "knife", "do_butt": "butt", "do_ask": "ask", "do_talk": "talk", "do_read": "read", "do_charge": "charge", "do_free": "free", "do_raise": "bandage", "do_cut": "knife", "do_power": "free", "do_strip": "guise", "do_trap": "trap"}
 
 
@@ -1321,7 +1457,7 @@ func _draw_buttons() -> void:
 		if n == "stone" and h._stone > 0.0:
 			see *= 0.45
 		var shot := n.begins_with("fire")
-		var on: bool = n == "act" or (n == "low" and h.low) or (n == "body" and game.hauling.size() > 0) or (n == "glass" and game.looking_far())
+		var on: bool = n == "act" or (n == "low" and h.low) or (n == "body" and game.hauling.size() > 0) or (n == "glass" and game.looking_far()) or (n == "aim" and game.behind.aim)
 		var hot := shot and h.trigger and (n == _fire_name or _fire < 0 and n == "fire")
 		var c := Look.thumb(_on, at, r, "fire" if shot else ("on" if on else ""), push, see, hot)
 		if shot and h.gun != "":

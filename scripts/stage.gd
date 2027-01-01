@@ -59,6 +59,30 @@ func _moon() -> void:
 	env.adjustment_contrast = 1.12 if Quality.engine_now() == "new" else 1.04
 
 
+## For the view over the shoulder: how the air was, and whether it is open now.
+var _closed := {}
+var open := false
+
+
+## Air one can see further through. The far hills melt into the foot of the sky.
+func open_up(on: bool) -> void:
+	open = on
+	if life:
+		life._level = -1
+	if on and _closed.is_empty():
+		_closed = {"from": env.fog_depth_begin, "to": env.fog_depth_end, "thick": env.fog_density, "curve": env.fog_depth_curve}
+		env.fog_depth_begin = 26.0 if not dark() else 14.0
+		env.fog_depth_end = 190.0 if not dark() else 120.0
+		env.fog_density = 0.94
+		env.fog_depth_curve = 0.9
+	elif not on and _closed.size():
+		env.fog_depth_begin = _closed.from
+		env.fog_depth_end = _closed.to
+		env.fog_density = _closed.thick
+		env.fog_depth_curve = _closed.curve
+		_closed = {}
+
+
 ## The animals and the weather begin anew with every game.
 func wake(g: Game) -> void:
 	if life:
